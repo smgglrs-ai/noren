@@ -48,7 +48,8 @@ struct GhLabel {
 struct GhComment {
     author: Option<GhAuthor>,
     body: Option<String>,
-    createdAt: Option<String>,
+    #[serde(rename = "createdAt")]
+    created_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -71,7 +72,7 @@ impl From<GhIssueJson> for BoardIssue {
                 .map(|c| BoardComment {
                     author: c.author.and_then(|a| a.login),
                     body: c.body.unwrap_or_default(),
-                    created_at: c.createdAt,
+                    created_at: c.created_at,
                 })
                 .collect(),
         }
@@ -373,10 +374,39 @@ mod tests {
         assert_eq!(issue.number, 1);
         assert_eq!(issue.state, IssueState::Open);
         assert!(issue.title.starts_with("The agent-runtime adapters"));
-        assert_eq!(issue.labels.len(), 1);
+        // The real payload has no labels — kept faithful. Label parsing
+        // is covered by the synthetic-payload test below.
+        assert!(issue.labels.is_empty());
         assert_eq!(issue.comments.len(), 2);
         assert_eq!(issue.comments[0].author.as_deref(), Some("fabiendupont"));
         assert_eq!(issue.comments[1].author, None);
+    }
+
+    #[tokio::test]
+    async fn get_issue_parses_labels_from_synthetic_payload() {
+        // The org board barely uses labels, so the real-shape fixtures
+        // carry none; this synthetic payload covers the label path.
+        let payload = serde_json::json!({
+            "number": 7,
+            "title": "Labeled",
+            "body": "",
+            "state": "CLOSED",
+            "labels": [
+                {"name": "epic", "id": 1, "description": null},
+                {"name": "wave-2", "id": 2, "description": null}
+            ],
+            "url": "https://github.com/smgglrs-ai/konro/issues/7",
+            "comments": []
+        })
+        .to_string();
+        let runner = ScriptedRunner::new(vec![Ok(ProcessOutput::ok(payload))]);
+        let b = board(runner);
+        let issue = b
+            .get_issue(&IssueRef::new("smgglrs-ai/konro", 7))
+            .await
+            .unwrap();
+        assert_eq!(issue.labels, vec!["epic", "wave-2"]);
+        assert_eq!(issue.state, IssueState::Closed);
     }
 
     #[tokio::test]

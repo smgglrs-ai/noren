@@ -165,12 +165,17 @@ pub fn dependency_edges(body: &str) -> Vec<u64> {
     let mut in_list = false;
 
     for line in body.lines() {
-        if let Some(caps) = inline.captures(line) {
+        // All inline matches on a line, left to right.
+        let mut matched_inline = false;
+        for caps in inline.captures_iter(line) {
+            matched_inline = true;
             if let Ok(n) = caps[1].parse::<u64>()
                 && seen.insert(n)
             {
                 edges.push(n);
             }
+        }
+        if matched_inline {
             in_list = false;
             continue;
         }
