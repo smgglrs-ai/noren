@@ -184,8 +184,10 @@ pub fn build_sandbox_claim_manifest(
     })
 }
 
-/// Read a [`LeaseRecord`] off a SandboxClaim JSON object.
-fn record_from_manifest(resource: &str, manifest: &serde_json::Value) -> Option<LeaseRecord> {
+/// Read a [`LeaseRecord`] off a SandboxClaim JSON object. Returns
+/// `None` for claims without konro lease annotations (navra-server's
+/// own pool infra is not an org lease).
+fn record_from_manifest(manifest: &serde_json::Value) -> Option<LeaseRecord> {
     let annotations = manifest.get("metadata")?.get("annotations")?.as_object()?;
     let ann = |suffix: &str| -> String {
         let key = format!("{ANNOTATION_PREFIX}/{suffix}");
@@ -232,7 +234,7 @@ impl LeaseProvider for SandboxClaimProvider {
         // Pre-check like the script's claim: a live foreign claim is
         // Held; force reclaims expired or same-holder claims only.
         if let Some(existing) = self.get_json(&req.resource).await? {
-            let record = record_from_manifest(&req.resource, &existing).ok_or_else(|| {
+            let record = record_from_manifest(&existing).ok_or_else(|| {
                 LeaseError::Backend("claim exists without konro annotations".into())
             })?;
             if !req.force || !(record.expired || record.holder == req.holder) {
@@ -264,9 +266,7 @@ impl LeaseProvider for SandboxClaimProvider {
         // A read failure here does not undo the claim — the lease IS
         // applied; report what we know.
         let acquired = match self.get_json(&req.resource).await {
-            Ok(Some(existing)) => {
-                record_from_manifest(&req.resource, &existing).and_then(|r| r.acquired)
-            }
+            Ok(Some(existing)) => record_from_manifest(&existing).and_then(|r| r.acquired),
             _ => None,
         };
         Ok(LeaseRecord {
@@ -285,7 +285,7 @@ impl LeaseProvider for SandboxClaimProvider {
         let existing = self
             .get_json(resource)
             .await?
-            .and_then(|m| record_from_manifest(resource, &m))
+            .and_then(|m| record_from_manifest(&m))
             .ok_or_else(|| LeaseError::NoClaim(resource.to_string()))?;
 
         let now = now_secs();
@@ -342,7 +342,7 @@ impl LeaseProvider for SandboxClaimProvider {
         self.get_json(resource)
             .await?
             .map(|m| {
-                record_from_manifest(resource, &m).ok_or_else(|| {
+                record_from_manifest(&m).ok_or_else(|| {
                     LeaseError::Backend("claim exists without konro annotations".into())
                 })
             })
@@ -365,7 +365,7 @@ impl LeaseProvider for SandboxClaimProvider {
         };
         Ok(items
             .iter()
-            .filter_map(|item| record_from_manifest("", item))
+            .filter_map(|item| record_from_manifest(item))
             .collect())
     }
 }
@@ -595,7 +595,8 @@ mod tests {
         assert!(rec.expires_at >= now_secs() + 7198);
         assert_eq!(rec.holder, "alice");
         // The re-applied manifest preserved the holder annotation.
-        let applied = scripted.calls()[1].2.as_deref().unwrap();
+        let calls = scripted.calls();
+        let applied = calls[1].2.as_deref().unwrap();
         assert!(applied.contains("konro.smgglrs.ai/holder"));
         assert!(applied.contains("alice"));
     }
