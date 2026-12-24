@@ -864,13 +864,9 @@ fn validate_phone_context(content: &str, start: usize, end: usize) -> bool {
     // numbers — reject them instead of corrupting structured output
     // like `"created_at": 1763318757`.
     let matched = &content[start..end];
-    if matched.len() == 10
+    !(matched.len() == 10
         && matched.starts_with('1')
-        && matched.bytes().all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    true
+        && matched.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Context validator for credit card numbers.
