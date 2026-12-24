@@ -363,10 +363,7 @@ impl LeaseProvider for SandboxClaimProvider {
         let Some(items) = list.get("items").and_then(serde_json::Value::as_array) else {
             return Ok(Vec::new());
         };
-        Ok(items
-            .iter()
-            .filter_map(|item| record_from_manifest(item))
-            .collect())
+        Ok(items.iter().filter_map(record_from_manifest).collect())
     }
 }
 
