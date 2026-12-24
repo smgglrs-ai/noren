@@ -398,7 +398,6 @@ impl TeamRegistry {
     /// Builder: attach a persistence path to a registry constructed
     /// via `Default` (the startup wiring composes it with loaded
     /// state instead, so this is currently unused).
-    #[allow(dead_code)]
     pub fn with_persistence(mut self, path: std::path::PathBuf) -> Self {
         self.persist_path = Some(path);
         self
@@ -627,7 +626,6 @@ impl TeamRegistry {
         Ok(team_id)
     }
 
-    #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_arguments)]
     pub fn add_teammate(
         &self,
