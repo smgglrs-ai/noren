@@ -382,3 +382,45 @@ Per adapter, all offline (no network, no cluster, no live GitHub):
 4. Board backend + fixtures — same.
 5. Personas + enforcement tests — same.
 6. Final battery on fishtank, roll-up comment here, leases released.
+
+## 9. Refinements after posting (implementation deltas, recorded)
+
+The doc above is the posted version (konro #1 comment 8036983806).
+Implementation refined these points after closer reading — each is a
+fidelity improvement, not a scope change:
+
+- **No `NotHolder` lease error variant.** The lab script's `touch` and
+  `release` are unguarded (no holder check — release removes regardless
+  of caller); no backend in this crate can emit `NotHolder`. The trait's
+  `release` still carries `holder` for providers that attribute
+  releases. The lab backend matches the script exactly
+  (`release_does_not_check_holder` test).
+- **`LeaseRecord` gained `expired: bool`** (computed at read, mirroring
+  the script's status EXPIRED marking — expiry stays the caller's
+  judgment) **and `acquired: Option<String>`** (the adopted Sandbox
+  name for the SandboxClaim backend; `None` for lab locks).
+- **SandboxClaim `claim` does one read-back, not a polling loop.** The
+  lease IS the applied claim; adoption is k8s-async and surfaces in
+  `acquired` when already assigned. `agent_spawn`'s wait-loop exists
+  because IT needs the sandbox immediately; a lease does not.
+- **`Board::list_open` sends `--limit 1000`** (gh's own default is 30 —
+  far under the exhaustive-enumeration rule).
+- **The dependency-edge grammar is declared here** (inline + list
+  forms) as the board's edge convention, tested as such.
+- **The lab script is vendored as a pinned oracle**
+  (`tests/fixtures/lab_script`, byte-identical copy verified at
+  vendoring time, 2026-12-24). CI has no access to
+  `~/Code/github.com/smgglrs-ai/lab/lab`, so the oracle is pinned, like
+  CI's pinned model revision; interop tests run the vendored script
+  itself. Re-vendor deliberately when the lab script changes.
+- **navra-auth is consumed with `default-features = false`** (as
+  navra-agent does): the desktop keyring/zbus features are irrelevant
+  to the adapters.
+- **Live board tests are read-only** (`tests/gh_live.rs`, `#[ignore]`
+  gated). No test ever writes to the org board; the first real writes
+  are the dogfood wave itself.
+- **Persona shell policy**: navra-auth's `ToolPermissions` matches any
+  string with deny-wins semantics, so `ShellPolicy` reuses
+  `ToolRule`/`ToolPolicy` unchanged, matched against the command
+  string. `git push --force-with-lease` is over-blocked (fail-closed
+  direction, documented).
