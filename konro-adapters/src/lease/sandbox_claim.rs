@@ -188,15 +188,19 @@ pub fn build_sandbox_claim_manifest(
 fn record_from_manifest(resource: &str, manifest: &serde_json::Value) -> Option<LeaseRecord> {
     let annotations = manifest.get("metadata")?.get("annotations")?.as_object()?;
     let ann = |suffix: &str| -> String {
+        let key = format!("{ANNOTATION_PREFIX}/{suffix}");
         annotations
-            .get(format!("{ANNOTATION_PREFIX}/{suffix}"))
+            .get(&key)
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_string()
     };
     // Only konro-managed claims are leases (navra-server's own claims
     // are pool infra, not org leases).
-    annotations.contains_key(&format!("{ANNOTATION_PREFIX}/resource"))?;
+    let resource_key = format!("{ANNOTATION_PREFIX}/resource");
+    if !annotations.contains_key(&resource_key) {
+        return None;
+    }
     let claimed_at = ann("claimed-at").parse::<u64>().unwrap_or(0);
     let expires_at = ann("expires").parse::<u64>().unwrap_or(0);
     let now = now_secs();
