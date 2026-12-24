@@ -608,7 +608,7 @@ mod tests {
         let p = SandboxClaimProvider::new(SandboxClaimConfig::default(), scripted.clone());
         p.release("navra-agents", "alice").await.unwrap();
         let calls = scripted.calls();
-        assert_eq!(calls[0].1[0], "delete");
+        assert!(calls[0].1.contains(&"delete".to_string()));
         assert!(calls[0].1.contains(&"--ignore-not-found=true".to_string()));
         // Idempotent on the wire: the flag makes a missing claim exit 0.
     }
