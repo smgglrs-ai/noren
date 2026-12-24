@@ -78,13 +78,16 @@ async fn script_claim_is_visible_to_rust() {
     assert_eq!(rec.holder, whoami());
     assert_eq!(rec.note, "claimed by the script");
     assert!(!rec.expired);
-    // TTL honored: ~2h from now.
+    // TTL honored: ~2h from the CLAIM TIME (not from a second
+    // wall-clock read — the script runs as a subprocess and the test
+    // must not depend on its own duration).
+    assert!(rec.expires_at > rec.claimed_at + 7100, "expiry ≈ claim+2h");
+    assert!(rec.expires_at <= rec.claimed_at + 7300);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    assert!(rec.expires_at > now + 7100, "expiry ≈ now+2h");
-    assert!(rec.expires_at <= now + 7300);
+    assert!(rec.claimed_at + 60 > now, "claim is recent");
 
     // And the Rust backend sees the claim as Held for a second claimer.
     let mut req = ClaimRequest::new(
@@ -158,11 +161,14 @@ async fn rust_and_script_agree_on_touch_and_expiry() {
         .touch("fishtank-cpu", Duration::from_secs(12 * 3600))
         .await
         .unwrap();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    assert!(rec.expires_at > now + 11 * 3600, "refreshed to ~12h");
+    // Refreshed relative to the claim's own clock, robust to test
+    // duration: touch sets expires ≈ touch-time + 12h > claim + 11h.
+    assert!(
+        rec.expires_at > rec.claimed_at + 11 * 3600,
+        "refreshed to ~12h: expires={} claimed={}",
+        rec.expires_at,
+        rec.claimed_at
+    );
 
     // Expire it directly in the format both sides share; both must
     // treat it as reclaimable.
