@@ -631,3 +631,8 @@
   actor: claude
   action: tech-watch
   summary: "38 sources via 4 deep-research workflows (427 agents, 18.7M tokens). 6 new items (NAVRA-170 through NAVRA-175): SelfCompact flow-driven compression, Self-Harness blackbox improvement, WIMSE/SPIFFE identity, DNS-AID, ARD discovery, actor-chain JWTs. 2 enriched (NAVRA-147, NAVRA-092). 7 ecosystem-positioning sections added. Key finding: IETF agent identity has zero DID awareness."
+
+- timestamp: "2026-12-24T17:30:00Z"
+  actor: opencode-orchestrator
+  action: epic-round
+  summary: "EPIC K (konro #1): konro-adapters crate added — LeaseProvider (LabFileLock byte-compatible with the lab script via a vendored oracle + interop tests; SandboxClaimProvider with kubectl behind a CliRunner seam), Board/GhBoard (gh CLI, dependency-edge grammar, fixtures from real gh payloads), personas-as-capability-sets (six PersonaSpecs, ShellPolicy command rules, fail-closed delegated minting). 70 tests green on fishtank, clippy -D warnings clean (1.100 toolchain). Branch konro-adapters, PR #5, merge is the owner's major-line gate. Pre-existing main CI rot fixed in passing (fmt drift, rustup pin, 4x clippy 1.100 lints); remaining pre-existing rot filed as #6 (RUSTSEC advisories url/curve25519-dalek/serde_json, ar_archive_writer license, navra-server image Trivy CVEs) — needs a dependency-upgrade round touching navra-auth's crypto stack. Design doc: konro #1 comment + konro-adapters/DESIGN.md."
