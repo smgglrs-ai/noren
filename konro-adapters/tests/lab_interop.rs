@@ -31,9 +31,16 @@ fn install_script(dir: &Path) -> std::io::Result<std::path::PathBuf> {
 }
 
 /// Run the script and return (success, stdout+stderr).
+/// Run the script and return its output. `USER` is set explicitly:
+/// the script's `set -u` makes an unset `USER` fatal at its contact
+/// line (line 113), and CI containers run without a login
+/// environment. This is a property of the *harness environment*, not
+/// of the script — the org's hosts always have it.
 fn run_script(script: &Path, args: &[&str]) -> std::process::Output {
     let mut cmd = Command::new(script);
     cmd.args(args);
+    cmd.env("USER", whoami());
+    cmd.env_remove("OPENCODE_SESSION_ID"); // exercise the script's :-unknown default
     let out = cmd.output().expect("bash script runs");
     eprintln!(
         "lab {} => exit={} stdout={:?} stderr={:?}",
