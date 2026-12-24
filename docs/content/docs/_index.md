@@ -20,6 +20,9 @@ no_card_list = true
 - [Agent SDK](@/docs/sdk/_index.md) — build agents in Rust with navra-agent
 - [Comparisons](@/docs/comparisons/_index.md) — navra vs other gateways and agent platforms
 
+The verification method taught across the org:
+[smgglrs-ai.github.io/org/docs/method/](https://smgglrs-ai.github.io/org/docs/method/)
+
 ## Understand navra
 
 - [Architecture](@/docs/architecture/_index.md) — microkernel design and crate layering
