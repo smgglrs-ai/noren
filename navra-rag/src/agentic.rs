@@ -215,10 +215,7 @@ fn looks_like_code_symbol(text: &str) -> bool {
             return true;
         }
     }
-    if text.contains('_') && !text.contains(' ') && text.len() > 2 {
-        return true;
-    }
-    false
+    text.contains('_') && !text.contains(' ') && text.len() > 2
 }
 
 fn looks_like_conceptual(text: &str) -> bool {
