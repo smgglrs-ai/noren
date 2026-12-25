@@ -111,12 +111,14 @@ impl ShellPolicy {
             return self.check_command("");
         }
         // Strip leading environment assignments (the execve VAR=x
-        // form) to find the effective program.
+        // form) to find the effective program. Only tokens that
+        // actually carry '=' with a valid variable-name prefix are
+        // assignments — a plain word like "git" is the program.
         let mut idx = 0;
-        while idx < argv.len() {
-            let tok = argv[idx].as_str();
-            let eq = tok.find('=').unwrap_or(tok.len());
-            if eq > 0
+        while let Some(tok) = argv.get(idx) {
+            let tok = tok.as_str();
+            if let Some(eq) = tok.find('=')
+                && eq > 0
                 && tok[..eq]
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '_')
