@@ -424,6 +424,26 @@ fidelity improvement, not a scope change:
   `ToolRule`/`ToolPolicy` unchanged, matched against the command
   string. `git push --force-with-lease` is over-blocked (fail-closed
   direction, documented).
+- **`ShellPolicy::check_argv`** (wave A, audit F1): the exec seam
+  passes an argv vector, and a joined-string-only check is
+  bypassable by argv games — the dogfood wave's live battery
+  (`git --no-pager reset --hard`, `bash -c …`, `/usr/bin/git …`,
+  `env git …`, `ssh host git reset --hard`) all passed the
+  joined-string gate. check_argv hardens it: wrapper interpreters
+  (bash/sh/env/…) denied at the program position, absolute paths
+  normalized to their basename, git global options skipped to the
+  subcommand, ssh remote commands checked recursively, leading
+  `VAR=x` assignments stripped. The org-law deny set itself remains
+  personas.md-owned: `git update-ref`, detached `git checkout`,
+  `reflog expire` are NOT denied (spec gap, recorded for the
+  runbook).
+- **The orchestrator envelope is the union of the six personas'
+  grants** (wave A, found live): the dispatcher must hold what it
+  grants — the original 13-op set failed closed on every persona but
+  auditor at `konro_dispatch`'s delegated mint. git.commit/push were
+  already in the design table; ssh.exec/web.fetch/sqlite.query/
+  image.generate follow from the dispatch-authority requirement.
+  Invariant test: every persona's ops/tools ⊆ the orchestrator's.
 - **`exec_run` joins the shell-holders' tool globs** (gateway wiring,
   konro #1 step 2, 2026-12-25): navra's shell tool IS `exec_run` — the
   OpenShell sandbox seam in `navra-server/src/exec_tools.rs`. The
@@ -436,4 +456,10 @@ fidelity improvement, not a scope change:
   mint stamps exactly the spec's sets, so shape IS identity. The shell
   seam uses it to pick the caller's persona command policy; foreign
   shapes (config roots, free-form `cap_delegate` tokens) match nothing
-  and fall to the deployment's default policy.
+  and fall to the deployment's default policy. **Known limit (audit
+  A1-F10/A2-F2):** the shape is wearable — a free-form
+  `cap_delegate` child minted with exactly a persona's ops+tools
+  resolves as that persona (an orchestrator-shaped forgery gets no
+  command gate). Binding resolution to mint provenance needs an
+  `aud`/chain surface in `ResolvedCapabilities` — tracked debt for
+  step 3, not silently accepted.
