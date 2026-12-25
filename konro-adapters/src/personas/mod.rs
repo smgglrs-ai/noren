@@ -570,7 +570,10 @@ mod tests {
         let signer = Ed25519Signer::generate();
         let root = sufficient_root(&signer);
         let ops: std::collections::HashSet<String> = root.cap.operations.iter().cloned().collect();
-        assert_eq!(persona_for_capabilities(&ops, &root.cap.tools), None);
+        assert_eq!(
+            persona_for_capabilities(&ops, &root.cap.tools).map(|p| p.name),
+            None
+        );
 
         // A single added tool breaks the exact match.
         let spec = persona("engineer").unwrap();
@@ -578,7 +581,7 @@ mod tests {
         tools.push("extra_tool".to_string());
         let ops: std::collections::HashSet<String> =
             spec.capability.operations.iter().cloned().collect();
-        assert_eq!(persona_for_capabilities(&ops, &tools), None);
+        assert_eq!(persona_for_capabilities(&ops, &tools).map(|p| p.name), None);
     }
 
     #[test]
