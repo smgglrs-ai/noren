@@ -133,18 +133,17 @@ async fn handle_exec_run(
     // absolute paths, git option positioning, ssh remotes — audit F1).
     if let Some(gate) = &state.shell_gate
         && let Some(policy) = gate.policy_for(&ctx)
+        && policy.check_argv(&command) == navra_auth::permissions::ToolPolicy::Deny
     {
-        if policy.check_argv(&command) == navra_auth::permissions::ToolPolicy::Deny {
-            tracing::warn!(
-                agent = %ctx.agent.name,
-                cmd = ?command,
-                "exec_run: command denied by shell policy"
-            );
-            return CallToolResult::error_msg(format!(
-                "Permission denied: shell command blocked by policy: {}",
-                command.join(" ")
-            ));
-        }
+        tracing::warn!(
+            agent = %ctx.agent.name,
+            cmd = ?command,
+            "exec_run: command denied by shell policy"
+        );
+        return CallToolResult::error_msg(format!(
+            "Permission denied: shell command blocked by policy: {}",
+            command.join(" ")
+        ));
     }
 
     let working_dir = working_dir.unwrap_or_else(|| "/workspace".to_string());
