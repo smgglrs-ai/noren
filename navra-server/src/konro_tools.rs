@@ -1124,7 +1124,7 @@ mod tests {
         }
 
         let r = call(
-            dispatch,
+            &dispatch,
             serde_json::json!({"persona": "auditor", "subject_did": "did:key:zDeep"}),
             ctx,
         )
