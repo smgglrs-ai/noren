@@ -1106,28 +1106,35 @@ mod tests {
 
     #[tokio::test]
     async fn konro_dispatch_enforces_depth_through_carried_chain() {
-        // The parent's act_chain carries into the mint: a caller
-        // already 3 hops deep cannot mint (chain_depth = 3 + 1 > 3,
-        // the runbook's depth limit).
-        let state = test_state();
-        let module = KonroModule::new(Arc::clone(&state));
-        let tools = module.tools();
-        let dispatch = tools
-            .iter()
+        // The parent's act_chain carries into the mint: the depth
+        // limit counts carried hops (chain_depth = parent act_chain +
+        // this hop). At a max_depth of 1 a one-hop caller cannot mint;
+        // at the default limit 3 a three-hop caller cannot mint.
+        let signer = Arc::new(Ed25519Signer::generate());
+        let shallow = Arc::new(
+            KonroState::new(
+                Arc::new(FakeLease::default()),
+                Arc::new(FakeBoard::default()),
+                Arc::clone(&signer),
+            )
+            .with_max_depth(1),
+        );
+        let module = KonroModule::new(Arc::clone(&shallow));
+        let dispatch = module
+            .tools()
+            .into_iter()
             .find(|(d, _)| d.name == "konro_dispatch")
             .unwrap();
 
         let mut ctx = orchestrator_ctx("deep-session");
         let caps = ctx.agent.capabilities.as_mut().unwrap();
-        for i in 0..3 {
-            caps.act_chain
-                .push(navra_core::auth::capability::ActorChainEntry {
-                    sub: format!("did:key:zHop{i}"),
-                    agent_id: format!("hop-{i}"),
-                    iat: 0,
-                    permissions: "delegated".to_string(),
-                });
-        }
+        caps.act_chain
+            .push(navra_core::auth::capability::ActorChainEntry {
+                sub: "did:key:zHop0".to_string(),
+                agent_id: "hop-0".to_string(),
+                iat: 0,
+                permissions: "delegated".to_string(),
+            });
 
         let r = call(
             dispatch,
@@ -1139,6 +1146,38 @@ mod tests {
         assert!(r.is_err());
         let text = r.content[0].as_text().unwrap().text.clone();
         assert!(text.contains("depth"), "{text}");
+
+        // Default limit 3: a 3-hop caller fails (4 > 3).
+        let default_state = KonroState::new(
+            Arc::new(FakeLease::default()),
+            Arc::new(FakeBoard::default()),
+            signer,
+        );
+        let module = KonroModule::new(Arc::new(default_state));
+        let dispatch = module
+            .tools()
+            .into_iter()
+            .find(|(d, _)| d.name == "konro_dispatch")
+            .unwrap();
+        let mut ctx = orchestrator_ctx("deeper-session");
+        let caps = ctx.agent.capabilities.as_mut().unwrap();
+        for i in 0..3 {
+            caps.act_chain
+                .push(navra_core::auth::capability::ActorChainEntry {
+                    sub: format!("did:key:zHop{i}"),
+                    agent_id: format!("hop-{i}"),
+                    iat: 0,
+                    permissions: "delegated".to_string(),
+                });
+        }
+        let r = call(
+            dispatch,
+            serde_json::json!({"persona": "auditor", "subject_did": "did:key:zDeep"}),
+            ctx,
+        )
+        .await
+        .expect_complete();
+        assert!(r.is_err());
     }
 
     #[tokio::test]
