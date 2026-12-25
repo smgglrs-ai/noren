@@ -443,7 +443,10 @@ async fn handle_konro_dispatch(
 
     // Reconstruct the parent payload from the resolved capabilities
     // (the handle_cap_delegate precedent): the resolved shape IS the
-    // parent's grant for attenuation purposes.
+    // parent's grant for attenuation purposes. The act_chain and
+    // sandbox profile carry over — dropping them would reset the
+    // runbook's depth limit and the sandbox attenuation check at
+    // every hop.
     let issuer_did = holder_identity(&ctx);
     let parent_payload = CapabilityPayload {
         v: 1,
@@ -461,9 +464,9 @@ async fn handle_konro_dispatch(
         nonce: generate_nonce(),
         parent: None,
         obo: None,
-        sandbox: None,
+        sandbox: parent_caps.sandbox.clone(),
         aud: None,
-        act_chain: Vec::new(),
+        act_chain: parent_caps.act_chain.clone(),
     };
 
     // Gate 6: the mint itself — konro-adapters' fail-closed delegated
@@ -1099,6 +1102,43 @@ mod tests {
             .expect("verifies");
         let spec = personas::persona("auditor").unwrap();
         assert!(payload.exp <= payload.iat + spec.default_ttl.as_secs() + 1);
+    }
+
+    #[tokio::test]
+    async fn konro_dispatch_enforces_depth_through_carried_chain() {
+        // The parent's act_chain carries into the mint: a caller
+        // already 3 hops deep cannot mint (chain_depth = 3 + 1 > 3,
+        // the runbook's depth limit).
+        let state = test_state();
+        let module = KonroModule::new(Arc::clone(&state));
+        let tools = module.tools();
+        let dispatch = tools
+            .iter()
+            .find(|(d, _)| d.name == "konro_dispatch")
+            .unwrap();
+
+        let mut ctx = orchestrator_ctx("deep-session");
+        let caps = ctx.agent.capabilities.as_mut().unwrap();
+        for i in 0..3 {
+            caps.act_chain
+                .push(navra_core::auth::capability::ActorChainEntry {
+                    sub: format!("did:key:zHop{i}"),
+                    agent_id: format!("hop-{i}"),
+                    iat: 0,
+                    permissions: "delegated".to_string(),
+                });
+        }
+
+        let r = call(
+            dispatch,
+            serde_json::json!({"persona": "auditor", "subject_did": "did:key:zDeep"}),
+            ctx,
+        )
+        .await
+        .expect_complete();
+        assert!(r.is_err());
+        let text = r.content[0].as_text().unwrap().text.clone();
+        assert!(text.contains("depth"), "{text}");
     }
 
     #[tokio::test]
