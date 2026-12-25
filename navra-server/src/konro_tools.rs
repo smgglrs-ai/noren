@@ -387,6 +387,7 @@ async fn handle_konro_dispatch(
     #[state] state: Arc<KonroState>,
 ) -> CallToolResult {
     use navra_core::auth::capability::{CapabilityPayload, CapabilitySet, generate_nonce};
+    use navra_core::identity::CapSigner;
 
     // Gate 1: capability-token session only — delegation is a token
     // operation; permission-set agents have nothing to attenuate from.
@@ -808,7 +809,7 @@ mod tests {
     #[tokio::test]
     async fn lease_claim_roundtrip() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let claim = tools.iter().find(|(d, _)| d.name == "lease_claim").unwrap();
 
@@ -857,7 +858,7 @@ mod tests {
             Arc::new(FakeBoard::default()),
             Arc::new(Ed25519Signer::generate()),
         ));
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let claim = tools.iter().find(|(d, _)| d.name == "lease_claim").unwrap();
 
@@ -878,7 +879,7 @@ mod tests {
     #[tokio::test]
     async fn lease_claim_ttl_bounds() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let claim = tools.iter().find(|(d, _)| d.name == "lease_claim").unwrap();
 
@@ -897,7 +898,7 @@ mod tests {
     #[tokio::test]
     async fn lease_touch_refreshes() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let claim = tools.iter().find(|(d, _)| d.name == "lease_claim").unwrap();
         let touch = tools.iter().find(|(d, _)| d.name == "lease_touch").unwrap();
@@ -920,7 +921,7 @@ mod tests {
     #[tokio::test]
     async fn gh_api_read_gets_issue_and_lists() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let read = tools.iter().find(|(d, _)| d.name == "gh_api_read").unwrap();
 
@@ -951,7 +952,7 @@ mod tests {
     #[tokio::test]
     async fn issue_comment_records() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let comment = tools
             .iter()
@@ -980,7 +981,7 @@ mod tests {
     #[tokio::test]
     async fn konro_dispatch_mints_auditor_from_orchestrator() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let dispatch = tools
             .iter()
@@ -1008,7 +1009,7 @@ mod tests {
     #[tokio::test]
     async fn konro_dispatch_fails_closed_on_all_axes() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let dispatch = tools
             .iter()
@@ -1081,7 +1082,7 @@ mod tests {
     #[tokio::test]
     async fn konro_dispatch_default_ttl_is_persona_default() {
         let state = test_state();
-        let module = KonroModule::new(state);
+        let module = KonroModule::new(Arc::clone(&state));
         let tools = module.tools();
         let dispatch = tools
             .iter()
@@ -1104,7 +1105,11 @@ mod tests {
     async fn module_registers_all_seven_tools() {
         let module = KonroModule::new(test_state());
         assert_eq!(module.name(), "konro");
-        let names: Vec<String> = module.tools().iter().map(|(d, _)| d.name.clone()).collect();
+        let names: Vec<String> = module
+            .tools()
+            .iter()
+            .map(|(d, _)| d.name.to_string())
+            .collect();
         for expected in [
             "lease_claim",
             "lease_touch",

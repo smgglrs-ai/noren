@@ -265,7 +265,7 @@ mod tests {
     fn persona_ctx(name: &str) -> CallContext {
         use std::collections::HashSet;
         let spec = konro_adapters::personas::persona(name).expect("known persona");
-        let mut identity = AgentIdentity {
+        let identity = AgentIdentity {
             name: format!("test-{name}"),
             permissions: "restricted".to_string(),
             signing_key: None,

@@ -24,7 +24,7 @@ pub use agents::{AgentConfig, OpenApiAuthConfig, UpstreamConfig};
 pub use agents::{ManifestConfig, UpstreamBoundsConfig};
 pub use libraries::LibraryConfig;
 pub use models::{BudgetConfig, ModelConfig};
-pub use modules::{ApprovalConfig, KonroModuleConfig, ModulesConfig};
+pub use modules::{ApprovalConfig, ModulesConfig};
 pub use permissions::{
     CanaryTokenConfig, DomainRuleConfig, PermissionSet, PiiPatternConfig, ToolRuleConfig,
 };
