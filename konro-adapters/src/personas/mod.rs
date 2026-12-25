@@ -147,6 +147,15 @@ pub fn org_default_shell_policy() -> ShellPolicy {
 /// shell, gh, the lease script; standing law milestone-only reporting,
 /// children record to the board, depth limit 3, leases ≤12h TTL
 /// refreshed by touch (hence the 12h default).
+///
+/// The op set is the UNION of the six personas' ops: the dispatcher
+/// must hold what it grants (konro_dispatch's delegated mint fails
+/// closed on any persona op missing from the parent — found live by
+/// the dogfood wave: the original set omitted git.*/ssh.exec/
+/// web.fetch/sqlite.query/image.generate, so only auditors could be
+/// dispatched). The design table (konro #1) already carried
+/// git.commit/push for the orchestrator; the rest follow from the
+/// dispatch-authority requirement, not invention.
 fn orchestrator_spec() -> PersonaSpec {
     PersonaSpec {
         name: "orchestrator",
@@ -160,6 +169,13 @@ fn orchestrator_spec() -> PersonaSpec {
                 "search",
                 "list",
                 "shell.exec",
+                "ssh.exec",
+                "web.fetch",
+                "sqlite.query",
+                "image.generate",
+                "git.status",
+                "git.commit",
+                "git.push",
                 "gh.issue.create",
                 "gh.issue.comment",
                 "gh.issue.read",
@@ -503,6 +519,34 @@ mod tests {
         assert_eq!(persona("writer").unwrap().ring, 2);
         for name in ["auditor", "researcher", "designer"] {
             assert_eq!(persona(name).unwrap().ring, 3, "{name}");
+        }
+    }
+
+    #[test]
+    fn orchestrator_envelope_covers_every_dispatchable_persona() {
+        // The dispatch authority must hold what it grants: every
+        // persona's ops and tools must be a subset of the
+        // orchestrator's, or konro_dispatch's delegated mint fails
+        // closed for that persona (found live by the dogfood wave:
+        // the original set could dispatch only auditors).
+        let orch = persona("orchestrator").unwrap();
+        let orch_ops: std::collections::HashSet<&String> =
+            orch.capability.operations.iter().collect();
+        for spec in personas() {
+            for op in &spec.capability.operations {
+                assert!(
+                    orch_ops.contains(op),
+                    "orchestrator must cover {op} to dispatch {}",
+                    spec.name
+                );
+            }
+            for tool in &spec.capability.tools {
+                assert!(
+                    orch.capability.tools.iter().any(|t| t == tool || t == "*"),
+                    "orchestrator must cover tool {tool} to dispatch {}",
+                    spec.name
+                );
+            }
         }
     }
 
