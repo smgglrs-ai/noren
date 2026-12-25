@@ -3264,6 +3264,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "konro-adapters"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "navra-auth",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
 name = "kqueue"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4227,6 +4241,7 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "http-body-util",
+ "konro-adapters",
  "ksni",
  "mdns-sd",
  "navra-agent",
