@@ -26,6 +26,31 @@ pub struct ModulesConfig {
     /// Persistent memory module with PII-aware retention.
     #[serde(default)]
     pub memory: Option<MemoryModuleConfig>,
+    /// konro org-operations module: the lab lease protocol, the gh
+    /// board bus, and persona-gated dispatch as gateway tools
+    /// (konro #1 step 2 — the dogfood-wave wiring).
+    #[serde(default)]
+    pub konro: Option<KonroModuleConfig>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct KonroModuleConfig {
+    /// Enable the konro module. Default: true when the section exists.
+    #[serde(default = "super::default_true")]
+    pub enabled: bool,
+    /// Lab lease state dir — the `state` directory the `lab` script
+    /// itself uses, so gateway lease claims are the same claims
+    /// `lab status` reports. Default: the canonical
+    /// `~/Code/github.com/smgglrs-ai/lab/state`.
+    #[serde(default)]
+    pub lease_state_dir: Option<String>,
+    /// Install the org-wide destructive-git shell policy as the
+    /// `exec_run` default for callers that are not konro personas
+    /// (permission-set agents and free-form capability tokens).
+    /// Default: true. Persona-matched callers always get their
+    /// persona's own shell policy.
+    #[serde(default = "super::default_true")]
+    pub exec_shell_policy: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

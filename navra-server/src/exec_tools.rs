@@ -3,6 +3,7 @@
 //! Provides the `exec_run` tool for running shell commands inside
 //! OpenShell sandboxes. Extracted from the former `navra-tools-exec` crate.
 
+use konro_adapters::personas::ShellPolicy;
 use navra_core::auth::CallContext;
 use navra_core::protocol::{CallToolResult, Content};
 use navra_macros::tool;
@@ -14,9 +15,51 @@ use std::sync::{Arc, Mutex};
 use tonic::transport::Channel;
 use vstd::prelude::*;
 
+/// The konro shell gate (konro #1 step 2): the personas' command
+/// policies evaluated against the shell command string BEFORE exec —
+/// the "denied by permission, not by request" layer.
+///
+/// Resolution: a caller whose capability shape matches a konro persona
+/// gets that persona's own `shell_policy` (the persona text is the
+/// spec — the orchestrator holds the law itself; the auditor holds no
+/// shell at all); every other caller — permission-set agents and
+/// free-form capability tokens — gets the deployment default (the
+/// org-wide destructive-git law) installed when the konro module is
+/// enabled. No gate installed: exec_run behaves exactly as before.
+pub struct ShellGate {
+    default_policy: ShellPolicy,
+}
+
+impl ShellGate {
+    /// Install a gate whose default policy applies to every caller
+    /// that is not a recognized konro persona.
+    pub fn new(default_policy: ShellPolicy) -> Self {
+        Self { default_policy }
+    }
+
+    /// The caller's command policy, resolved per the module docs.
+    /// `None` = no command-level denies (persona without a shell
+    /// policy — or no gate installed, handled by the caller).
+    pub fn policy_for(&self, ctx: &CallContext) -> Option<&ShellPolicy> {
+        match &ctx.agent.capabilities {
+            Some(caps) => {
+                match konro_adapters::personas::persona_for_capabilities(
+                    &caps.operations,
+                    &caps.tools,
+                ) {
+                    Some(spec) => spec.shell_policy.as_ref(),
+                    None => Some(&self.default_policy),
+                }
+            }
+            None => Some(&self.default_policy),
+        }
+    }
+}
+
 pub struct ExecState {
     client: ComputeDriverClient<Channel>,
     pub sandboxes: Mutex<HashMap<String, String>>,
+    shell_gate: Option<ShellGate>,
 }
 
 impl ExecState {
@@ -24,7 +67,14 @@ impl ExecState {
         Self {
             client,
             sandboxes: Mutex::new(HashMap::new()),
+            shell_gate: None,
         }
+    }
+
+    /// Install the konro shell gate (see [`ShellGate`]).
+    pub fn with_shell_gate(mut self, gate: ShellGate) -> Self {
+        self.shell_gate = Some(gate);
+        self
     }
 
     pub fn register_sandbox(&self, did: String, sandbox_id: String) {
@@ -70,6 +120,25 @@ async fn handle_exec_run(
 ) -> CallToolResult {
     if command.is_empty() {
         return CallToolResult::error_msg("exec_run requires a non-empty 'command' array");
+    }
+
+    // The konro shell seam: persona command policy against the command
+    // string, BEFORE exec. Deny-wins; a denial is a permission error,
+    // never a request for approval.
+    if let Some(gate) = &state.shell_gate
+        && let Some(policy) = gate.policy_for(&ctx)
+    {
+        let command_str = command.join(" ");
+        if policy.check_command(&command_str) == navra_auth::permissions::ToolPolicy::Deny {
+            tracing::warn!(
+                agent = %ctx.agent.name,
+                cmd = %command_str,
+                "exec_run: command denied by shell policy"
+            );
+            return CallToolResult::error_msg(format!(
+                "Permission denied: shell command blocked by policy: {command_str}"
+            ));
+        }
     }
 
     let working_dir = working_dir.unwrap_or_else(|| "/workspace".to_string());
@@ -188,6 +257,161 @@ mod tests {
             },
             "test-session",
         )
+    }
+
+    /// A CallContext whose resolved capabilities match a konro
+    /// persona's exact envelope (konro-adapters stamps exactly the
+    /// spec's sets at mint, so shape IS identity for the gate).
+    fn persona_ctx(name: &str) -> CallContext {
+        use std::collections::HashSet;
+        let spec = konro_adapters::personas::persona(name).expect("known persona");
+        let mut identity = AgentIdentity {
+            name: format!("test-{name}"),
+            permissions: "restricted".to_string(),
+            signing_key: None,
+            did: Some(format!("did:key:z{name}")),
+            capabilities: Some(navra_core::auth::capability::ResolvedCapabilities {
+                issuer_did: "did:key:zRoot".to_string(),
+                subject_did: format!("did:key:z{name}"),
+                ring: spec.ring,
+                paths: Vec::new(),
+                operations: spec
+                    .capability
+                    .operations
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect::<HashSet<_>>(),
+                tools: spec.capability.tools.clone(),
+                credentials: Vec::new(),
+                expires_at: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs()
+                    + 3600,
+                obo_sub: None,
+                sandbox: None,
+                act_chain: Vec::new(),
+            }),
+            model: None,
+            allowed_upstreams: Vec::new(),
+            max_concurrent: None,
+            max_context: None,
+            wimse: None,
+        };
+        CallContext::new(identity, "test-session")
+    }
+
+    fn gated_state() -> Arc<ExecState> {
+        let channel = Channel::from_static("http://[::1]:50051").connect_lazy();
+        Arc::new(
+            ExecState::new(ComputeDriverClient::new(channel)).with_shell_gate(ShellGate::new(
+                konro_adapters::personas::org_default_shell_policy(),
+            )),
+        )
+    }
+
+    async fn run_exec(state: Arc<ExecState>, ctx: CallContext, argv: &[&str]) -> String {
+        let (_, handler) = exec_run_tool(state);
+        let args = serde_json::json!({"command": argv});
+        let result = handler(args, ctx).await.expect_complete();
+        result.content[0]
+            .as_text()
+            .expect("text content")
+            .text
+            .clone()
+    }
+
+    #[tokio::test]
+    async fn shell_gate_denies_destructive_git_for_engineer() {
+        for argv in [
+            vec!["git", "reset", "--hard", "HEAD~1"],
+            vec!["git", "push", "--force", "origin", "main"],
+            vec!["git", "checkout", "--", "src/lib.rs"],
+            vec!["git", "clean", "-fd"],
+        ] {
+            let text = run_exec(gated_state(), persona_ctx("engineer"), &argv).await;
+            assert!(text.contains("blocked by policy"), "{argv:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn shell_gate_allows_engineer_normal_work() {
+        // Past the gate, the call proceeds to sandbox resolution —
+        // "no sandbox registered" proves the gate allowed it.
+        for argv in [
+            vec!["git", "status"],
+            vec!["cargo", "test", "-p", "konro-adapters"],
+        ] {
+            let text = run_exec(gated_state(), persona_ctx("engineer"), &argv).await;
+            assert!(text.contains("no sandbox registered"), "{argv:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn shell_gate_denies_destructive_git_for_plain_agents() {
+        // Permission-set agents (no capability token) get the
+        // deployment default: the org-wide git law.
+        let text = run_exec(
+            gated_state(),
+            test_ctx(Some("did:test:agent")),
+            &["git", "push", "--force", "origin", "main"],
+        )
+        .await;
+        assert!(text.contains("blocked by policy"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn shell_gate_orchestrator_holds_the_law_itself() {
+        // personas.md: the orchestrator has NO shell carve-outs — the
+        // persona text is the spec, so the gate does not apply.
+        let text = run_exec(
+            gated_state(),
+            persona_ctx("orchestrator"),
+            &["git", "reset", "--hard", "HEAD~1"],
+        )
+        .await;
+        assert!(text.contains("no sandbox registered"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn shell_gate_foreign_token_gets_the_default() {
+        // A capability token that matches no persona (free-form
+        // cap_delegate shape) falls to the org default.
+        let mut ctx = persona_ctx("engineer");
+        ctx.agent.capabilities = Some(navra_core::auth::capability::ResolvedCapabilities {
+            issuer_did: "did:key:zRoot".to_string(),
+            subject_did: "did:key:zCustom".to_string(),
+            ring: 2,
+            paths: Vec::new(),
+            operations: ["read".to_string()].into_iter().collect(),
+            tools: vec!["exec_run".to_string()],
+            credentials: Vec::new(),
+            expires_at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs()
+                + 3600,
+            obo_sub: None,
+            sandbox: None,
+            act_chain: Vec::new(),
+        });
+        let text = run_exec(gated_state(), ctx, &["git", "reset", "--"]).await;
+        assert!(text.contains("blocked by policy"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn no_gate_leaves_exec_run_unchanged() {
+        // Backwards compatibility: without the gate installed the
+        // destructive command reaches sandbox resolution.
+        let channel = Channel::from_static("http://[::1]:50051").connect_lazy();
+        let state = Arc::new(ExecState::new(ComputeDriverClient::new(channel)));
+        let text = run_exec(
+            state,
+            test_ctx(Some("did:test:agent")),
+            &["git", "reset", "--hard"],
+        )
+        .await;
+        assert!(text.contains("no sandbox registered"), "{text}");
     }
 
     #[tokio::test]

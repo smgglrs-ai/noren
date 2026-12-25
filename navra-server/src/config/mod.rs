@@ -24,7 +24,7 @@ pub use agents::{AgentConfig, OpenApiAuthConfig, UpstreamConfig};
 pub use agents::{ManifestConfig, UpstreamBoundsConfig};
 pub use libraries::LibraryConfig;
 pub use models::{BudgetConfig, ModelConfig};
-pub use modules::{ApprovalConfig, ModulesConfig};
+pub use modules::{ApprovalConfig, KonroModuleConfig, ModulesConfig};
 pub use permissions::{
     CanaryTokenConfig, DomainRuleConfig, PermissionSet, PiiPatternConfig, ToolRuleConfig,
 };
@@ -289,6 +289,16 @@ impl Config {
             .git
             .as_ref()
             .map(|g| g.enabled)
+            .unwrap_or(false)
+    }
+
+    /// Whether the konro module (lease/board/dispatch gateway tools)
+    /// is enabled. Also gates the exec seam's default shell policy.
+    pub fn konro_enabled(&self) -> bool {
+        self.modules
+            .konro
+            .as_ref()
+            .map(|k| k.enabled)
             .unwrap_or(false)
     }
 

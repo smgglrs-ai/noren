@@ -7,6 +7,7 @@ use crate::config;
 use crate::discover;
 use crate::exec_tools;
 use crate::grpc_manager;
+use crate::konro_tools;
 use crate::mdns;
 use crate::util;
 use navra_core::Module;
@@ -26,6 +27,7 @@ pub(crate) struct ModuleOutputs {
 }
 
 /// Register all feature modules on the builder.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn wire_modules(
     mut builder: navra_core::McpServerBuilder,
     cfg: &config::Config,
@@ -34,6 +36,7 @@ pub(crate) async fn wire_modules(
     metrics: &Arc<navra_core::metrics::Metrics>,
     credential_store: &Arc<navra_core::credentials::MappedCredentialStore>,
     endpoint_registry: &Arc<crate::policy_sync::ToolEndpointRegistry>,
+    root_signer: &Arc<navra_core::identity::Ed25519Signer>,
 ) -> (navra_core::McpServerBuilder, ModuleOutputs) {
     // --- Resolve named models for modules ---
     let embedding_model_name = cfg
@@ -64,6 +67,24 @@ pub(crate) async fn wire_modules(
         }
     }
 
+    // --- konro module (org operations: lease, board, dispatch) ---
+    // Computed before exec: the exec seam installs the konro shell
+    // gate when the module is enabled.
+    let konro_shell_gate = if cfg.konro_enabled()
+        && cfg
+            .modules
+            .konro
+            .as_ref()
+            .map(|k| k.exec_shell_policy)
+            .unwrap_or(true)
+    {
+        Some(exec_tools::ShellGate::new(
+            konro_adapters::personas::org_default_shell_policy(),
+        ))
+    } else {
+        None
+    };
+
     // --- Exec module (OpenShell agent sandboxing) ---
     let exec_module: Option<Arc<exec_tools::ExecState>> =
         if let Some(ref gateway) = cfg.server.openshell_gateway {
@@ -71,7 +92,11 @@ pub(crate) async fn wire_modules(
                 .expect("valid OpenShell gateway URL")
                 .connect_lazy();
             let client = navra_model_runtime::openshell::ComputeDriverClient::new(channel);
-            let state = Arc::new(exec_tools::ExecState::new(client));
+            let mut state = exec_tools::ExecState::new(client);
+            if let Some(gate) = konro_shell_gate {
+                state = state.with_shell_gate(gate);
+            }
+            let state = Arc::new(state);
             tracing::info!(gateway = %gateway, "Tool 'exec_run' enabled (OpenShell)");
             let (def, handler) = exec_tools::exec_run_tool(Arc::clone(&state));
             builder = builder.tool(def, move |args, ctx| {
@@ -82,6 +107,28 @@ pub(crate) async fn wire_modules(
         } else {
             None
         };
+
+    // --- konro tools (lease protocol, gh board, persona dispatch) ---
+    if cfg.konro_enabled() {
+        let state_dir = cfg
+            .modules
+            .konro
+            .as_ref()
+            .and_then(|k| k.lease_state_dir.clone())
+            .map(|p| std::path::PathBuf::from(util::expand_tilde(&p)))
+            .unwrap_or_else(konro_adapters::lease::LabFileLock::default_state_dir);
+        let lease = Arc::new(konro_adapters::lease::LabFileLock::new(state_dir));
+        let board = Arc::new(konro_adapters::board::GhBoard::new(Arc::new(
+            konro_adapters::TokioCliRunner,
+        )));
+        let konro_state = Arc::new(konro_tools::KonroState::new(
+            lease,
+            board,
+            Arc::clone(root_signer),
+        ));
+        tracing::info!("Module 'konro' enabled (lease tools, gh board tools, persona dispatch)");
+        builder = builder.module(konro_tools::KonroModule::new(konro_state));
+    }
 
     // --- RAG module ---
     let mut shared_chunk_store: Option<Arc<navra_rag::ChunkStore>> = None;

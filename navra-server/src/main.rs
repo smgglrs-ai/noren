@@ -36,6 +36,7 @@ mod flow_execution;
 mod flow_tools;
 mod grpc_manager;
 mod init;
+mod konro_tools;
 mod mdns;
 mod memory_tools;
 mod model_selection;
@@ -1330,6 +1331,7 @@ async fn serve_inner(
         &metrics,
         &credential_store,
         &endpoint_registry,
+        &root_signer,
     )
     .await;
     let setup::modules::ModuleOutputs {

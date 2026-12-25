@@ -424,3 +424,16 @@ fidelity improvement, not a scope change:
   `ToolRule`/`ToolPolicy` unchanged, matched against the command
   string. `git push --force-with-lease` is over-blocked (fail-closed
   direction, documented).
+- **`exec_run` joins the shell-holders' tool globs** (gateway wiring,
+  konro #1 step 2, 2026-12-25): navra's shell tool IS `exec_run` — the
+  OpenShell sandbox seam in `navra-server/src/exec_tools.rs`. The
+  opencode-world `shell_*` glob matched no navra tool, so the
+  `shell.exec` op was granted without a callable path. Engineer,
+  researcher, and writer (the shell.exec holders with tool lists) now
+  grant `exec_run` alongside their globs; the op set is unchanged.
+- **`persona_for_capabilities`** (added at gateway wiring): exact-set
+  reverse lookup from a resolved capability shape to its persona —
+  mint stamps exactly the spec's sets, so shape IS identity. The shell
+  seam uses it to pick the caller's persona command policy; foreign
+  shapes (config roots, free-form `cap_delegate` tokens) match nothing
+  and fall to the deployment's default policy.

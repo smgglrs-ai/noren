@@ -749,6 +749,36 @@ auto_distill = true
 | `audit_retention_days` | u32 | `365` | Audit log retention |
 | `auto_distill` | bool | `true` | Distill facts from conversations on session end |
 
+### Konro module
+
+The org-operations module (konro #1 step 2): the lab lease protocol,
+the gh board bus, and persona-gated dispatch as gateway tools. Tool
+calls are gated by the caller's capability token (tool globs), so
+persona tokens minted by `konro_dispatch` see only their envelope —
+an auditor token can read the board and comment (`gh_api_read`,
+`issue_comment`) but cannot claim leases or dispatch; the
+`exec_run` seam additionally enforces each persona's shell command
+policy (destructive git denied for every persona-bound or default
+caller).
+
+```toml
+[modules.konro]
+enabled = true
+lease_state_dir = "~/Code/github.com/smgglrs-ai/lab/state"
+exec_shell_policy = true
+```
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `enabled` | bool | `true` | Enable the konro module |
+| `lease_state_dir` | string | `~/Code/github.com/smgglrs-ai/lab/state` | The `lab` script's state dir — gateway claims are the same claims `lab status` reports |
+| `exec_shell_policy` | bool | `true` | Install the org-wide destructive-git shell policy on `exec_run` for callers that are not konro personas |
+
+Tools: `lease_claim`, `lease_touch`, `lease_release`,
+`lease_status` (the `lab` protocol), `gh_api_read`, `issue_comment`
+(the board bus), `konro_dispatch` (persona token minting — the six
+runbook envelopes, attenuated from the caller's token, fail-closed).
+
 ### Voice module
 
 ```toml

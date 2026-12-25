@@ -131,6 +131,18 @@ fn destructive_git_shell_policy() -> ShellPolicy {
     ShellPolicy::from_rules(deny_rules(DESTRUCTIVE_GIT_DENY), ToolPolicy::Allow)
 }
 
+/// The org-wide git discipline as a shell policy: destructive git
+/// denied for EVERY caller that is not a recognized persona (org
+/// AGENTS.md: "Never force push, rewrite history, or run destructive
+/// git commands" applies org-wide). The gateway's exec seam installs
+/// this as the default when the konro module is enabled;
+/// persona-matched callers get their persona's policy instead (the
+/// persona text is the spec — e.g. the orchestrator holds the law
+/// itself).
+pub fn org_default_shell_policy() -> ShellPolicy {
+    destructive_git_shell_policy()
+}
+
 /// ORCHESTRATOR — personas.md "an epic each": tools subagent-spawner,
 /// shell, gh, the lease script; standing law milestone-only reporting,
 /// children record to the board, depth limit 3, leases ≤12h TTL
@@ -186,7 +198,14 @@ fn engineer_spec() -> PersonaSpec {
                 "gh.issue.comment",
                 "gh.issue.read",
             ],
-            &["git_*", "shell_*", "ssh_*", "gh_*", "file_*"],
+            // `exec_run` joins the globs at gateway wiring (konro #1
+            // step 2): navra's shell tool IS `exec_run` (the OpenShell
+            // sandbox seam, navra-server/src/exec_tools.rs) — the
+            // opencode-world `shell_*` glob matched no navra tool, so
+            // the shell.exec op was granted without a callable path.
+            // The op was always in the set; this closes the
+            // glob-to-tool gap found while wiring the shell seam.
+            &["git_*", "shell_*", "exec_run", "ssh_*", "gh_*", "file_*"],
         ),
         tool_rules: Vec::new(),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -247,7 +266,15 @@ fn researcher_spec() -> PersonaSpec {
                 "web.fetch",
                 "sqlite.query",
             ],
-            &["file_read", "file_tree", "file_grep", "webfetch", "sqlite"],
+            // `exec_run`: see the engineer spec — navra's shell tool.
+            &[
+                "file_read",
+                "file_tree",
+                "file_grep",
+                "webfetch",
+                "sqlite",
+                "exec_run",
+            ],
         ),
         tool_rules: deny_rules(&["file_write*", "file_edit*"]),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -275,7 +302,8 @@ fn writer_spec() -> PersonaSpec {
                 "gh.issue.comment",
                 "gh.issue.read",
             ],
-            &["file_*", "git_*", "gh_*"],
+            // `exec_run`: see the engineer spec — navra's shell tool.
+            &["file_*", "git_*", "gh_*", "exec_run"],
         ),
         tool_rules: Vec::new(),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -324,6 +352,31 @@ pub fn persona(name: &str) -> Option<&'static PersonaSpec> {
 /// All six personas.
 pub fn personas() -> &'static [PersonaSpec] {
     registry()
+}
+
+/// Resolve the persona whose capability envelope EXACTLY matches the
+/// given resolved operations and tool globs — the reverse of
+/// [`mint_persona_token`], which stamps exactly the spec's sets (a
+/// delegated mint fails closed rather than narrowing, so a
+/// successfully-minted persona token always carries the spec's
+/// shape).
+///
+/// The shell seam uses this to find the caller's persona command
+/// policy without extra token claims: the token's capability shape
+/// IS the persona identity. Tokens minted any other way (config
+/// roots, free-form `cap_delegate`) match no persona and fall to the
+/// caller-provided default policy — never to none.
+pub fn persona_for_capabilities(
+    operations: &std::collections::HashSet<String>,
+    tools: &[String],
+) -> Option<&'static PersonaSpec> {
+    registry().iter().find(|p| {
+        let spec_ops: std::collections::HashSet<&String> = p.capability.operations.iter().collect();
+        let spec_tools: std::collections::HashSet<&String> = p.capability.tools.iter().collect();
+        let has_ops: std::collections::HashSet<&String> = operations.iter().collect();
+        let has_tools: std::collections::HashSet<&String> = tools.iter().collect();
+        spec_ops == has_ops && spec_tools == has_tools
+    })
 }
 
 /// Mint a persona's capability token.
@@ -451,6 +504,81 @@ mod tests {
         for name in ["auditor", "researcher", "designer"] {
             assert_eq!(persona(name).unwrap().ring, 3, "{name}");
         }
+    }
+
+    #[test]
+    fn shell_holders_grant_the_exec_run_tool() {
+        // navra's shell tool IS exec_run (the OpenShell seam); the
+        // shell.exec op without a matching tool glob was a grant with
+        // no callable path (found at gateway wiring, konro #1 step 2).
+        for name in ["engineer", "researcher", "writer"] {
+            let spec = persona(name).unwrap();
+            assert!(
+                spec.capability.tools.iter().any(|t| t == "exec_run"),
+                "{name} must grant exec_run"
+            );
+        }
+        // Orchestrator holds the wildcard; auditor/designer hold no
+        // shell at all (by construction, not by glob).
+        assert!(
+            persona("orchestrator")
+                .unwrap()
+                .capability
+                .tools
+                .contains(&"*".to_string())
+        );
+        for name in ["auditor", "designer"] {
+            let spec = persona(name).unwrap();
+            assert!(!spec.capability.tools.iter().any(|t| t == "exec_run"));
+            assert!(
+                !spec
+                    .capability
+                    .operations
+                    .iter()
+                    .any(|op| op == "shell.exec"),
+                "{name} must not hold the shell.exec op"
+            );
+        }
+    }
+
+    #[test]
+    fn persona_for_capabilities_matches_minted_shape() {
+        // A konro-minted persona token resolves back to its persona:
+        // mint_persona_token stamps exactly the spec's sets, so the
+        // reverse lookup is exact-set equality.
+        let signer = Ed25519Signer::generate();
+        for spec in personas() {
+            let payload =
+                mint_persona_token(spec, &signer, "did:key:zChild", spec.default_ttl, None)
+                    .expect("standalone mint");
+            let ops: std::collections::HashSet<String> =
+                payload.cap.operations.iter().cloned().collect();
+            let found = persona_for_capabilities(&ops, &payload.cap.tools);
+            assert_eq!(
+                found.map(|p| p.name),
+                Some(spec.name),
+                "minted {} must resolve back to itself",
+                spec.name
+            );
+        }
+    }
+
+    #[test]
+    fn persona_for_capabilities_rejects_foreign_shapes() {
+        // A superset root (the harness's master identity) is NOT a
+        // persona; free-form tokens match nothing.
+        let signer = Ed25519Signer::generate();
+        let root = sufficient_root(&signer);
+        let ops: std::collections::HashSet<String> = root.cap.operations.iter().cloned().collect();
+        assert_eq!(persona_for_capabilities(&ops, &root.cap.tools), None);
+
+        // A single added tool breaks the exact match.
+        let spec = persona("engineer").unwrap();
+        let mut tools = spec.capability.tools.clone();
+        tools.push("extra_tool".to_string());
+        let ops: std::collections::HashSet<String> =
+            spec.capability.operations.iter().cloned().collect();
+        assert_eq!(persona_for_capabilities(&ops, &tools), None);
     }
 
     #[test]
