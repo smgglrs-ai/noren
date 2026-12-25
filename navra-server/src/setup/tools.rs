@@ -245,6 +245,10 @@ async fn handle_cap_delegate(
 
     let mut child_payload = build_payload(&issuer_did, &subject_did, cap_set, ring, ttl);
 
+    // The act_chain and sandbox profile carry over from the resolved
+    // parent: dropping them would reset the chain-depth limit and the
+    // sandbox attenuation check at every hop (found at konro wiring,
+    // konro #1 step 2 — konro_dispatch reconstructs the same way).
     let parent_payload = navra_core::auth::capability::CapabilityPayload {
         v: 1,
         iss: signer.did().to_string(),
@@ -261,9 +265,9 @@ async fn handle_cap_delegate(
         nonce: navra_core::auth::capability::generate_nonce(),
         parent: None,
         obo: None,
-        sandbox: None,
+        sandbox: parent_caps.sandbox.clone(),
         aud: None,
-        act_chain: Vec::new(),
+        act_chain: parent_caps.act_chain.clone(),
     };
 
     child_payload.parent = Some(parent_payload.nonce);

@@ -292,6 +292,16 @@ impl Config {
             .unwrap_or(false)
     }
 
+    /// Whether the konro module (lease/board/dispatch gateway tools)
+    /// is enabled. Also gates the exec seam's default shell policy.
+    pub fn konro_enabled(&self) -> bool {
+        self.modules
+            .konro
+            .as_ref()
+            .map(|k| k.enabled)
+            .unwrap_or(false)
+    }
+
     pub fn rag_enabled(&self) -> bool {
         self.modules
             .rag

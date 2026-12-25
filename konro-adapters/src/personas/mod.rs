@@ -69,6 +69,19 @@ pub struct ShellPolicy {
     inner: ToolPermissions,
 }
 
+/// Interpreters and argument-wrappers denied at the argv[0] position:
+/// they re-interpret their arguments, so a joined-string-only check
+/// is bypassable through them (`bash -c "git reset --hard"`,
+/// `env git reset --hard` — the dogfood wave's audit F1). Persona
+/// work runs direct commands through the exec seam; wrappers are
+/// not a legitimate need. `ssh` is NOT in this set — its REMOTE
+/// command is policy-checked instead (the engineer's ssh.exec is
+/// real work).
+const WRAPPER_DENY: &[&str] = &[
+    "bash", "sh", "zsh", "dash", "ksh", "ash", "csh", "tcsh", "env", "nohup", "xargs", "script",
+    "perl", "python", "python3", "ruby", "node", "exec",
+];
+
 impl ShellPolicy {
     /// Build a policy from rules and a default (the shell-granted
     /// personas default to `Allow` with deny carve-outs).
@@ -81,6 +94,97 @@ impl ShellPolicy {
     /// The policy for a shell command. Deny-wins over everything.
     pub fn check_command(&self, command: &str) -> ToolPolicy {
         self.inner.check(command.trim())
+    }
+
+    /// The policy for a shell command as the exec seam receives it:
+    /// an argv vector, before any shell interpretation. Deny-wins
+    /// over the joined-string check PLUS argv-aware hardening
+    /// (audit F1): wrapper interpreters denied at argv[0],
+    /// absolute-path first elements normalized to their basename,
+    /// git global options skipped to the subcommand, and ssh remote
+    /// commands checked recursively. The joined string alone is
+    /// bypassable by argv games; this closes the live battery
+    /// (`git --no-pager reset --hard`, `bash -c …`, `/usr/bin/git …`,
+    /// `env git …`, `ssh host git reset --hard`).
+    pub fn check_argv(&self, argv: &[String]) -> ToolPolicy {
+        if argv.is_empty() {
+            return self.check_command("");
+        }
+        // Strip leading environment assignments (the execve VAR=x
+        // form) to find the effective program. Only tokens that
+        // actually carry '=' with a valid variable-name prefix are
+        // assignments — a plain word like "git" is the program.
+        let mut idx = 0;
+        while let Some(tok) = argv.get(idx) {
+            let tok = tok.as_str();
+            if let Some(eq) = tok.find('=')
+                && eq > 0
+                && tok[..eq]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                idx += 1;
+            } else {
+                break;
+            }
+        }
+        if idx >= argv.len() {
+            return self.check_command(&argv.join(" "));
+        }
+        // Normalize absolute paths to the basename so `/usr/bin/git
+        // reset --hard` is checked as `git reset --hard`.
+        let program = argv[idx]
+            .rsplit('/')
+            .next()
+            .unwrap_or(&argv[idx])
+            .to_string();
+
+        // Wrapper interpreters: denied outright at the program
+        // position (fail-closed — see WRAPPER_DENY).
+        if WRAPPER_DENY.contains(&program.as_str()) {
+            return ToolPolicy::Deny;
+        }
+
+        // ssh: the remote command is the payload — check it
+        // recursively (skipping flags and the host token).
+        if program == "ssh" {
+            let mut rest = &argv[(idx + 1)..];
+            while let Some(first) = rest.first()
+                && first.starts_with('-')
+            {
+                rest = &rest[1..];
+            }
+            let rest = &rest[1.min(rest.len())..]; // the host
+            if !rest.is_empty() && self.check_argv(rest) == ToolPolicy::Deny {
+                return ToolPolicy::Deny;
+            }
+        }
+
+        // git: skip global options to the subcommand, then check the
+        // normalized command (catches `git --no-pager reset --hard`).
+        if program == "git" {
+            let mut rest = &argv[(idx + 1)..];
+            while let Some(first) = rest.first()
+                && first.starts_with('-')
+                && first != "--"
+            {
+                rest = &rest[1..];
+            }
+            let mut normalized = vec!["git".to_string()];
+            normalized.extend(rest.iter().cloned());
+            if self.check_command(&normalized.join(" ")) == ToolPolicy::Deny {
+                return ToolPolicy::Deny;
+            }
+        }
+
+        // Baseline: the joined string of the effective argv (leading
+        // env assignments dropped, program normalized).
+        if idx > 0 || argv[idx].contains('/') {
+            let mut normalized = argv.to_vec();
+            normalized[idx] = program;
+            return self.check_command(&normalized.join(" "));
+        }
+        self.check_command(&argv.join(" "))
     }
 }
 
@@ -131,10 +235,31 @@ fn destructive_git_shell_policy() -> ShellPolicy {
     ShellPolicy::from_rules(deny_rules(DESTRUCTIVE_GIT_DENY), ToolPolicy::Allow)
 }
 
+/// The org-wide git discipline as a shell policy: destructive git
+/// denied for EVERY caller that is not a recognized persona (org
+/// AGENTS.md: "Never force push, rewrite history, or run destructive
+/// git commands" applies org-wide). The gateway's exec seam installs
+/// this as the default when the konro module is enabled;
+/// persona-matched callers get their persona's policy instead (the
+/// persona text is the spec — e.g. the orchestrator holds the law
+/// itself).
+pub fn org_default_shell_policy() -> ShellPolicy {
+    destructive_git_shell_policy()
+}
+
 /// ORCHESTRATOR — personas.md "an epic each": tools subagent-spawner,
 /// shell, gh, the lease script; standing law milestone-only reporting,
 /// children record to the board, depth limit 3, leases ≤12h TTL
 /// refreshed by touch (hence the 12h default).
+///
+/// The op set is the UNION of the six personas' ops: the dispatcher
+/// must hold what it grants (konro_dispatch's delegated mint fails
+/// closed on any persona op missing from the parent — found live by
+/// the dogfood wave: the original set omitted git.*/ssh.exec/
+/// web.fetch/sqlite.query/image.generate, so only auditors could be
+/// dispatched). The design table (konro #1) already carried
+/// git.commit/push for the orchestrator; the rest follow from the
+/// dispatch-authority requirement, not invention.
 fn orchestrator_spec() -> PersonaSpec {
     PersonaSpec {
         name: "orchestrator",
@@ -148,6 +273,13 @@ fn orchestrator_spec() -> PersonaSpec {
                 "search",
                 "list",
                 "shell.exec",
+                "ssh.exec",
+                "web.fetch",
+                "sqlite.query",
+                "image.generate",
+                "git.status",
+                "git.commit",
+                "git.push",
                 "gh.issue.create",
                 "gh.issue.comment",
                 "gh.issue.read",
@@ -186,7 +318,14 @@ fn engineer_spec() -> PersonaSpec {
                 "gh.issue.comment",
                 "gh.issue.read",
             ],
-            &["git_*", "shell_*", "ssh_*", "gh_*", "file_*"],
+            // `exec_run` joins the globs at gateway wiring (konro #1
+            // step 2): navra's shell tool IS `exec_run` (the OpenShell
+            // sandbox seam, navra-server/src/exec_tools.rs) — the
+            // opencode-world `shell_*` glob matched no navra tool, so
+            // the shell.exec op was granted without a callable path.
+            // The op was always in the set; this closes the
+            // glob-to-tool gap found while wiring the shell seam.
+            &["git_*", "shell_*", "exec_run", "ssh_*", "gh_*", "file_*"],
         ),
         tool_rules: Vec::new(),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -247,7 +386,15 @@ fn researcher_spec() -> PersonaSpec {
                 "web.fetch",
                 "sqlite.query",
             ],
-            &["file_read", "file_tree", "file_grep", "webfetch", "sqlite"],
+            // `exec_run`: see the engineer spec — navra's shell tool.
+            &[
+                "file_read",
+                "file_tree",
+                "file_grep",
+                "webfetch",
+                "sqlite",
+                "exec_run",
+            ],
         ),
         tool_rules: deny_rules(&["file_write*", "file_edit*"]),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -275,7 +422,8 @@ fn writer_spec() -> PersonaSpec {
                 "gh.issue.comment",
                 "gh.issue.read",
             ],
-            &["file_*", "git_*", "gh_*"],
+            // `exec_run`: see the engineer spec — navra's shell tool.
+            &["file_*", "git_*", "gh_*", "exec_run"],
         ),
         tool_rules: Vec::new(),
         shell_policy: Some(destructive_git_shell_policy()),
@@ -324,6 +472,31 @@ pub fn persona(name: &str) -> Option<&'static PersonaSpec> {
 /// All six personas.
 pub fn personas() -> &'static [PersonaSpec] {
     registry()
+}
+
+/// Resolve the persona whose capability envelope EXACTLY matches the
+/// given resolved operations and tool globs — the reverse of
+/// [`mint_persona_token`], which stamps exactly the spec's sets (a
+/// delegated mint fails closed rather than narrowing, so a
+/// successfully-minted persona token always carries the spec's
+/// shape).
+///
+/// The shell seam uses this to find the caller's persona command
+/// policy without extra token claims: the token's capability shape
+/// IS the persona identity. Tokens minted any other way (config
+/// roots, free-form `cap_delegate`) match no persona and fall to the
+/// caller-provided default policy — never to none.
+pub fn persona_for_capabilities(
+    operations: &std::collections::HashSet<String>,
+    tools: &[String],
+) -> Option<&'static PersonaSpec> {
+    registry().iter().find(|p| {
+        let spec_ops: std::collections::HashSet<&String> = p.capability.operations.iter().collect();
+        let spec_tools: std::collections::HashSet<&String> = p.capability.tools.iter().collect();
+        let has_ops: std::collections::HashSet<&String> = operations.iter().collect();
+        let has_tools: std::collections::HashSet<&String> = tools.iter().collect();
+        spec_ops == has_ops && spec_tools == has_tools
+    })
 }
 
 /// Mint a persona's capability token.
@@ -454,6 +627,116 @@ mod tests {
     }
 
     #[test]
+    fn orchestrator_envelope_covers_every_dispatchable_persona() {
+        // The dispatch authority must hold what it grants: every
+        // persona's ops and tools must be a subset of the
+        // orchestrator's, or konro_dispatch's delegated mint fails
+        // closed for that persona (found live by the dogfood wave:
+        // the original set could dispatch only auditors).
+        let orch = persona("orchestrator").unwrap();
+        let orch_ops: std::collections::HashSet<&String> =
+            orch.capability.operations.iter().collect();
+        for spec in personas() {
+            for op in &spec.capability.operations {
+                assert!(
+                    orch_ops.contains(op),
+                    "orchestrator must cover {op} to dispatch {}",
+                    spec.name
+                );
+            }
+            for tool in &spec.capability.tools {
+                assert!(
+                    orch.capability.tools.iter().any(|t| t == tool || t == "*"),
+                    "orchestrator must cover tool {tool} to dispatch {}",
+                    spec.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn shell_holders_grant_the_exec_run_tool() {
+        // navra's shell tool IS exec_run (the OpenShell seam); the
+        // shell.exec op without a matching tool glob was a grant with
+        // no callable path (found at gateway wiring, konro #1 step 2).
+        for name in ["engineer", "researcher", "writer"] {
+            let spec = persona(name).unwrap();
+            assert!(
+                spec.capability.tools.iter().any(|t| t == "exec_run"),
+                "{name} must grant exec_run"
+            );
+        }
+        // Orchestrator holds the wildcard; auditor/designer hold no
+        // shell at all (by construction, not by glob).
+        assert!(
+            persona("orchestrator")
+                .unwrap()
+                .capability
+                .tools
+                .contains(&"*".to_string())
+        );
+        for name in ["auditor", "designer"] {
+            let spec = persona(name).unwrap();
+            assert!(!spec.capability.tools.iter().any(|t| t == "exec_run"));
+            assert!(
+                !spec
+                    .capability
+                    .operations
+                    .iter()
+                    .any(|op| op == "shell.exec"),
+                "{name} must not hold the shell.exec op"
+            );
+        }
+    }
+
+    #[test]
+    fn persona_for_capabilities_matches_minted_shape() {
+        // A konro-minted persona token resolves back to its persona:
+        // mint_persona_token stamps exactly the spec's sets, so the
+        // reverse lookup is exact-set equality.
+        let signer = Ed25519Signer::generate();
+        for spec in personas() {
+            let payload =
+                mint_persona_token(spec, &signer, "did:key:zChild", spec.default_ttl, None)
+                    .expect("standalone mint");
+            let ops: std::collections::HashSet<String> =
+                payload.cap.operations.iter().cloned().collect();
+            let found = persona_for_capabilities(&ops, &payload.cap.tools);
+            assert_eq!(
+                found.map(|p| p.name),
+                Some(spec.name),
+                "minted {} must resolve back to itself",
+                spec.name
+            );
+        }
+    }
+
+    #[test]
+    fn persona_for_capabilities_rejects_foreign_shapes() {
+        // A superset root (the harness's master identity) is NOT a
+        // persona; free-form tokens match nothing. The root carries
+        // one op no persona has, so its shape is foreign to the
+        // registry (a root built with EXACTLY the orchestrator union
+        // would rightly match the orchestrator — shape IS identity).
+        let signer = Ed25519Signer::generate();
+        let mut root = sufficient_root(&signer);
+        root.cap.operations.push("admin.override".to_string());
+        let ops: std::collections::HashSet<String> = root.cap.operations.iter().cloned().collect();
+        assert_eq!(
+            persona_for_capabilities(&ops, &root.cap.tools).map(|p| p.name),
+            None
+        );
+
+        // A single added tool breaks the exact match.
+        let spec = persona("engineer").unwrap();
+        let mut tools = spec.capability.tools.clone();
+        tools.push("extra_tool".to_string());
+        let ops: std::collections::HashSet<String> =
+            spec.capability.operations.iter().cloned().collect();
+        assert_eq!(persona_for_capabilities(&ops, &tools).map(|p| p.name), None);
+    }
+
+    #[test]
     fn ttl_defaults_within_lease_law() {
         assert_eq!(
             persona("orchestrator").unwrap().default_ttl,
@@ -465,6 +748,46 @@ mod tests {
             assert!(
                 ttl <= Duration::from_secs(8 * 3600),
                 "{name} within a shift"
+            );
+        }
+    }
+
+    #[test]
+    fn check_argv_closes_the_live_bypass_battery() {
+        // The dogfood wave's live battery (audit F1): every one of
+        // these passed the joined-string-only check through the
+        // running gateway. check_argv must deny them all.
+        let policy = persona("engineer").unwrap().shell_policy.as_ref().unwrap();
+        let argv = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        for bypass in [
+            vec!["git", "--no-pager", "reset", "--hard"],
+            vec!["bash", "-c", "git reset --hard"],
+            vec!["/usr/bin/git", "reset", "--hard"],
+            vec!["env", "git", "reset", "--hard"],
+            vec!["GIT_PAGER=cat", "/usr/bin/git", "reset", "--hard"],
+            vec!["ssh", "fishtank", "git", "reset", "--hard"],
+            vec!["ssh", "-t", "fishtank", "bash", "-c", "git reset --hard"],
+            vec!["sh", "-c", "git push --force origin main"],
+            vec!["git", "--no-pager", "push", "--force", "origin", "main"],
+        ] {
+            assert_eq!(
+                policy.check_argv(&argv(&bypass)),
+                ToolPolicy::Deny,
+                "bypass not denied: {bypass:?}"
+            );
+        }
+        // Legitimate work still passes.
+        for fine in [
+            vec!["git", "status"],
+            vec!["git", "--no-pager", "log", "-1"],
+            vec!["cargo", "test", "-p", "konro-adapters"],
+            vec!["ssh", "fishtank", "uptime"],
+            vec!["/usr/bin/git", "status"],
+        ] {
+            assert_eq!(
+                policy.check_argv(&argv(&fine)),
+                ToolPolicy::Allow,
+                "legit denied: {fine:?}"
             );
         }
     }
