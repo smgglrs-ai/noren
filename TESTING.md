@@ -1,6 +1,6 @@
 # Testing
 
-navra has 2,800+ tests across 24 crates: unit tests, integration
+navra has 2,800+ tests across 25 crates: unit tests, integration
 tests, and end-to-end tests that spawn a real server process.
 
 ## Prerequisites

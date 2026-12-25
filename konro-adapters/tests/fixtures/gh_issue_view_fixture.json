@@ -1,0 +1,22 @@
+{
+  "body": "Task body. Depends on #2. depends-on: #3.",
+  "comments": [
+    {
+      "author": {
+        "login": "fabiendupont"
+      },
+      "body": "First comment \u2014 the founding note.",
+      "createdAt": "2026-12-24T14:00:00Z"
+    },
+    {
+      "author": null,
+      "body": "A comment from a deleted account (author null).",
+      "createdAt": "2026-12-24T15:00:00Z"
+    }
+  ],
+  "labels": [],
+  "number": 1,
+  "state": "OPEN",
+  "title": "The agent-runtime adapters: lease-provider trait (lab + SandboxClaim), gh-board backend, personas-as-capability-sets \u2014 the move that makes noren the org's harness",
+  "url": "https://github.com/smgglrs-ai/konro/issues/1"
+}

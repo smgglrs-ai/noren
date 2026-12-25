@@ -171,7 +171,10 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("personas")).unwrap();
 
         let result = persona_list(Some(dir.path().to_str().unwrap()));
-        assert!(result.is_err(), "unsigned core must fail closed: {result:?}");
+        assert!(
+            result.is_err(),
+            "unsigned core must fail closed: {result:?}"
+        );
     }
 
     #[test]

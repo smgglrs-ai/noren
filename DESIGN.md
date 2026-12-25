@@ -18,7 +18,7 @@ of origin.
 
 ## Crate Structure
 
-24-crate workspace (23 navra-* + benchmarks).
+25-crate workspace (23 navra-* + konro-adapters + benchmarks).
 
 | Crate | Category | Role |
 |---|---|---|
@@ -46,6 +46,7 @@ of origin.
 | `navra-macros` | Dev tooling | `#[tool]` proc macro for generating tool definitions from functions |
 | `navra-server` | Binary | CLI, config, module wiring, systemd, tray, Prometheus /metrics (binary: `navra`) |
 | `navra-tui` | Binary | Interactive terminal dashboard (agents, audit, flows, models, safety widgets) |
+| `konro-adapters` | Harness | konro's agent-runtime adapters: `LeaseProvider` (lab file-lock + k8s SandboxClaim), `Board` (gh-issues), personas as navra-auth capability sets. Graduates to the konro repo (konro #1); depends only on navra-auth + navra-protocol |
 | `benchmarks` | Dev tooling | Criterion performance benchmarks |
 
 ### UI Surfaces

@@ -1,0 +1,736 @@
+//! Personas as capability sets: the konro runbook's six agent envelopes
+//! encoded as navra-auth primitives.
+//!
+//! The spec is `konro/runbook/personas.md` (tools + standing law per
+//! persona, extracted 2026-12-24); the translation target is navra's
+//! taxonomy — module-namespaced operation strings (`"read"`,
+//! `"git.commit"`), module-prefixed tool names/globs (`file_read`,
+//! `git_*`) — per noren's CLAUDE.md conventions. The sets are
+//! extracted, not invented; each constructor cites its source lines,
+//! and every translation choice is called out inline.
+//!
+//! # Ring ladder
+//!
+//! root/master 0 → orchestrator 1 → engineer/writer 2 →
+//! auditor/researcher/designer 3. navra-auth enforces rings only widen
+//! on delegation, so the ladder is the escalation bound.
+//!
+//! # The shell command policy
+//!
+//! The personas' deny rules are command-level ("denied by permission,
+//! not by request": `git reset*` etc.), while navra-auth's
+//! [`ToolPermissions`] matches tool *names*. [`ShellPolicy`] reuses
+//! navra-auth's own `ToolRule`/`ToolPolicy` types (deny-wins) but
+//! matches them against the command string — the harness's shell seam
+//! evaluates it before exec. The check logic and tests land here;
+//! wiring it into the gateway's shell tool path is dogfood-wave scope
+//! (konro step 2), tracked in the design doc — not a silent skip.
+
+use std::time::Duration;
+
+use navra_auth::auth::capability::{
+    CapabilityError, CapabilityPayload, CapabilitySet, build_delegated_payload, build_payload,
+    validate_delegation,
+};
+use navra_auth::identity::CapSigner;
+use navra_auth::permissions::{ToolPermissions, ToolPolicy, ToolRule};
+
+/// The destructive-git deny set — personas.md ENGINEER ("NO destructive
+/// git (reset/restore/checkout-clean/force) — denied by permission, not
+/// by request") plus the opencode config's deny patterns
+/// (`git reset*`, `git checkout --*`, `git push --force*`); `git
+/// restore*`/`git clean*`/`git push -f*` close the same law's obvious
+/// gaps (restore is reset's alias; clean is checkout-clean's sibling).
+/// The org-wide git discipline (org AGENTS.md: "Never force push,
+/// rewrite history, or run destructive git commands") extends the set
+/// to every persona that holds a git tool or a shell.
+///
+/// `--force-with-lease` is over-blocked by `git push --force*` — deny
+/// over-blocks in the safe direction (fail closed); callers who need it
+/// say so at dispatch.
+pub const DESTRUCTIVE_GIT_DENY: &[&str] = &[
+    "git reset*",
+    "git restore*",
+    "git checkout --*",
+    "git checkout * --*",
+    "git checkout .",
+    "git clean*",
+    "git push --force*",
+    "git push -f*",
+    "git push * --force*",
+    "git push * -f*",
+    "git push *+*",
+];
+
+/// A command-string policy for the shell tool: navra-auth's
+/// deny-wins rule engine applied to what the shell would execute.
+#[derive(Debug, Clone)]
+pub struct ShellPolicy {
+    inner: ToolPermissions,
+}
+
+impl ShellPolicy {
+    /// Build a policy from rules and a default (the shell-granted
+    /// personas default to `Allow` with deny carve-outs).
+    pub fn from_rules(rules: Vec<ToolRule>, default: ToolPolicy) -> Self {
+        Self {
+            inner: ToolPermissions::new(rules, default),
+        }
+    }
+
+    /// The policy for a shell command. Deny-wins over everything.
+    pub fn check_command(&self, command: &str) -> ToolPolicy {
+        self.inner.check(command.trim())
+    }
+}
+
+/// A persona: ring, TTL, capability set, and the deny layers.
+#[derive(Debug, Clone)]
+pub struct PersonaSpec {
+    /// Persona name ("orchestrator", "engineer", ...).
+    pub name: &'static str,
+    /// navra ring level (0 = most privileged; root is 0).
+    pub ring: u8,
+    /// Default dispatch TTL. The ≤12h ceiling is the runbook's law;
+    /// task-persona defaults are konro choices (marked per persona),
+    /// and mandates may shorten.
+    pub default_ttl: Duration,
+    /// The capability set granted at mint. Paths stay empty: they are
+    /// inherited from the root token at delegation (navra-auth's
+    /// `build_delegated_payload` semantics), so delegation stays a
+    /// subset.
+    pub capability: CapabilitySet,
+    /// Deny-wins per-tool rules (defense in depth on top of the
+    /// allowlist: even a future over-wide delegation cannot grant a
+    /// denied tool).
+    pub tool_rules: Vec<ToolRule>,
+    /// The shell command policy, for personas that hold `shell.exec`.
+    pub shell_policy: Option<ShellPolicy>,
+}
+
+fn cap(paths: &[&str], operations: &[&str], tools: &[&str]) -> CapabilitySet {
+    CapabilitySet {
+        paths: paths.iter().map(|s| s.to_string()).collect(),
+        operations: operations.iter().map(|s| s.to_string()).collect(),
+        tools: tools.iter().map(|s| s.to_string()).collect(),
+        credentials: Vec::new(),
+    }
+}
+
+fn deny_rules(globs: &[&str]) -> Vec<ToolRule> {
+    globs
+        .iter()
+        .map(|g| ToolRule {
+            tool: g.to_string(),
+            policy: ToolPolicy::Deny,
+        })
+        .collect()
+}
+
+fn destructive_git_shell_policy() -> ShellPolicy {
+    ShellPolicy::from_rules(deny_rules(DESTRUCTIVE_GIT_DENY), ToolPolicy::Allow)
+}
+
+/// ORCHESTRATOR — personas.md "an epic each": tools subagent-spawner,
+/// shell, gh, the lease script; standing law milestone-only reporting,
+/// children record to the board, depth limit 3, leases ≤12h TTL
+/// refreshed by touch (hence the 12h default).
+fn orchestrator_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "orchestrator",
+        ring: 1,
+        default_ttl: Duration::from_secs(12 * 3600),
+        capability: cap(
+            &[],
+            &[
+                "read",
+                "write",
+                "search",
+                "list",
+                "shell.exec",
+                "gh.issue.create",
+                "gh.issue.comment",
+                "gh.issue.read",
+                "gh.issue.close",
+                "lease.claim",
+                "lease.touch",
+                "lease.release",
+                "agent.spawn",
+            ],
+            &["*"],
+        ),
+        tool_rules: Vec::new(),
+        shell_policy: None, // holds the law itself; no carve-outs
+    }
+}
+
+/// ENGINEER — personas.md "a build/fix/merge task each": tools git,
+/// shell, ssh, gh; NO destructive git, denied by permission.
+fn engineer_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "engineer",
+        ring: 2,
+        default_ttl: Duration::from_secs(8 * 3600),
+        capability: cap(
+            &[],
+            &[
+                "read",
+                "write",
+                "search",
+                "list",
+                "shell.exec",
+                "ssh.exec",
+                "git.status",
+                "git.commit",
+                "git.push",
+                "gh.issue.comment",
+                "gh.issue.read",
+            ],
+            &["git_*", "shell_*", "ssh_*", "gh_*", "file_*"],
+        ),
+        tool_rules: Vec::new(),
+        shell_policy: Some(destructive_git_shell_policy()),
+    }
+}
+
+/// AUDITOR — personas.md "read-only by construction": tools read,
+/// grep, gh-api read, ISSUE-COMMENTING ONLY. Translation note: the
+/// persona TEXT is the spec — no shell.exec at all (read/grep are
+/// native tools here; the opencode config's shell grant is an
+/// OpenCode-tool-shape artifact). "Cannot write code, cannot push" is
+/// the absence of those operations plus explicit deny rules.
+fn auditor_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "auditor",
+        ring: 3,
+        default_ttl: Duration::from_secs(4 * 3600),
+        capability: cap(
+            &[],
+            &[
+                "read",
+                "search",
+                "list",
+                "gh.issue.read",
+                "gh.issue.comment",
+            ],
+            &[
+                "file_read",
+                "file_tree",
+                "file_grep",
+                "gh_api_read",
+                "issue_comment",
+            ],
+        ),
+        tool_rules: deny_rules(&["shell_*", "git_*", "file_write*", "file_edit*"]),
+        shell_policy: None, // no shell.exec, nothing to police
+    }
+}
+
+/// RESEARCHER — personas.md "evidence-graded investigation": tools
+/// read, shell (read-only), web, sqlite (SELECT only). The read-only
+/// and SELECT-only qualifiers are standing law carried in the spec
+/// docs (command globs cannot express "SELECT only" without inventing
+/// rules); the destructive-git denies apply via the org-wide git
+/// discipline.
+fn researcher_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "researcher",
+        ring: 3,
+        default_ttl: Duration::from_secs(4 * 3600),
+        capability: cap(
+            &[],
+            &[
+                "read",
+                "search",
+                "list",
+                "shell.exec",
+                "web.fetch",
+                "sqlite.query",
+            ],
+            &["file_read", "file_tree", "file_grep", "webfetch", "sqlite"],
+        ),
+        tool_rules: deny_rules(&["file_write*", "file_edit*"]),
+        shell_policy: Some(destructive_git_shell_policy()),
+    }
+}
+
+/// WRITER — personas.md "docs and site work": tools file edits, zola
+/// (light builds), git, gh. Destructive-git denies apply via the
+/// org-wide git discipline (every persona that holds git).
+fn writer_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "writer",
+        ring: 2,
+        default_ttl: Duration::from_secs(4 * 3600),
+        capability: cap(
+            &[],
+            &[
+                "read",
+                "write",
+                "search",
+                "list",
+                "shell.exec",
+                "git.commit",
+                "git.push",
+                "gh.issue.comment",
+                "gh.issue.read",
+            ],
+            &["file_*", "git_*", "gh_*"],
+        ),
+        tool_rules: Vec::new(),
+        shell_policy: Some(destructive_git_shell_policy()),
+    }
+}
+
+/// DESIGNER — personas.md "visual assets": image generation + file
+/// writes to the site's static dirs. The paid image tier is an owner
+/// gate (spending): NO credential label is ever granted, so no
+/// delegation can mint one — the omission IS the gate.
+fn designer_spec() -> PersonaSpec {
+    PersonaSpec {
+        name: "designer",
+        ring: 3,
+        default_ttl: Duration::from_secs(2 * 3600),
+        capability: cap(
+            &[],
+            &["read", "write", "image.generate"],
+            &["generate_image", "file_*"],
+        ),
+        tool_rules: deny_rules(&["shell_*", "git_*", "gh_*"]),
+        shell_policy: None, // no shell.exec
+    }
+}
+
+/// The six personas, built once.
+fn registry() -> &'static [PersonaSpec] {
+    static REGISTRY: std::sync::OnceLock<Vec<PersonaSpec>> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        vec![
+            orchestrator_spec(),
+            engineer_spec(),
+            auditor_spec(),
+            researcher_spec(),
+            writer_spec(),
+            designer_spec(),
+        ]
+    })
+}
+
+/// Look up a persona by name.
+pub fn persona(name: &str) -> Option<&'static PersonaSpec> {
+    registry().iter().find(|p| p.name == name)
+}
+
+/// All six personas.
+pub fn personas() -> &'static [PersonaSpec] {
+    registry()
+}
+
+/// Mint a persona's capability token.
+///
+/// Standalone (`root` = `None`): the signer issues a fresh token with
+/// the persona's capability set at the persona's ring.
+///
+/// Delegated (`root` = parent token): navra-auth's
+/// `build_delegated_payload` intersects with the parent — operations
+/// and tools must be covered by the parent's grants, the ring may only
+/// widen, the expiry is capped at the parent's, paths are inherited,
+/// credentials are dropped. An insufficient parent is an error
+/// (fail closed), never a silent narrowing.
+pub fn mint_persona_token(
+    spec: &PersonaSpec,
+    signer: &dyn CapSigner,
+    subject_did: &str,
+    ttl: Duration,
+    root: Option<&CapabilityPayload>,
+) -> Result<CapabilityPayload, CapabilityError> {
+    let ttl_secs = ttl.as_secs().max(1);
+    match root {
+        None => Ok(build_payload(
+            signer.did(),
+            subject_did,
+            spec.capability.clone(),
+            spec.ring,
+            ttl_secs,
+        )),
+        Some(parent) => build_delegated_payload(
+            parent,
+            subject_did,
+            spec.capability.operations.clone(),
+            spec.capability.tools.clone(),
+            spec.ring,
+            ttl_secs,
+        ),
+    }
+}
+
+/// Validate that a minted persona token is a legal attenuation of its
+/// root (thin wrapper over navra-auth's `validate_delegation`, here so
+/// dispatch sites check it without importing the capability module).
+pub fn validate_persona_delegation(
+    root: &CapabilityPayload,
+    child: &CapabilityPayload,
+) -> Result<(), CapabilityError> {
+    // max_depth 3: the runbook's depth limit (layers 1-3), enforced
+    // where the chain meets the policy.
+    validate_delegation(root, child, 3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use navra_auth::identity::Ed25519Signer;
+
+    /// A root token sufficient for every persona (ring 0, all ops,
+    /// all tools) — the harness's master identity.
+    fn sufficient_root(signer: &Ed25519Signer) -> CapabilityPayload {
+        build_payload(
+            signer.did(),
+            signer.did(),
+            cap(
+                &["/**"],
+                &[
+                    "read",
+                    "write",
+                    "search",
+                    "list",
+                    "shell.exec",
+                    "ssh.exec",
+                    "web.fetch",
+                    "sqlite.query",
+                    "image.generate",
+                    "git.status",
+                    "git.commit",
+                    "git.push",
+                    "gh.issue.create",
+                    "gh.issue.comment",
+                    "gh.issue.read",
+                    "gh.issue.close",
+                    "lease.claim",
+                    "lease.touch",
+                    "lease.release",
+                    "agent.spawn",
+                ],
+                &["*"],
+            ),
+            0,
+            12 * 3600,
+        )
+    }
+
+    #[test]
+    fn registry_has_all_six_personas() {
+        let names: Vec<&str> = personas().iter().map(|p| p.name).collect();
+        assert_eq!(
+            names,
+            vec![
+                "orchestrator",
+                "engineer",
+                "auditor",
+                "researcher",
+                "writer",
+                "designer"
+            ]
+        );
+    }
+
+    #[test]
+    fn unknown_persona_is_none() {
+        assert!(persona("nonexistent").is_none());
+        assert!(persona("").is_none());
+    }
+
+    #[test]
+    fn ring_ladder_is_monotonic() {
+        // Root is 0; every persona ring >= 1 (delegable from root).
+        // Orchestrator is the most privileged persona; auditor/
+        // researcher/designer the least.
+        assert_eq!(persona("orchestrator").unwrap().ring, 1);
+        assert_eq!(persona("engineer").unwrap().ring, 2);
+        assert_eq!(persona("writer").unwrap().ring, 2);
+        for name in ["auditor", "researcher", "designer"] {
+            assert_eq!(persona(name).unwrap().ring, 3, "{name}");
+        }
+    }
+
+    #[test]
+    fn ttl_defaults_within_lease_law() {
+        assert_eq!(
+            persona("orchestrator").unwrap().default_ttl,
+            Duration::from_secs(12 * 3600),
+            "the runbook's lease ceiling"
+        );
+        for name in ["engineer", "auditor", "researcher", "writer", "designer"] {
+            let ttl = persona(name).unwrap().default_ttl;
+            assert!(
+                ttl <= Duration::from_secs(8 * 3600),
+                "{name} within a shift"
+            );
+        }
+    }
+
+    #[test]
+    fn engineer_shell_policy_denies_destructive_git() {
+        let spec = persona("engineer").unwrap();
+        let policy = spec.shell_policy.as_ref().expect("engineer has one");
+        for command in [
+            "git reset --hard HEAD~1",
+            "git reset",
+            "git restore src/main.rs",
+            "git checkout -- src/lib.rs",
+            "git clean -fd",
+            "git push --force origin main",
+            "git push -f origin",
+            "git push origin main --force",
+            "git push origin +main",
+            // over-blocked on purpose (fail closed):
+            "git push --force-with-lease origin main",
+        ] {
+            assert_eq!(
+                policy.check_command(command),
+                ToolPolicy::Deny,
+                "must deny: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn engineer_shell_policy_allows_normal_work() {
+        let spec = persona("engineer").unwrap();
+        let policy = spec.shell_policy.as_ref().unwrap();
+        for command in [
+            "git status",
+            "git commit -s -m 'add the thing'",
+            "git push origin konro-adapters",
+            "cargo test -p konro-adapters",
+            "ssh fishtank 'uptime'",
+            "gh issue view 1 --repo smgglrs-ai/konro",
+        ] {
+            assert_eq!(
+                policy.check_command(command),
+                ToolPolicy::Allow,
+                "must allow: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn researcher_and_writer_inherit_destructive_git_denies() {
+        for name in ["researcher", "writer"] {
+            let spec = persona(name).unwrap();
+            let policy = spec.shell_policy.as_ref().expect("{name} has one");
+            assert_eq!(policy.check_command("git reset --hard"), ToolPolicy::Deny);
+            assert_eq!(policy.check_command("grep -rn foo src/"), ToolPolicy::Allow);
+        }
+    }
+
+    #[test]
+    fn auditor_has_no_shell_and_denies_writes_by_construction() {
+        let spec = persona("auditor").unwrap();
+        assert!(
+            !spec.capability.operations.iter().any(|o| o == "shell.exec"),
+            "personas.md: read, grep, gh-api read, issue-commenting only"
+        );
+        assert!(spec.shell_policy.is_none());
+        let tools = ToolPermissions::new(spec.tool_rules.clone(), ToolPolicy::Deny);
+        assert_eq!(tools.check("file_write"), ToolPolicy::Deny);
+        assert_eq!(tools.check("file_edit"), ToolPolicy::Deny);
+        assert_eq!(tools.check("git_status"), ToolPolicy::Deny);
+        assert_eq!(tools.check("shell_exec"), ToolPolicy::Deny);
+        assert_eq!(
+            tools.check("file_read"),
+            ToolPolicy::Deny,
+            "default deny: only the capability allowlist grants"
+        );
+    }
+
+    #[test]
+    fn auditor_cannot_gain_write_through_minting() {
+        let spec = persona("auditor").unwrap();
+        assert!(
+            !spec.capability.operations.iter().any(|o| o == "write"),
+            "write never requested, never granted"
+        );
+        assert!(
+            !spec
+                .capability
+                .operations
+                .iter()
+                .any(|o| o.starts_with("git."))
+        );
+    }
+
+    #[test]
+    fn designer_paid_tier_is_never_granted() {
+        let spec = persona("designer").unwrap();
+        assert!(spec.capability.credentials.is_empty());
+        let signer = Ed25519Signer::generate();
+        let root = sufficient_root(&signer);
+        let token = mint_persona_token(
+            spec,
+            &signer,
+            "did:persona:designer",
+            Duration::from_secs(3600),
+            Some(&root),
+        )
+        .unwrap();
+        assert!(token.cap.credentials.is_empty());
+    }
+
+    #[test]
+    fn mint_engineer_from_sufficient_root_attenuates_validly() {
+        let signer = Ed25519Signer::generate();
+        let root = sufficient_root(&signer);
+        let spec = persona("engineer").unwrap();
+        let child = mint_persona_token(
+            spec,
+            &signer,
+            "did:persona:engineer",
+            Duration::from_secs(3600),
+            Some(&root),
+        )
+        .unwrap();
+        assert_eq!(child.ring, 2);
+        assert_eq!(child.cap.operations.first().unwrap(), "read");
+        assert!(validate_persona_delegation(&root, &child).is_ok());
+    }
+
+    #[test]
+    fn mint_from_insufficient_root_fails_closed() {
+        let signer = Ed25519Signer::generate();
+        // Root without git.commit: engineer cannot be minted from it.
+        let weak_root = build_payload(
+            signer.did(),
+            signer.did(),
+            cap(&["/**"], &["read"], &["file_*"]),
+            0,
+            3600,
+        );
+        let spec = persona("engineer").unwrap();
+        let err = mint_persona_token(
+            spec,
+            &signer,
+            "did:persona:engineer",
+            Duration::from_secs(3600),
+            Some(&weak_root),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("escalation"));
+    }
+
+    #[test]
+    fn orchestrator_cannot_be_minted_below_engineer() {
+        let signer = Ed25519Signer::generate();
+        let root = sufficient_root(&signer);
+        let engineer = mint_persona_token(
+            persona("engineer").unwrap(),
+            &signer,
+            "did:persona:engineer",
+            Duration::from_secs(3600),
+            Some(&root),
+        )
+        .unwrap();
+        let err = mint_persona_token(
+            persona("orchestrator").unwrap(),
+            &signer,
+            "did:persona:orchestrator",
+            Duration::from_secs(3600),
+            Some(&engineer),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("ring escalation"));
+    }
+
+    #[test]
+    fn minted_child_expiry_capped_by_parent() {
+        let signer = Ed25519Signer::generate();
+        let root = sufficient_root(&signer); // 12h
+        let child = mint_persona_token(
+            persona("writer").unwrap(),
+            &signer,
+            "did:persona:writer",
+            Duration::from_secs(99 * 3600),
+            Some(&root),
+        )
+        .unwrap();
+        assert!(child.exp <= root.exp, "child cannot outlive parent");
+    }
+
+    #[test]
+    fn standalone_mint_is_self_consistent() {
+        let signer = Ed25519Signer::generate();
+        let spec = persona("researcher").unwrap();
+        let token = mint_persona_token(
+            spec,
+            &signer,
+            "did:persona:researcher",
+            Duration::from_secs(1800),
+            None,
+        )
+        .unwrap();
+        assert_eq!(token.ring, 3);
+        assert!(token.cap.operations.contains(&"web.fetch".to_string()));
+        assert!(token.parent.is_none());
+    }
+
+    #[test]
+    fn persona_tokens_roundtrip_through_the_wire_format() {
+        use navra_auth::auth::capability::{decode_token, encode_token};
+        let signer = Ed25519Signer::generate();
+        let spec = persona("engineer").unwrap();
+        let payload = mint_persona_token(
+            spec,
+            &signer,
+            "did:persona:engineer",
+            Duration::from_secs(3600),
+            None,
+        )
+        .unwrap();
+        let token = encode_token(&payload, &signer).unwrap();
+        let decoded = decode_token(&token, &signer).unwrap();
+        assert_eq!(decoded.sub, "did:persona:engineer");
+        assert_eq!(decoded.ring, spec.ring);
+        assert_eq!(decoded.nonce, payload.nonce);
+    }
+
+    #[test]
+    fn persona_capability_sets_do_not_invent_ops() {
+        // Every operation in every persona comes from the personas.md
+        // tool lists or the adapters' own tool surface (lease.*,
+        // gh.issue.*, agent.spawn, image.generate, web.fetch,
+        // sqlite.query, ssh.exec, shell.exec, git.status/commit/push,
+        // read/write/search/list). This test pins the vocabulary so a
+        // new op is a conscious act.
+        let known: &[&str] = &[
+            "read",
+            "write",
+            "search",
+            "list",
+            "shell.exec",
+            "ssh.exec",
+            "web.fetch",
+            "sqlite.query",
+            "image.generate",
+            "git.status",
+            "git.commit",
+            "git.push",
+            "gh.issue.create",
+            "gh.issue.comment",
+            "gh.issue.read",
+            "gh.issue.close",
+            "lease.claim",
+            "lease.touch",
+            "lease.release",
+            "agent.spawn",
+        ];
+        for p in personas() {
+            for op in &p.capability.operations {
+                assert!(
+                    known.contains(&op.as_str()),
+                    "{}: unknown operation {op} — extend the vocabulary deliberately",
+                    p.name
+                );
+            }
+        }
+    }
+}
