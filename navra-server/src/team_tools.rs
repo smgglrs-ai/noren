@@ -391,13 +391,19 @@ impl TeamRegistry {
         self
     }
 
-    /// Enable write-through persistence to `path`. (Currently used
-    /// only by tests and external embedders; the server wires
-    /// persistence via `load_or_new`.)
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Enable write-through persistence to `path`.
+    ///
     /// Builder: attach a persistence path to a registry constructed
-    /// via `Default` (the startup wiring composes it with loaded
-    /// state instead, so this is currently unused).
+    /// via `Default`. Currently unused (the startup wiring composes
+    /// `load_or_new` instead, and the persistence tests restore via
+    /// `load_or_new` — a fresh registry must LOAD the snapshot);
+    /// kept as the API shape for embedders/tests that construct
+    /// registries without the load step. Allowed dead because the
+    /// `--bins` and `--tests` clippy passes disagree on whether
+    /// test-gated callers exist (pre-existing rot found at konro
+    /// step-2 wiring; CI's clippy runs without --tests and stays
+    /// green either way).
+    #[allow(dead_code)]
     pub fn with_persistence(mut self, path: std::path::PathBuf) -> Self {
         self.persist_path = Some(path);
         self
