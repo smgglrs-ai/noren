@@ -144,7 +144,7 @@ fn render_record(r: &LeaseRecord) -> String {
 
 #[tool(
     name = "lease_claim",
-    description = "Claim a lab resource lease (the `lab claim` protocol): physical hosts (fishtank-gpu, gb10-*) or repo-* leases. Refuses with the holder's note and expiry when the resource is HELD — coordinate with the holder, never stack. TTL default 12h; compute leases follow the runbook law of <=12h refreshed by touch; above 24h is refused."
+    description = "Claim a lab resource lease (the `lab claim` protocol): physical hosts (fishtank-gpu, gb10-*) or repo-* leases. Refuses with the holder's note and expiry when the resource is HELD — coordinate with the holder, never stack. The runbook's compute-lease law (TTL <=12h refreshed by touch) is the CALLER's to honor; the tool enforces a hard ceiling of 24h (1..=86400s, default 43200 = 12h)."
 )]
 async fn handle_lease_claim(
     #[arg(description = "Resource to claim, e.g. 'fishtank-gpu' or 'repo-noren'")] resource: String,

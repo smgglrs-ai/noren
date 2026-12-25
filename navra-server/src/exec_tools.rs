@@ -27,13 +27,17 @@ use vstd::prelude::*;
 /// org-wide destructive-git law) installed when the konro module is
 /// enabled. No gate installed: exec_run behaves exactly as before.
 pub struct ShellGate {
-    default_policy: ShellPolicy,
+    /// The policy for callers that are not konro personas
+    /// (permission-set agents, free-form capability tokens). `None`
+    /// = no default command rules (persona policies still apply) —
+    /// the `exec_shell_policy = false` configuration.
+    default_policy: Option<ShellPolicy>,
 }
 
 impl ShellGate {
-    /// Install a gate whose default policy applies to every caller
-    /// that is not a recognized konro persona.
-    pub fn new(default_policy: ShellPolicy) -> Self {
+    /// Install a gate; `default_policy` applies to every caller that
+    /// is not a recognized konro persona (`None` = no default rules).
+    pub fn new(default_policy: Option<ShellPolicy>) -> Self {
         Self { default_policy }
     }
 
@@ -48,10 +52,10 @@ impl ShellGate {
                     &caps.tools,
                 ) {
                     Some(spec) => spec.shell_policy.as_ref(),
-                    None => Some(&self.default_policy),
+                    None => self.default_policy.as_ref(),
                 }
             }
-            None => Some(&self.default_policy),
+            None => self.default_policy.as_ref(),
         }
     }
 }
@@ -122,21 +126,23 @@ async fn handle_exec_run(
         return CallToolResult::error_msg("exec_run requires a non-empty 'command' array");
     }
 
-    // The konro shell seam: persona command policy against the command
-    // string, BEFORE exec. Deny-wins; a denial is a permission error,
-    // never a request for approval.
+    // The konro shell seam: persona command policy against the
+    // command argv, BEFORE exec. Deny-wins; a denial is a permission
+    // error, never a request for approval. check_argv hardens the
+    // joined-string match against argv games (wrapper interpreters,
+    // absolute paths, git option positioning, ssh remotes — audit F1).
     if let Some(gate) = &state.shell_gate
         && let Some(policy) = gate.policy_for(&ctx)
     {
-        let command_str = command.join(" ");
-        if policy.check_command(&command_str) == navra_auth::permissions::ToolPolicy::Deny {
+        if policy.check_argv(&command) == navra_auth::permissions::ToolPolicy::Deny {
             tracing::warn!(
                 agent = %ctx.agent.name,
-                cmd = %command_str,
+                cmd = ?command,
                 "exec_run: command denied by shell policy"
             );
             return CallToolResult::error_msg(format!(
-                "Permission denied: shell command blocked by policy: {command_str}"
+                "Permission denied: shell command blocked by policy: {}",
+                command.join(" ")
             ));
         }
     }
@@ -305,9 +311,40 @@ mod tests {
         let channel = Channel::from_static("http://[::1]:50051").connect_lazy();
         Arc::new(
             ExecState::new(ComputeDriverClient::new(channel)).with_shell_gate(ShellGate::new(
-                konro_adapters::personas::org_default_shell_policy(),
+                Some(konro_adapters::personas::org_default_shell_policy()),
             )),
         )
+    }
+
+    /// A gate with NO default policy (exec_shell_policy = false):
+    /// persona policies still apply, foreign callers get no rules.
+    fn persona_only_state() -> Arc<ExecState> {
+        let channel = Channel::from_static("http://[::1]:50051").connect_lazy();
+        Arc::new(
+            ExecState::new(ComputeDriverClient::new(channel)).with_shell_gate(ShellGate::new(None)),
+        )
+    }
+
+    #[tokio::test]
+    async fn no_default_still_enforces_persona_policies() {
+        // Audit A2-F4: exec_shell_policy=false must disable only the
+        // FOREIGN-caller default; an engineer-shaped caller is still
+        // denied destructive git by its own persona policy...
+        let text = run_exec(
+            persona_only_state(),
+            persona_ctx("engineer"),
+            &["git", "reset", "--hard"],
+        )
+        .await;
+        assert!(text.contains("blocked by policy"), "{text}");
+        // ...and a plain agent is NOT denied (no default rules).
+        let text = run_exec(
+            persona_only_state(),
+            test_ctx(Some("did:test:agent")),
+            &["git", "reset", "--hard"],
+        )
+        .await;
+        assert!(text.contains("no sandbox registered"), "{text}");
     }
 
     async fn run_exec(state: Arc<ExecState>, ctx: CallContext, argv: &[&str]) -> String {
@@ -328,6 +365,13 @@ mod tests {
             vec!["git", "push", "--force", "origin", "main"],
             vec!["git", "checkout", "--", "src/lib.rs"],
             vec!["git", "clean", "-fd"],
+            // The audit-F1 live bypass battery through the full
+            // handler: argv games must not pass the seam.
+            vec!["git", "--no-pager", "reset", "--hard"],
+            vec!["bash", "-c", "git reset --hard"],
+            vec!["/usr/bin/git", "reset", "--hard"],
+            vec!["env", "git", "reset", "--hard"],
+            vec!["ssh", "fishtank", "git", "reset", "--hard"],
         ] {
             let text = run_exec(gated_state(), persona_ctx("engineer"), &argv).await;
             assert!(text.contains("blocked by policy"), "{argv:?}: {text}");

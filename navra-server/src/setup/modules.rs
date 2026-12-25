@@ -69,21 +69,26 @@ pub(crate) async fn wire_modules(
 
     // --- konro module (org operations: lease, board, dispatch) ---
     // Computed before exec: the exec seam installs the konro shell
-    // gate when the module is enabled.
-    let konro_shell_gate = if cfg.konro_enabled()
-        && cfg
-            .modules
-            .konro
-            .as_ref()
-            .map(|k| k.exec_shell_policy)
-            .unwrap_or(true)
-    {
-        Some(exec_tools::ShellGate::new(
-            konro_adapters::personas::org_default_shell_policy(),
-        ))
-    } else {
-        None
-    };
+    // gate when the module is enabled. The gate ALWAYS evaluates
+    // persona-matched callers' own policies; `exec_shell_policy`
+    // controls only the DEFAULT policy applied to callers that are
+    // not konro personas (permission-set agents, free-form tokens) —
+    // audit A2-F4: the flag used to remove the gate entirely,
+    // contradicting its own documentation.
+    let konro_shell_gate = exec_tools::ShellGate::new(
+        if cfg.konro_enabled()
+            && cfg
+                .modules
+                .konro
+                .as_ref()
+                .map(|k| k.exec_shell_policy)
+                .unwrap_or(true)
+        {
+            Some(konro_adapters::personas::org_default_shell_policy())
+        } else {
+            None
+        },
+    );
 
     // --- Exec module (OpenShell agent sandboxing) ---
     let exec_module: Option<Arc<exec_tools::ExecState>> =
@@ -93,8 +98,12 @@ pub(crate) async fn wire_modules(
                 .connect_lazy();
             let client = navra_model_runtime::openshell::ComputeDriverClient::new(channel);
             let mut state = exec_tools::ExecState::new(client);
-            if let Some(gate) = konro_shell_gate {
-                state = state.with_shell_gate(gate);
+            // The gate installs whenever the konro module is enabled:
+            // persona-matched callers always get their persona's
+            // command policy; the default policy for foreign callers
+            // follows exec_shell_policy (audit A2-F4).
+            if cfg.konro_enabled() {
+                state = state.with_shell_gate(konro_shell_gate);
             }
             let state = Arc::new(state);
             tracing::info!(gateway = %gateway, "Tool 'exec_run' enabled (OpenShell)");

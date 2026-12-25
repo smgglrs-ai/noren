@@ -69,6 +69,19 @@ pub struct ShellPolicy {
     inner: ToolPermissions,
 }
 
+/// Interpreters and argument-wrappers denied at the argv[0] position:
+/// they re-interpret their arguments, so a joined-string-only check
+/// is bypassable through them (`bash -c "git reset --hard"`,
+/// `env git reset --hard` — the dogfood wave's audit F1). Persona
+/// work runs direct commands through the exec seam; wrappers are
+/// not a legitimate need. `ssh` is NOT in this set — its REMOTE
+/// command is policy-checked instead (the engineer's ssh.exec is
+/// real work).
+const WRAPPER_DENY: &[&str] = &[
+    "bash", "sh", "zsh", "dash", "ksh", "ash", "csh", "tcsh", "env", "nohup", "xargs", "script",
+    "perl", "python", "python3", "ruby", "node", "exec",
+];
+
 impl ShellPolicy {
     /// Build a policy from rules and a default (the shell-granted
     /// personas default to `Allow` with deny carve-outs).
@@ -81,6 +94,95 @@ impl ShellPolicy {
     /// The policy for a shell command. Deny-wins over everything.
     pub fn check_command(&self, command: &str) -> ToolPolicy {
         self.inner.check(command.trim())
+    }
+
+    /// The policy for a shell command as the exec seam receives it:
+    /// an argv vector, before any shell interpretation. Deny-wins
+    /// over the joined-string check PLUS argv-aware hardening
+    /// (audit F1): wrapper interpreters denied at argv[0],
+    /// absolute-path first elements normalized to their basename,
+    /// git global options skipped to the subcommand, and ssh remote
+    /// commands checked recursively. The joined string alone is
+    /// bypassable by argv games; this closes the live battery
+    /// (`git --no-pager reset --hard`, `bash -c …`, `/usr/bin/git …`,
+    /// `env git …`, `ssh host git reset --hard`).
+    pub fn check_argv(&self, argv: &[String]) -> ToolPolicy {
+        if argv.is_empty() {
+            return self.check_command("");
+        }
+        // Strip leading environment assignments (the execve VAR=x
+        // form) to find the effective program.
+        let mut idx = 0;
+        while idx < argv.len() {
+            let tok = argv[idx].as_str();
+            let eq = tok.find('=').unwrap_or(tok.len());
+            if eq > 0
+                && tok[..eq]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                idx += 1;
+            } else {
+                break;
+            }
+        }
+        if idx >= argv.len() {
+            return self.check_command(&argv.join(" "));
+        }
+        // Normalize absolute paths to the basename so `/usr/bin/git
+        // reset --hard` is checked as `git reset --hard`.
+        let program = argv[idx]
+            .rsplit('/')
+            .next()
+            .unwrap_or(&argv[idx])
+            .to_string();
+
+        // Wrapper interpreters: denied outright at the program
+        // position (fail-closed — see WRAPPER_DENY).
+        if WRAPPER_DENY.contains(&program.as_str()) {
+            return ToolPolicy::Deny;
+        }
+
+        // ssh: the remote command is the payload — check it
+        // recursively (skipping flags and the host token).
+        if program == "ssh" {
+            let mut rest = &argv[(idx + 1)..];
+            while let Some(first) = rest.first()
+                && first.starts_with('-')
+            {
+                rest = &rest[1..];
+            }
+            let rest = &rest[1.min(rest.len())..]; // the host
+            if !rest.is_empty() && self.check_argv(rest) == ToolPolicy::Deny {
+                return ToolPolicy::Deny;
+            }
+        }
+
+        // git: skip global options to the subcommand, then check the
+        // normalized command (catches `git --no-pager reset --hard`).
+        if program == "git" {
+            let mut rest = &argv[(idx + 1)..];
+            while let Some(first) = rest.first()
+                && first.starts_with('-')
+                && first != "--"
+            {
+                rest = &rest[1..];
+            }
+            let mut normalized = vec!["git".to_string()];
+            normalized.extend(rest.iter().cloned());
+            if self.check_command(&normalized.join(" ")) == ToolPolicy::Deny {
+                return ToolPolicy::Deny;
+            }
+        }
+
+        // Baseline: the joined string of the effective argv (leading
+        // env assignments dropped, program normalized).
+        if idx > 0 || argv[idx].contains('/') {
+            let mut normalized = argv.to_vec();
+            normalized[idx] = program;
+            return self.check_command(&normalized.join(" "));
+        }
+        self.check_command(&argv.join(" "))
     }
 }
 
@@ -644,6 +746,46 @@ mod tests {
             assert!(
                 ttl <= Duration::from_secs(8 * 3600),
                 "{name} within a shift"
+            );
+        }
+    }
+
+    #[test]
+    fn check_argv_closes_the_live_bypass_battery() {
+        // The dogfood wave's live battery (audit F1): every one of
+        // these passed the joined-string-only check through the
+        // running gateway. check_argv must deny them all.
+        let policy = persona("engineer").unwrap().shell_policy.as_ref().unwrap();
+        let argv = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        for bypass in [
+            vec!["git", "--no-pager", "reset", "--hard"],
+            vec!["bash", "-c", "git reset --hard"],
+            vec!["/usr/bin/git", "reset", "--hard"],
+            vec!["env", "git", "reset", "--hard"],
+            vec!["GIT_PAGER=cat", "/usr/bin/git", "reset", "--hard"],
+            vec!["ssh", "fishtank", "git", "reset", "--hard"],
+            vec!["ssh", "-t", "fishtank", "bash", "-c", "git reset --hard"],
+            vec!["sh", "-c", "git push --force origin main"],
+            vec!["git", "--no-pager", "push", "--force", "origin", "main"],
+        ] {
+            assert_eq!(
+                policy.check_argv(&argv(&bypass)),
+                ToolPolicy::Deny,
+                "bypass not denied: {bypass:?}"
+            );
+        }
+        // Legitimate work still passes.
+        for fine in [
+            vec!["git", "status"],
+            vec!["git", "--no-pager", "log", "-1"],
+            vec!["cargo", "test", "-p", "konro-adapters"],
+            vec!["ssh", "fishtank", "uptime"],
+            vec!["/usr/bin/git", "status"],
+        ] {
+            assert_eq!(
+                policy.check_argv(&argv(&fine)),
+                ToolPolicy::Allow,
+                "legit denied: {fine:?}"
             );
         }
     }
