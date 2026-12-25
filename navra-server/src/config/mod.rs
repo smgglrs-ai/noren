@@ -458,7 +458,7 @@ impl Default for Config {
                 pii_multilingual_model_path: None,
                 containerized: None,
                 allow_direct_execution: false,
-                agent_image: "localhost/navra-agent:latest".to_string(),
+                agent_image: "localhost/konro-agent:latest".to_string(),
                 model_server_image: "ghcr.io/ggerganov/llama.cpp:server-cuda".to_string(),
                 openshell_gateway: None,
                 container_memory: "2g".to_string(),

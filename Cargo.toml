@@ -9,10 +9,7 @@ members = [
     "navra-safety",
     "navra-safety-hooks",
 
-    "navra-cognitive",
     "navra-memory",
-    "navra-agent",
-    "navra-flow",
     "navra-core",
     "navra-rag",
     "navra-modal-voice",
@@ -26,8 +23,14 @@ members = [
     "navra-server",
     "navra-tui",
     "benchmarks",
-    "konro-adapters",
 ]
+
+# The agent runtime graduated to the konro repo (konro #1 step 3):
+# konro-agent, konro-flow, konro-adapters, konro-cognitive now live at
+# https://github.com/smgglrs-ai/konro (branch step3-graduation at the
+# time of this dry-run; the flip pins konro main). navra-server and
+# benchmarks consume them via the git dependencies recorded in their
+# Cargo.tomls; Cargo.lock freezes the resolved revs.
 
 [workspace.package]
 version = "0.5.0"

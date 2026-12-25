@@ -19,8 +19,8 @@ use std::sync::Arc;
 pub(crate) struct ModuleOutputs {
     pub(crate) exec_module: Option<Arc<exec_tools::ExecState>>,
     pub(crate) shared_chunk_store: Option<Arc<navra_rag::ChunkStore>>,
-    pub(crate) rag_context_retriever: Option<Arc<dyn navra_agent::ContextRetriever>>,
-    pub(crate) forge: navra_cognitive::ForgeService,
+    pub(crate) rag_context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>>,
+    pub(crate) forge: konro_cognitive::ForgeService,
     pub(crate) embedding_model: Option<Arc<dyn navra_model::ModelBackend>>,
     pub(crate) _grpc_manager: Option<grpc_manager::GrpcModuleManager>,
     pub(crate) _mdns_daemon: Option<mdns_sd::ServiceDaemon>,
@@ -141,7 +141,7 @@ pub(crate) async fn wire_modules(
 
     // --- RAG module ---
     let mut shared_chunk_store: Option<Arc<navra_rag::ChunkStore>> = None;
-    let mut rag_context_retriever: Option<Arc<dyn navra_agent::ContextRetriever>> = None;
+    let mut rag_context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>> = None;
 
     if cfg.rag_enabled() {
         if let Some(ref model) = embedding_model {
@@ -292,15 +292,15 @@ pub(crate) async fn wire_modules(
     // --- Load ForgeService for persona auto-discovery ---
     let mut forge = if let Some(ref cc_path) = cfg.cognitive_core {
         let expanded = util::expand_tilde(cc_path);
-        match navra_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
+        match konro_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
             Ok(f) => f,
             Err(e) => {
                 tracing::warn!(error = %e, "Failed to load cognitive core, using empty forge");
-                navra_cognitive::ForgeService::empty()
+                konro_cognitive::ForgeService::empty()
             }
         }
     } else {
-        navra_cognitive::ForgeService::empty()
+        konro_cognitive::ForgeService::empty()
     };
 
     // --- AID upstream discovery ---

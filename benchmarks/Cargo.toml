@@ -10,7 +10,8 @@ navra-auth = { path = "../navra-auth" }
 navra-safety-hooks = { path = "../navra-safety-hooks" }
 navra-core = { path = "../navra-core" }
 navra-model = { path = "../navra-model" }
-navra-cognitive = { path = "../navra-cognitive" }
+# Graduated to the konro repo (konro #1 step 3); rev frozen in Cargo.lock.
+konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "step3-graduation" }
 navra-responses = { path = "../navra-responses" }
 navra-memory = { path = "../navra-memory" }
 navra-rag = { path = "../navra-rag" }

@@ -291,7 +291,7 @@ fn bench_weaver(c: &mut Criterion) {
         return;
     }
 
-    let forge = match navra_cognitive::ForgeService::load(&demo_path) {
+    let forge = match konro_cognitive::ForgeService::load(&demo_path) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("Skipping weaver bench: {e}");
@@ -308,7 +308,7 @@ fn bench_weaver(c: &mut Criterion) {
 
     group.bench_function("assemble_short_prompt", |b| {
         b.iter(|| {
-            navra_cognitive::assemble(
+            konro_cognitive::assemble(
                 &forge,
                 black_box("security_auditor"),
                 black_box(short_prompt),
@@ -321,7 +321,7 @@ fn bench_weaver(c: &mut Criterion) {
 
     group.bench_function("assemble_long_prompt", |b| {
         b.iter(|| {
-            navra_cognitive::assemble(
+            konro_cognitive::assemble(
                 &forge,
                 black_box("security_auditor"),
                 black_box(long_prompt),
@@ -335,7 +335,7 @@ fn bench_weaver(c: &mut Criterion) {
     group.bench_function("assemble_with_context", |b| {
         let context = "Previous audit (March 2026): Found SQL injection in process_payment().";
         b.iter(|| {
-            navra_cognitive::assemble(
+            konro_cognitive::assemble(
                 &forge,
                 black_box("analyst"),
                 black_box(short_prompt),
@@ -348,7 +348,7 @@ fn bench_weaver(c: &mut Criterion) {
 
     // Report token overhead
     let output =
-        navra_cognitive::assemble(&forge, "security_auditor", short_prompt, None, None).unwrap();
+        konro_cognitive::assemble(&forge, "security_auditor", short_prompt, None, None).unwrap();
     let system_len = output.system_prompt().len();
     let prompt_len = short_prompt.len();
     eprintln!(

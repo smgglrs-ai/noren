@@ -1,5 +1,51 @@
 # noren status
 
+## 2026-12-25/26 — konro #1 step 3 dry-run: the move, on a branch (no main landings)
+
+Branch `step3-move-dryrun` (from main @ 6ba64ea1). The mechanical
+extraction of the graduation payload — **nothing landed on main; the
+flip is the owner's**. Full analysis: konro #1 (the step-3 design +
+flip-plan comment) and `docs/graduation/` in the konro repo's
+`step3-graduation` branch.
+
+**Moved out (to konro `step3-graduation`, renamed to the konro-
+prefix):** navra-agent → konro-agent (8,295 LOC, 7 Kani harnesses),
+navra-flow → konro-flow (13,951 LOC, 18), navra-cognitive →
+konro-cognitive (5,179 LOC, 5 — forced by agent+flow's non-optional
+dependency; it was on noren #3's cut list, and the amendment "anything
+the graduation needs is MOVED, not cut" applies), konro-adapters
+(3,706 LOC). 30 of the 168 Kani harnesses graduate; 106 stay; 32 ride
+the cut list (accounted in the flip plan).
+
+**Kept:** navra-responses — the recorded cut list is amended by
+dependency evidence: navra-model (keep list) depends on it
+non-optionally; konro takes it as a git dev-dependency only.
+
+**The cross-repo edges (Cargo.lock freezes revs):** navra-server +
+benchmarks depend on konro (agent/flow/adapters/cognitive) via git;
+konro depends on noren for navra-auth, navra-protocol, navra-model,
+navra-safety-hooks (the mechanical feet — wider than the "auth +
+protocol only" aspiration; the surgery alternative is costed in the
+design doc). noren is public, konro is private: noren's CI now
+fetches konro through a `KONRO_ACCESS_TOKEN` secret (fail-closed
+wiring in ci.yml; the secret is an owner step), and anonymous cloners
+of public noren cannot build navra-server until the owner resolves
+visibility (options costed in the design doc).
+
+**Rewired in passing:** config default `agent_image` →
+`localhost/konro-agent:latest` (code + generated schema), ACP
+framework metadata string, doc cross-references; container/release CI
+dropped the agent images and bin (they moved with the crate);
+deny.toml's stale serde_yaml comment.
+
+**Gates:** recorded in the konro #1 dry-run comment (fishtank battery
+on both branches: workspace check, per-crate tests, clippy `-D
+warnings`).
+
+**Next:** the owner's flip call — the ordered flip plan (with
+rollbacks) is on konro #1 + the konro branch. The shrink executes
+against this state after the move lands.
+
 ## 2026-12-25 — konro #1 step 2: the dogfood wave (wiring + wave)
 
 Branch `konro-step2-wiring`, PR #7. The konro-adapters (step 1, main @

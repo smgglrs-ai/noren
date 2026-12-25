@@ -19,7 +19,7 @@ use std::pin::Pin;
 /// a CA bundle (PEM) trusted in addition to the system roots, so
 /// model backends reach gateways serving HTTPS with an internal
 /// CA. Shared convention across navra's HTTP clients (see also
-/// navra-agent's tls module and navra-server's cluster module).
+/// konro-agent's tls module and navra-server's cluster module).
 pub fn tls_aware_client() -> reqwest::Client {
     let mut builder = reqwest::Client::builder();
     if let Ok(ca_path) = std::env::var("NAVRA_TLS_CA_FILE")

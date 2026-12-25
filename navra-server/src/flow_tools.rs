@@ -352,7 +352,7 @@ pub fn build_run_summary(
     team_id: &str,
     flow_reg: &FlowRegistry,
     flow_id: &str,
-    task_defs: &[navra_flow::TaskDefinition],
+    task_defs: &[konro_flow::TaskDefinition],
     completed: &std::collections::HashMap<String, String>,
     failed: &std::collections::HashSet<String>,
     bb_start_seq: i64,
@@ -690,7 +690,7 @@ pub async fn handle_flow_list(flow_dirs: Vec<String>) -> navra_core::protocol::C
                 Err(_) => continue,
             };
             if let Ok(envelope) =
-                serde_yaml::from_str::<navra_flow::yaml_loader::FlowFile>(&content)
+                serde_yaml::from_str::<konro_flow::yaml_loader::FlowFile>(&content)
             {
                 let params: Vec<serde_json::Value> = envelope
                     .parameters
@@ -724,7 +724,7 @@ pub struct FlowContext {
     pub team_registry: std::sync::Arc<crate::team_tools::TeamRegistry>,
     pub navra_addr: String,
     pub signer: std::sync::Arc<navra_core::identity::Ed25519Signer>,
-    pub forge: Option<std::sync::Arc<navra_cognitive::ForgeService>>,
+    pub forge: Option<std::sync::Arc<konro_cognitive::ForgeService>>,
     pub budget_cfg: crate::config::BudgetConfig,
     pub flow_dirs: Vec<String>,
     pub docs_root: Option<String>,
@@ -761,7 +761,7 @@ pub struct FlowContext {
     /// Workspace provider for populating agent sandbox workspaces.
     pub workspace_provider: Option<std::sync::Arc<dyn crate::workspace::WorkspaceProvider>>,
     /// Optional SQLite checkpoint store for DAG crash resilience.
-    pub checkpoint: Option<std::sync::Arc<navra_flow::DagCheckpoint>>,
+    pub checkpoint: Option<std::sync::Arc<konro_flow::DagCheckpoint>>,
     /// Kubernetes agent sandbox config. When set, agents are spawned as Sandbox CRs.
     pub kubernetes: Option<crate::agent_spawn::KubernetesAgentConfig>,
 }
@@ -776,7 +776,7 @@ pub(crate) fn record_task_results_to_audit(
     task_ids: &[String],
     completed: &std::collections::HashMap<String, String>,
     failed: &std::collections::HashSet<String>,
-    task_defs: &[navra_flow::TaskDefinition],
+    task_defs: &[konro_flow::TaskDefinition],
 ) {
     let Some(audit) = audit_log else { return };
     let teams = team_reg.teams.lock().unwrap_or_else(|e| e.into_inner());

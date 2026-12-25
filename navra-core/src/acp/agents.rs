@@ -21,7 +21,7 @@ pub fn build_manifests(server: &McpServer, flows: &[FlowSummary]) -> Vec<AgentMa
                     "application/json".to_string(),
                 ],
                 metadata: Some(AgentMetadata {
-                    framework: Some("navra-flow".to_string()),
+                    framework: Some("konro-flow".to_string()),
                     domains: Some(vec![flow.name.clone()]),
                     annotations: None,
                     documentation: None,

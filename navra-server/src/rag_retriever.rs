@@ -75,7 +75,7 @@ impl RagRetriever {
     }
 }
 
-impl navra_agent::ContextRetriever for RagRetriever {
+impl konro_agent::ContextRetriever for RagRetriever {
     fn retrieve(
         &self,
         query: &str,
@@ -244,7 +244,7 @@ impl navra_agent::ContextRetriever for RagRetriever {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use navra_agent::ContextRetriever as _;
+    use konro_agent::ContextRetriever as _;
 
     /// Embedding mock that returns a fixed vector (dims must match
     /// the chunk store's).

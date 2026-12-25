@@ -129,7 +129,7 @@ pub(crate) async fn spawn_and_track_tasks(
     ctx: &FlowContext,
     team_id: &str,
     flow_id: &str,
-    ready: &[&navra_flow::TaskDefinition],
+    ready: &[&konro_flow::TaskDefinition],
     completed: &HashMap<String, String>,
     failed: &HashSet<String>,
     prompt: &str,
@@ -389,7 +389,7 @@ pub(crate) async fn handle_flow_start(
     };
 
     // Parse the YAML flow
-    let dag_config = match navra_flow::yaml_loader::load_flow_yaml(&yaml_content, &params) {
+    let dag_config = match konro_flow::yaml_loader::load_flow_yaml(&yaml_content, &params) {
         Ok(d) => d,
         Err(e) => return CallToolResult::error_msg(format!("Invalid flow YAML: {e}")),
     };
@@ -489,7 +489,7 @@ pub(crate) async fn run_dag_execution(
     flow_id: &str,
     team_id: &str,
     prompt: &str,
-    mut task_defs: Vec<navra_flow::TaskDefinition>,
+    mut task_defs: Vec<konro_flow::TaskDefinition>,
     default_model: &str,
 ) -> String {
     let mut completed: HashMap<String, String> = HashMap::new();
@@ -509,7 +509,7 @@ pub(crate) async fn run_dag_execution(
     let max_parallel = ctx.budget_cfg.max_parallel;
 
     loop {
-        let mut ready: Vec<navra_flow::TaskDefinition> = task_defs
+        let mut ready: Vec<konro_flow::TaskDefinition> = task_defs
             .iter()
             .filter(|t| {
                 !completed.contains_key(&t.id)
@@ -549,7 +549,7 @@ pub(crate) async fn run_dag_execution(
         }
 
         // Spawn ready tasks as teammates
-        let ready_refs: Vec<&navra_flow::TaskDefinition> = ready.iter().collect();
+        let ready_refs: Vec<&konro_flow::TaskDefinition> = ready.iter().collect();
         let (spawned_ids, _, spawn_failed) = spawn_and_track_tasks(
             ctx,
             team_id,
@@ -599,12 +599,12 @@ pub(crate) async fn run_dag_execution(
 
         // Save checkpoint after each batch for crash resilience
         if let Some(ref cp) = ctx.checkpoint {
-            let remaining: Vec<navra_flow::TaskDefinition> = task_defs
+            let remaining: Vec<konro_flow::TaskDefinition> = task_defs
                 .iter()
                 .filter(|t| !completed.contains_key(&t.id) && !failed.contains(&t.id))
                 .cloned()
                 .collect();
-            let state = navra_flow::CheckpointState {
+            let state = konro_flow::CheckpointState {
                 flow_id: flow_id.to_string(),
                 completed: completed.clone(),
                 failed: failed.clone(),
@@ -654,7 +654,7 @@ pub(crate) async fn run_dag_execution(
                 Some(o) => o.clone(),
                 None => continue,
             };
-            let mut new_tasks = navra_flow::parse_planner_tasks(&output);
+            let mut new_tasks = konro_flow::parse_planner_tasks(&output);
             if new_tasks.is_empty() {
                 tracing::warn!(
                     flow_id = %flow_id, task = %task.id,
@@ -672,7 +672,7 @@ pub(crate) async fn run_dag_execution(
                     .clone()
                     .unwrap_or_else(|| "gemma4:26b".to_string());
                 let mcp_url = format!("http://{}/mcp", ctx.navra_addr);
-                match navra_agent::Agent::builder()
+                match konro_agent::Agent::builder()
                     .endpoint(&mcp_url)
                     .await
                     .map(|b| {
@@ -693,7 +693,7 @@ pub(crate) async fn run_dag_execution(
                         if let Ok(mut agent) = builder.build().await
                             && let Ok(result) = agent.run(&correction_prompt).await
                         {
-                            new_tasks = navra_flow::parse_planner_tasks(&result.response);
+                            new_tasks = konro_flow::parse_planner_tasks(&result.response);
                             if !new_tasks.is_empty() {
                                 tracing::info!(
                                     flow_id = %flow_id, count = new_tasks.len(),

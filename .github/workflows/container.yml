@@ -40,16 +40,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: navra-agent
-            dockerfile: Dockerfile.agent
-            binary: navra-agent
-            size_limit_mb: 20
-            verify: true
-          - image: navra-agent-full
-            dockerfile: Dockerfile.agent-full
-            binary: navra-agent
-            size_limit_mb: 20
-            verify: false
           - image: navra-mcp-filesystem
             dockerfile: Dockerfile.mcp-filesystem
             binary: mcp-filesystem
@@ -156,17 +146,6 @@ jobs:
             echo "Binary is statically linked"
           else
             echo "::error::Binary is dynamically linked: $FILE_OUT"
-            exit 1
-          fi
-
-      - name: Smoke test
-        if: matrix.verify && matrix.image == 'navra-agent'
-        run: |
-          OUTPUT=$(docker run --rm "${VERIFY_TAG}" 2>&1 || true)
-          if echo "$OUTPUT" | grep -q "NAVRA_ENDPOINT"; then
-            echo "Smoke test passed — agent reports missing env var"
-          else
-            echo "::error::Unexpected output: $OUTPUT"
             exit 1
           fi
 

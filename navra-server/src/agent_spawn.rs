@@ -252,7 +252,7 @@ pub struct TeammateSpawnContext {
     pub team_registry: std::sync::Arc<TeamRegistry>,
     pub navra_addr: String,
     pub signer: std::sync::Arc<navra_core::identity::Ed25519Signer>,
-    pub forge: Option<std::sync::Arc<navra_cognitive::ForgeService>>,
+    pub forge: Option<std::sync::Arc<konro_cognitive::ForgeService>>,
     /// Shared, self-refreshing root capability template used as the
     /// parent for delegated teammate tokens. When `Some`, teammate
     /// tokens are minted via `build_delegated_payload` with proper
@@ -2009,7 +2009,7 @@ pub fn spawn_teammate_agent(
 
             let system_prompt = if let Some(ref persona_name) = tm_persona {
                 let persona_prompt = forge.as_ref().and_then(|f| {
-                    let output = navra_cognitive::assemble(f, persona_name, "", None, None).ok()?;
+                    let output = konro_cognitive::assemble(f, persona_name, "", None, None).ok()?;
                     Some(output.system_prompt())
                 });
                 match persona_prompt {
@@ -2085,7 +2085,7 @@ pub fn spawn_teammate_agent(
             macro_rules! run_teammate {
                 ($backend:expr) => {{
                     let r = async {
-                        let mut builder = navra_agent::Agent::builder()
+                        let mut builder = konro_agent::Agent::builder()
                             .endpoint(&mcp_url).await?
                             .auth_token(&token)
                             .model($backend)
@@ -2120,10 +2120,10 @@ pub fn spawn_teammate_agent(
                         }
                         if compression_policy_enabled {
                             let phase = std::sync::Arc::new(std::sync::Mutex::new(
-                                navra_cognitive::FlowPhase::default(),
+                                konro_cognitive::FlowPhase::default(),
                             ));
                             builder = builder.compression_policy(
-                                navra_cognitive::CompressionPolicy::default(),
+                                konro_cognitive::CompressionPolicy::default(),
                                 phase,
                             );
                         }
@@ -2143,7 +2143,7 @@ pub fn spawn_teammate_agent(
                             builder = builder.embedding_model(std::sync::Arc::clone(embed));
                         }
                         if let Some(ref audit) = audit_log {
-                            let sink: navra_agent::SharedAuditSink =
+                            let sink: konro_agent::SharedAuditSink =
                                 std::sync::Arc::new(AuditLogSink(std::sync::Arc::clone(audit)));
                             builder = builder.audit_sink(sink);
                         }

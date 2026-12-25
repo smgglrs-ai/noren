@@ -117,12 +117,12 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
     };
 
     // Load persona if cognitive_core exists
-    let mut forge = navra_cognitive::ForgeService::load(std::path::Path::new("cognitive_core"))
+    let mut forge = konro_cognitive::ForgeService::load(std::path::Path::new("cognitive_core"))
         .ok()
         .or_else(|| {
             // Try common locations
             for p in ["../cognitive_core", "/etc/navra/cognitive_core"] {
-                if let Ok(f) = navra_cognitive::ForgeService::load(std::path::Path::new(p)) {
+                if let Ok(f) = konro_cognitive::ForgeService::load(std::path::Path::new(p)) {
                     return Some(f);
                 }
             }
@@ -145,7 +145,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
                 })
         };
         if let Some(peer) = discover_peer {
-            let client = navra_agent::McpClient::new(peer);
+            let client = konro_agent::McpClient::new(peer);
             if let Ok(prompts) = client.list_prompts().await {
                 for p in &prompts {
                     if let Some(persona_name) = p.name.strip_prefix("persona:") {
@@ -160,7 +160,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
     }
 
     // Build agent with provider-specific backend
-    let base_builder = navra_agent::Agent::builder().endpoint(endpoint).await?;
+    let base_builder = konro_agent::Agent::builder().endpoint(endpoint).await?;
 
     let non_progress = vec![
         "team_status".to_string(),
@@ -275,14 +275,14 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
     }
 
     // Parse --upstream-prompt flags into McpPromptRef entries
-    let cli_prompt_refs: Vec<navra_cognitive::McpPromptRef> = upstream_prompts
+    let cli_prompt_refs: Vec<konro_cognitive::McpPromptRef> = upstream_prompts
         .iter()
         .filter_map(|s| {
             let (upstream, prompt_name) = s.split_once(':')?;
-            Some(navra_cognitive::McpPromptRef {
+            Some(konro_cognitive::McpPromptRef {
                 upstream: upstream.to_string(),
                 prompt: prompt_name.to_string(),
-                inject_position: navra_cognitive::InjectPosition::AfterExamples,
+                inject_position: konro_cognitive::InjectPosition::AfterExamples,
                 arguments: None,
             })
         })
@@ -299,7 +299,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
             let has_source = persona.source.is_some();
 
             // Collect persona-defined mcp_prompts and CLI-provided ones
-            let all_refs: Vec<navra_cognitive::McpPromptRef> = persona
+            let all_refs: Vec<konro_cognitive::McpPromptRef> = persona
                 .mcp_prompts
                 .iter()
                 .cloned()
@@ -318,7 +318,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
                     });
                     peer
                 };
-                let mut resolver_client = navra_agent::McpClient::new(resolver_peer);
+                let mut resolver_client = konro_agent::McpClient::new(resolver_peer);
 
                 if has_source {
                     // MCP-sourced persona: resolve source + mcp_prompts together
@@ -328,7 +328,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
 
                     // Also resolve any CLI-provided upstream prompts
                     if !cli_prompt_refs.is_empty() {
-                        let extra_resolved = navra_agent::resolve::resolve_mcp_prompts(
+                        let extra_resolved = konro_agent::resolve::resolve_mcp_prompts(
                             &mut resolver_client,
                             &cli_prompt_refs,
                             prompt,
@@ -343,7 +343,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
                     eprintln!("Loaded MCP-sourced persona: {persona_name}");
                 } else {
                     // Local persona with upstream prompts to resolve
-                    let resolved = navra_agent::resolve::resolve_mcp_prompts(
+                    let resolved = konro_agent::resolve::resolve_mcp_prompts(
                         &mut resolver_client,
                         &all_refs,
                         prompt,
@@ -373,9 +373,9 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
             });
             peer
         };
-        let mut resolver_client = navra_agent::McpClient::new(resolver_peer);
+        let mut resolver_client = konro_agent::McpClient::new(resolver_peer);
 
-        let resolved = navra_agent::resolve::resolve_mcp_prompts(
+        let resolved = konro_agent::resolve::resolve_mcp_prompts(
             &mut resolver_client,
             &cli_prompt_refs,
             prompt,
@@ -453,7 +453,7 @@ pub(crate) async fn run_flow_file(
     let transport = authed_transport!(endpoint, token);
     let client = rmcp::service::ServiceExt::<rmcp::RoleClient>::serve((), transport).await?;
     let peer = client.peer().clone();
-    let mut mcp = navra_agent::McpClient::new(peer);
+    let mut mcp = konro_agent::McpClient::new(peer);
 
     // Parse parameters from the prompt (key=value pairs)
     let mut params = serde_json::Map::new();

@@ -119,7 +119,7 @@ pub(crate) async fn handle_flow_escalate(
                         .collect()
                 })
                 .unwrap_or_default();
-            task_defs.push(navra_flow::TaskDefinition {
+            task_defs.push(konro_flow::TaskDefinition {
                 id,
                 specialist,
                 model,
@@ -138,7 +138,7 @@ pub(crate) async fn handle_flow_escalate(
                 approval_required: false,
             });
         }
-        navra_flow::DagConfig {
+        konro_flow::DagConfig {
             name: format!("escalation-depth{new_depth}"),
             description: Some(format!("Escalation subflow for: {mandate}")),
             parameters: HashMap::new(),
@@ -146,7 +146,7 @@ pub(crate) async fn handle_flow_escalate(
             blackboard_capacity: None,
         }
     } else {
-        navra_flow::generic_flow_dag(&mandate, context.as_deref())
+        konro_flow::generic_flow_dag(&mandate, context.as_deref())
     };
 
     // Register subflow
@@ -231,7 +231,7 @@ pub(crate) async fn handle_flow_escalate(
     let bb_start_seq = current_bb_seq();
 
     loop {
-        let ready: Vec<&navra_flow::TaskDefinition> = task_defs
+        let ready: Vec<&konro_flow::TaskDefinition> = task_defs
             .iter()
             .filter(|t| {
                 !completed.contains_key(&t.id)
@@ -266,7 +266,7 @@ pub(crate) async fn handle_flow_escalate(
 
         // Throttle: limit concurrent tasks in subflows too
         let max_parallel = ctx.budget_cfg.max_parallel;
-        let throttled: Vec<&navra_flow::TaskDefinition> =
+        let throttled: Vec<&konro_flow::TaskDefinition> =
             if max_parallel > 0 && ready.len() > max_parallel {
                 ready.into_iter().take(max_parallel).collect()
             } else {
@@ -533,13 +533,13 @@ pub(crate) async fn handle_flow_resume(
         .and_then(|p| serde_json::from_str(p).ok())
         .unwrap_or_default();
 
-    let dag_config = match navra_flow::yaml_loader::load_flow_yaml(&yaml_content, &params) {
+    let dag_config = match konro_flow::yaml_loader::load_flow_yaml(&yaml_content, &params) {
         Ok(c) => c,
         Err(e) => return CallToolResult::error_msg(format!("Failed to parse flow YAML: {e}")),
     };
 
     // Filter to only tasks not already completed
-    let remaining: Vec<navra_flow::TaskDefinition> = dag_config
+    let remaining: Vec<konro_flow::TaskDefinition> = dag_config
         .tasks
         .into_iter()
         .filter(|t| !already_done.contains_key(&t.id))

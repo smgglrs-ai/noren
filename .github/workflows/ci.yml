@@ -20,10 +20,27 @@ jobs:
     name: Check
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
+    env:
+      # Make cargo fetch git deps via the git CLI, which honors the
+      # insteadOf credential rewrite below.
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
 
     steps:
       - name: Install build dependencies
         run: dnf install -y gcc gcc-c++ make rust cargo clippy rustfmt alsa-lib-devel pkg-config protobuf-compiler git-core
+
+      - name: Grant access to the private konro repository
+        # The agent runtime (konro-agent/flow/adapters/cognitive) lives in
+        # the PRIVATE smgglrs-ai/konro repo; the workspace fetches it as a
+        # git dependency. A fine-grained PAT with read access to konro
+        # must exist as the KONRO_ACCESS_TOKEN repository secret (an
+        # owner step — see docs/status/current.md and konro #1). Without
+        # it this job fails closed at dependency fetch, which is the
+        # correct behavior: the gate cannot run half-fetched.
+        run: |
+          git config --global url."https://${KONRO_ACCESS_TOKEN}@github.com/smgglrs-ai/konro".insteadOf "https://github.com/smgglrs-ai/konro"
+        env:
+          KONRO_ACCESS_TOKEN: ${{ secrets.KONRO_ACCESS_TOKEN }}
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,10 +98,18 @@ jobs:
     name: Build (release)
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
 
     steps:
       - name: Install build dependencies
         run: dnf install -y gcc gcc-c++ make rust cargo alsa-lib-devel pkg-config protobuf-compiler git-core
+
+      - name: Grant access to the private konro repository
+        run: |
+          git config --global url."https://${KONRO_ACCESS_TOKEN}@github.com/smgglrs-ai/konro".insteadOf "https://github.com/smgglrs-ai/konro"
+        env:
+          KONRO_ACCESS_TOKEN: ${{ secrets.KONRO_ACCESS_TOKEN }}
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -106,7 +131,18 @@ jobs:
   deny:
     name: cargo-deny (advisories bans licenses sources)
     runs-on: ubuntu-latest
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
     steps:
+      - name: Grant access to the private konro repository
+        # cargo-deny resolves the workspace graph, including the konro
+        # git dependencies (see the check job's note).
+        run: |
+          git config --global url."https://${KONRO_ACCESS_TOKEN}@github.com/smgglrs-ai/konro".insteadOf "https://github.com/smgglrs-ai/konro"
+        env:
+          KONRO_ACCESS_TOKEN: ${{ secrets.KONRO_ACCESS_TOKEN }}
+
       - name: Checkout
         uses: actions/checkout@v4
 

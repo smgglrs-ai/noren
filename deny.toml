@@ -96,7 +96,8 @@ ignore = [
 
     # `unsafe-libyaml` is unmaintained. Vendored C in serde_yaml,
     # which is itself unmaintained; serde_yaml is still required by
-    # navra-cognitive. Unmaintained only - no known vulnerability.
+    # the remaining workspace consumers (navra-server, safety-hooks,
+    # memory, openapi). Unmaintained only - no known vulnerability.
     "RUSTSEC-2024-0449",
 
     # `rustls-pemfile` is unmaintained. The functionality moved into
