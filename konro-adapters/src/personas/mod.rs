@@ -610,9 +610,13 @@ mod tests {
     #[test]
     fn persona_for_capabilities_rejects_foreign_shapes() {
         // A superset root (the harness's master identity) is NOT a
-        // persona; free-form tokens match nothing.
+        // persona; free-form tokens match nothing. The root carries
+        // one op no persona has, so its shape is foreign to the
+        // registry (a root built with EXACTLY the orchestrator union
+        // would rightly match the orchestrator — shape IS identity).
         let signer = Ed25519Signer::generate();
-        let root = sufficient_root(&signer);
+        let mut root = sufficient_root(&signer);
+        root.cap.operations.push("admin.override".to_string());
         let ops: std::collections::HashSet<String> = root.cap.operations.iter().cloned().collect();
         assert_eq!(
             persona_for_capabilities(&ops, &root.cap.tools).map(|p| p.name),
