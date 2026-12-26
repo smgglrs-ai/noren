@@ -87,6 +87,25 @@ vstd = { version = "0.0.0-2026-06-14-0213", default-features = false }
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(verus_keep_ghost)', 'cfg(verus_keep_ghost_body)'] }
 
+# The konro git dependencies (konro-agent/flow/cognitive/adapters) declare
+# their OWN noren dependencies against the noren git repository — without
+# this patch, cargo treats the git-sourced navra-* and this workspace's
+# path-member navra-* as DIFFERENT packages (same code, distinct package
+# IDs), and trait seams between the two worlds fail to unify (the dry-run
+# battery caught it at navra-server's CausalGraphStore → CausalSink cast,
+# E0277). The patch rewrites every noren-repo-sourced dependency in the
+# graph — including the konro crates' — to THIS workspace's members: one
+# navra-auth, one navra-protocol, one navra-model, one navra-safety-hooks,
+# one navra-responses in the whole resolution. konro's own workspace needs
+# no such patch (it has no local navra-* members; its git deps unify
+# among themselves).
+[patch."https://github.com/smgglrs-ai/noren"]
+navra-auth = { path = "navra-auth" }
+navra-protocol = { path = "navra-protocol" }
+navra-model = { path = "navra-model" }
+navra-safety-hooks = { path = "navra-safety-hooks" }
+navra-responses = { path = "navra-responses" }
+
 [profile.release]
 lto = true
 codegen-units = 1
