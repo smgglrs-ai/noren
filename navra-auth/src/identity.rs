@@ -4,6 +4,7 @@
 //! signing via the [`CapSigner`] trait, and keypair lifecycle management.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use rand::RngCore;
 use rand::rngs::OsRng;
 use std::path::Path;
 
@@ -72,7 +73,13 @@ impl Ed25519Signer {
 
     /// Generate a new random keypair.
     pub fn generate() -> Self {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        // ed25519-dalek 3's `SigningKey::generate` takes a rand_core
+        // 0.10 RNG, which rand 0.8's OsRng cannot provide. Filling a
+        // seed and deriving via `from_bytes` is what `generate` does
+        // internally, so key generation is unchanged.
+        let mut seed = [0u8; 32];
+        OsRng.fill_bytes(&mut seed);
+        let signing_key = SigningKey::from_bytes(&seed);
         let verifying_key = signing_key.verifying_key();
         let did = did_from_pubkey(&verifying_key);
         Self {
