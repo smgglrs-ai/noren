@@ -10,8 +10,10 @@
 [licenses]
 version = 2
 # The allowlist covers exactly the license expressions present in the
-# locked dependency tree (verified with `cargo deny list` on
-# 2026-11-18). Everything in the tree is a permissive license; there
+# locked dependency tree (verified with `cargo deny --all-features
+# list` on 2026-12-27). --all-features matters: CI's cargo-deny
+# action passes --all-features by default, and the cedar feature
+# pulls the psm -> ar_archive_writer chain into the graph. Everything in the tree is a permissive license; there
 # are no GPL/AGPL/EPL obligations. Notes on the less-common entries:
 # - LGPL-2.1-or-later appears only as one OR-alternative in r-efi
 #   ("MIT OR Apache-2.0 OR LGPL-2.1-or-later"), which is satisfied by
