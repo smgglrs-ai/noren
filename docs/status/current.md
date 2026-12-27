@@ -1,6 +1,91 @@
 # noren status
 
+## 2026-12-27 — noren #6: the supply-chain dependency-upgrade round
+
+Branch `dep-upgrades-noren6`, merged to main as `8b021b00`
+(standard merge behind the round's gates; 9 commits, `git commit -s`
+throughout). Full record: noren #6 (comments 8100657805 + the close
+comment); the mid-round discovery RUSTSEC-2026-0724 is filed as #9.
+
+**The upgrades (each its own commit, full battery after each,
+fishtank per AGENTS.md rule 0):** curve25519-dalek unified to ONE
+copy at 5.1.1 by moving navra-auth from ed25519-dalek 2.2.0 to
+3.0.0 (RUSTSEC-2026-0620 has no 4.x backport — the 4.1.3 copy is
+eliminated, not bumped; key generation moved to the byte-identical
+seed-fill idiom because 3.x's `SigningKey::generate` bounds on
+rand_core 0.10, which rand 0.8 cannot provide; ed25519 and signature
+duplicate pairs collapse with it); url 2.5.8 → 2.5.9
+(RUSTSEC-2026-0592); serde_json 1.0.151 → 1.0.157
+(RUSTSEC-2026-0649/0650/0659); five yanked pins replaced (serde
+family 1.0.230, pin-project-lite 0.2.19, ecdsa 0.17.1).
+
+**deny.toml:** `Apache-2.0 WITH LLVM-exception` allowlisted (nine
+carriers, incl. ar_archive_writer 0.5.3 via psm 0.1.32 ← stacker ←
+cedar-policy-core); the header's verification date refreshed to
+2026-12-27 **and the verification now records `--all-features`** —
+CI's action passes it by default and only that graph contains the
+psm chain. The cargo-deny job's musl toolchain noise fixed via the
+action's `rust-version: stable` input. In passing: a pre-existing
+`clippy::type_complexity` in konro-adapters' test_support.rs fixed
+(RecordedCall alias) — the round's `--all-targets` clippy is
+stricter than CI's default-targets pass.
+
+**Battery numbers (fishtank, per upgrade commit):** workspace tests
+3251 passed / 0 failed / 5 ignored across 68 binaries — four times
+(curve, url, serde_json, yanked-pins states); navra-server
+serialized 595 passed (e2e 12, adversarial_eval 40, ifc_benchmark 2,
+openshell_integration 7, unit 534) — four times; `cargo clippy
+--workspace --all-targets -- -D warnings` clean; `cargo fmt
+--check` clean; `cargo deny check advisories bans licenses sources`
+GREEN on both the default and `--all-features` graphs (as of the
+morning run — see #9 for what changed at midday).
+
+**Kani sweep (the 168-harness mandate):** mapped, not green — and
+that is a finding, not a gap in effort. Kani 0.67 (installed) cannot
+compile the workspace (its rustc 1.93-nightly < rust-version 1.98);
+Kani 0.69.0 (released 2026-12-22; beta-1.102 toolchain, CBMC 6.11)
+can, so the sweep ran under 0.69 with systemd caps
+(MemoryMax/RuntimeMaxSec/niced, strays swept by PID). **94/168
+PASS** — including all of navra-protocol (19), navra-safety (10),
+and the whole crypto-core surface in navra-auth (capability 8,
+auth-mod 2, sandbox rate-limit 2). The rest is standing debt that
+reproduces identically pre-round (attribution sample on the
+pre-round tree, four representative cases): 2 FAIL
+(unmodeled getrandom syscall via HashMap RandomState in
+ifc::declassify_only_steps_down; f64/ceil handling in
+cognitive::estimate_tokens_monotonic), 15 walls (unbounded unwinds
+on symbolic Vec/String shapes — tool_scanner ×5, sandbox ×2,
+acl ×2, ifc ×1, plus 5 in other crates) with 23 harnesses unrun
+behind them, 34 compile-blocked (stale kani_proofs vs current
+source in model-hub/server, a Kani 0.69 rustc_metadata ICE in
+flow/agent, a feature-gated target in rag). Zero round-caused
+damage: no harness that passes pre-round fails post-round.
+
+**CI on the merge (run 52121941931/52121941936):** Check ✓, Build ✓,
+deny: bans/licenses/sources ok with advisories failing on
+RUSTSEC-2026-0724 only — a mid-round advisory (see #9; blocked
+upstream by keyring 4.x's store pin; deny.toml's no-ignore policy
+holds). Container: all images build and verify green except the
+pre-existing kubectl Trivy red (6 HIGH, all in the pinned kubectl
+v1.35.10 binary; no k8s release carries x/net ≥ 0.64.0 + go ≥
+1.26.12 yet — separate container round, watch the v1.35-v1.38 patch
+lines).
+
+**Lab notes:** the fishtank bare repo's `main` is a stale Nov-18 tip
+(b51dcf48) — clones that check out main there get the pre-konro
+tree; branch pushes are fine, but the remote's main needs an
+owner-level reset to origin/main. `~/.cargo` on fishtank had
+container-mapped-uid ownership (525287) breaking `cargo install` and
+the advisory-DB lock — chowned back to fdupont. Kani upgraded
+0.67 → 0.69.0 (user-level) to unblock the sweep.
+
+**konro step-3 note:** the dry-run branches' seeded locks carry the
+pre-round pins (curve 4.1.3 + 5.0.0, ed25519-dalek dual, url 2.5.8,
+serde_json 1.0.151). The step-3 flip re-seeds from noren's lock and
+must happen **after** this merge to inherit the unified tree.
+
 ## 2026-12-25 — konro #1 step 2: the dogfood wave (wiring + wave)
+
 
 Branch `konro-step2-wiring`, PR #7. The konro-adapters (step 1, main @
 79f8e044) wired as gateway tools; ONE REAL ORG WAVE run through the
