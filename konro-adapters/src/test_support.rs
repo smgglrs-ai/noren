@@ -7,13 +7,16 @@ use async_trait::async_trait;
 
 use crate::cli::{CliRunner, ProcessOutput};
 
+/// One recorded [`CliRunner`] call: `(program, argv, stdin)`.
+pub type RecordedCall = (String, Vec<String>, Option<String>);
+
 /// A [`CliRunner`] that records calls and replays scripted responses.
 ///
 /// Responses are popped in call order. Each call is recorded as
 /// `(program, argv, stdin)` for assertion.
 pub struct ScriptedRunner {
     responses: Mutex<VecDeque<std::io::Result<ProcessOutput>>>,
-    calls: Mutex<Vec<(String, Vec<String>, Option<String>)>>,
+    calls: Mutex<Vec<RecordedCall>>,
 }
 
 impl ScriptedRunner {
@@ -26,7 +29,7 @@ impl ScriptedRunner {
     }
 
     /// The recorded calls so far, in order.
-    pub fn calls(&self) -> Vec<(String, Vec<String>, Option<String>)> {
+    pub fn calls(&self) -> Vec<RecordedCall> {
         self.calls.lock().unwrap().clone()
     }
 }
