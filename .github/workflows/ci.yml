@@ -120,4 +120,9 @@ jobs:
         # and sources (crates.io only).
         uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
         with:
+          # Install the container's host-triple 'stable' toolchain up
+          # front so the action's rustup-show workaround no longer
+          # logs "override toolchain 'stable-x86_64-unknown-linux-musl'
+          # is not installed" and downloads it mid-run.
+          rust-version: stable
           command: check advisories bans licenses sources

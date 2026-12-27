@@ -56,7 +56,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
 blake3 = "1"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+# ed25519-dalek 3 moves onto curve25519-dalek 5 (the RUSTSEC-2026-0620
+# fix line), unifying the tree to one curve25519-dalek copy. The
+# `rand_core` feature is gone: 3.x wants a rand_core 0.10 RNG, which
+# rand 0.8 cannot provide, so key generation fills a 32-byte seed and
+# calls `SigningKey::from_bytes` (identical to what `generate` does).
+ed25519-dalek = "3"
 bs58 = "0.5"
 ciborium = "0.2"
 base64 = "0.22"

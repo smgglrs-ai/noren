@@ -10,8 +10,10 @@
 [licenses]
 version = 2
 # The allowlist covers exactly the license expressions present in the
-# locked dependency tree (verified with `cargo deny list` on
-# 2026-11-18). Everything in the tree is a permissive license; there
+# locked dependency tree (verified with `cargo deny --all-features
+# list` on 2026-12-27). --all-features matters: CI's cargo-deny
+# action passes --all-features by default, and the cedar feature
+# pulls the psm -> ar_archive_writer chain into the graph. Everything in the tree is a permissive license; there
 # are no GPL/AGPL/EPL obligations. Notes on the less-common entries:
 # - LGPL-2.1-or-later appears only as one OR-alternative in r-efi
 #   ("MIT OR Apache-2.0 OR LGPL-2.1-or-later"), which is satisfied by
@@ -26,6 +28,12 @@ allow = [
     "MIT",
     "MIT-0",
     "Apache-2.0",
+    # Apache-2.0 WITH LLVM-exception: ar_archive_writer 0.5.3 (the
+    # Rust std archive writer), reached via psm 0.1.32 (stacker's
+    # stack-switching primitive, required by cedar-policy-core). The
+    # LLVM-exception only relaxes Apache-2.0 attribution notices —
+    # permissive, GPL-free.
+    "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
     "BSD-3-Clause",
     "BSD-1-Clause",
