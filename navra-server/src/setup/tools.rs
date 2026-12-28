@@ -1272,7 +1272,7 @@ fn build_model_cards(
             let uri_str = mcfg_ref
                 .and_then(|m| m.source.as_deref())
                 .unwrap_or(display_name);
-            let mut card = navra_model_hub::ModelCard::new(uri_str);
+            let mut card = model_hub::ModelCard::new(uri_str);
 
             // Populate vendor metadata from config
             if let Some(mcfg) = mcfg_ref {

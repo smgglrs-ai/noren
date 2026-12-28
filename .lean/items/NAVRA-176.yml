@@ -28,6 +28,14 @@ description: |
   The shrink (keep ~127k / cut ~34k / delete ui+react stubs) executes
   after the move lands; it is navra-server surgery (the server
   directly consumes 8 of the 10 cut crates), not crate deletion.
+
+  KEEP-list reshape (org #6, 2026-12-28 — recorded, not executed):
+  navra-model-hub LEFT noren for its own repo
+  (smgglrs-ai/model-hub @ tag v0.1.0; navra-server +
+  navra-model-server pin the git dep). It is no longer a KEEP member;
+  the shrink's S1 riding condition (the registry-2 URL fixes) now
+  targets the model-hub repo. navra-model-server still rides the S2
+  cut list. Adjust the shrink plan at its planning step.
 acceptance:
   - DONE 2026-12-28: the flip executed per the ordered plan on konro #1 (noren main @ 08df0532, konro main @ 03a8949)
   - Both repos green in CI post-flip (Kani drift gates: noren 138, konro 30)

@@ -24,7 +24,7 @@ of origin.
 |---|---|---|
 | `navra-protocol` | Infrastructure | MCP/A2A/JSON-RPC types, IFC labels, upstream config |
 | `navra-model` | Infrastructure | Model backend trait + ONNX/OpenAI/Anthropic/OGX/CLI implementations |
-| `navra-model-hub` | Infrastructure | Pull/cache models from OCI, HuggingFace, Ollama registries |
+| `model-hub` (git dep) | Infrastructure | Pull/cache models from OCI, HuggingFace, Ollama registries — graduated to [smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub) (org #6, 2026-12-28) |
 | `navra-model-runtime` | Infrastructure | Serve models with pluggable isolation (embedded, direct, Podman, OpenShell, Kubernetes) |
 | `navra-model-server` | Infrastructure | Standalone multi-model HTTP inference gateway (OpenAI-compatible API) |
 | `navra-responses` | Infrastructure | Open Responses API types (spec-compliant, no client, no runtime) |
@@ -69,7 +69,7 @@ ai-workbench Governance is for local desktop developers.
 
 ```
 navra-protocol          (no navra deps)
-navra-model-hub         (no navra deps)
+model-hub               (git dep — no navra deps)
 navra-model-runtime     (no navra deps)
 navra-responses         (no navra deps)
 navra-cognitive         (no navra deps)
@@ -1502,7 +1502,9 @@ bb_publish, bb_read, bb_keys) intercepted by the flow engine.
 
 RamaLama (containers/ramalama) established the model-as-container
 pattern: URI-addressed models, GPU auto-detection, rootless Podman
-with `--network=none`. Our `navra-model-hub` and
+with `--network=none`. Our `model-hub` (graduated to its own repo,
+[smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub), org
+#6) and
 `navra-model-runtime` reimplement this in Rust with the same URI
 scheme (`ollama://`, `hf://`, `oci://`) for compatibility.
 

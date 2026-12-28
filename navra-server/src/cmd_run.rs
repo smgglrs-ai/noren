@@ -220,7 +220,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
                 } else {
                     (model_name.as_str(), "latest")
                 };
-                if let Some(gguf_path) = navra_model_hub::try_local_ollama(m, t) {
+                if let Some(gguf_path) = model_hub::try_local_ollama(m, t) {
                     let runtime = navra_model_runtime::embedded::EmbeddedRuntime::new();
                     let gpus = navra_model_runtime::gpu::detect_gpus();
                     let target = navra_model_runtime::HardwareTarget::from_gpus(&gpus);

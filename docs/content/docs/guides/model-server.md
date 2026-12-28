@@ -179,7 +179,8 @@ Podman containers run with hardened defaults:
 ## Model sources
 
 Models can come from local files or be pulled from registries via
-navra-model-hub.
+model-hub (the org's model-fetch crate,
+[smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub)).
 
 ### Hub URIs
 

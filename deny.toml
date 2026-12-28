@@ -83,7 +83,14 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # the workspace consumes it as git dependencies — Cargo.lock freezes
 # the revs. The mirror of konro's own deny.toml, which allows this
 # repository's URL for its noren edge.
-allow-git = ["https://github.com/smgglrs-ai/konro"]
+# The model-fetch crate graduated to its own repository (org #6, the
+# 2026-12-28 amended home ruling); navra-server + navra-model-server
+# consume it as a git dependency pinned at tag v0.1.0 — same
+# freeze-the-revs discipline as the konro edge.
+allow-git = [
+    "https://github.com/smgglrs-ai/konro",
+    "https://github.com/smgglrs-ai/model-hub",
+]
 
 [advisories]
 version = 2

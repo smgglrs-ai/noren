@@ -158,7 +158,7 @@ pub struct Teammate {
 }
 
 /// Re-export the composite model card from the hub.
-pub use navra_model_hub::ModelCard;
+pub use model_hub::ModelCard;
 
 /// A blackboard entry shared across the team.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

@@ -47,7 +47,10 @@ konro-flow = { git = "https://github.com/smgglrs-ai/konro", branch = "main", def
 navra-memory = { path = "../navra-memory", default-features = false }
 navra-model = { path = "../navra-model", default-features = false }
 navra-model-server = { path = "../navra-model-server", default-features = false }
-navra-model-hub = { path = "../navra-model-hub" }
+# org #6 (amended home ruling, 2026-12-28): the model-fetch crate
+# graduated to its own repo (the navra- prefix shed); consumers pin
+# the TAG, never a branch.
+model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.0" }
 navra-model-runtime = { path = "../navra-model-runtime", features = ["openshell"] }
 navra-macros = { path = "../navra-macros" }
 navra-mcp = { path = "../navra-mcp", default-features = false }

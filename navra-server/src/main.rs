@@ -858,7 +858,7 @@ async fn start_model_server_container(
     cfg: &config::Config,
 ) -> anyhow::Result<(String, u16, String)> {
     // Find the first chat/generate model with a resolved GGUF path
-    let hub = navra_model_hub::ModelHub::new().ok();
+    let hub = model_hub::ModelHub::new().ok();
     let mut model_path: Option<std::path::PathBuf> = None;
 
     for model_cfg in cfg.models.values() {
@@ -867,7 +867,7 @@ async fn start_model_server_container(
         }
         if let Some(ref source) = model_cfg.source {
             if let Some(ref h) = hub
-                && let Ok(uri) = navra_model_hub::ModelUri::parse(source)
+                && let Ok(uri) = model_hub::ModelUri::parse(source)
                 && let Ok(p) = h.pull(&uri).await
             {
                 model_path = Some(p);

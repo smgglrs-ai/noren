@@ -228,7 +228,7 @@ navra uses two distinct inference tiers, each with its own crate:
 
 ┌─────────────────────────────────────────────────┐
 │  Tier 2: Managed External (> 1B params)         │
-│  navra-model-hub + navra-model-runtime        │
+│  model-hub + navra-model-runtime                │
 │    ├── direct  (spawn llama-server, no isolation)│
 │    ├── podman  (rootless container, --network=none)│
 │    └── libkrun  (microVM, future)               │
@@ -243,7 +243,7 @@ decoding, paged attention, and efficient quantization formats (GGUF
 Q4_K_M) needed for autoregressive LLM inference. Models > 1B params
 belong in the managed tier, served by llama.cpp or vLLM.
 
-### Model Hub (`navra-model-hub` crate)
+### Model Hub (`model-hub` crate — graduated to [smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub), org #6)
 
 Models are addressed by URI, following RamaLama conventions:
 
@@ -273,7 +273,7 @@ AMD/Intel `/sys/class/drm/` vendor IDs).
 ```toml
 # Managed model — hub pulls, runtime serves, navra connects
 [models.reasoning]
-source = "ollama://granite3.3:8b"     # navra-model-hub pulls this
+source = "ollama://granite3.3:8b"     # model-hub pulls this
 runtime = "podman"                     # or "direct" for dev
 gpu = "auto"                           # auto-detect, or "cpu", "cuda", "rocm"
 context_size = 4096
@@ -459,7 +459,7 @@ browser WASM demos. A native Rust wrapper would be needed.
 
 Larger models run as external servers. Two modes:
 
-**Managed (via `navra-model-hub` + `navra-model-runtime`):**
+**Managed (via `model-hub` + `navra-model-runtime`):**
 navra pulls the model, starts a containerized llama-server or vLLM,
 and connects automatically. No manual setup. Model lifecycle tied
 to navra.
@@ -1546,7 +1546,6 @@ GPU tier only — no CPU-tier vision model available.
 navra/
 ├── navra-protocol       MCP/A2A/JSON-RPC types, upstream transports
 ├── navra-model          Model backend trait + ONNX/OpenAI impls
-├── navra-model-hub      Pull/cache models (OCI, HuggingFace, Ollama)
 ├── navra-model-runtime  Serve models (Podman, direct, libkrun)
 ├── navra-security       Facade re-exporting navra-auth + navra-safety-hooks
 ├── navra-core           Server, module trait, session, transport
@@ -1561,7 +1560,7 @@ navra/
 ```
 navra-protocol          (no navra deps)
 navra-model             (no navra deps) ──► ort, tokenizers, reqwest
-navra-model-hub         (no navra deps) ──► reqwest, sha2
+model-hub               (git dep, no navra deps) ──► reqwest, sha2
 navra-model-runtime     (no navra deps) ──► reqwest, libc
     ↓
 navra-security          (protocol + model)
