@@ -1,6 +1,6 @@
 id: NAVRA-176
 title: "Konro graduation step 3: the move + the shrink"
-status: in_progress
+status: in_progress  # the MOVE half landed 2026-12-28 (noren main @ 08df0532); the shrink half remains
 priority: high
 effort: dry-run done (2026-12-26); flip ~1d + shrink 2-4d
 depends_on: []
@@ -29,7 +29,7 @@ description: |
   after the move lands; it is navra-server surgery (the server
   directly consumes 8 of the 10 cut crates), not crate deletion.
 acceptance:
-  - Owner flip executed per the ordered plan on konro #1
+  - DONE 2026-12-28: the flip executed per the ordered plan on konro #1 (noren main @ 08df0532, konro main @ 03a8949)
   - Both repos green in CI post-flip (Kani drift gates: noren 138, konro 30)
   - Shrink lands: cut list removed, server rewired, README register pass
   - Kani accounting closed: 30 moved / 138 kept / 32 cut-crate harnesses dispositioned
