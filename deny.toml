@@ -79,7 +79,11 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# The agent runtime lives in the konro repository (konro #1 step 3);
+# the workspace consumes it as git dependencies — Cargo.lock freezes
+# the revs. The mirror of konro's own deny.toml, which allows this
+# repository's URL for its noren edge.
+allow-git = ["https://github.com/smgglrs-ai/konro"]
 
 [advisories]
 version = 2
