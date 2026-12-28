@@ -90,7 +90,6 @@ Run `cargo test --workspace --no-fail-fast` for exact numbers.
 
 | navra-openapi | 43 | 6 | — | 49 |
 | navra-modal-vision | 40 | — | — | 40 |
-| navra-model-hub | 33 | — | — | 33 |
 | navra-responses | 26 | — | — | 26 |
 | navra-macros | — | 19 | — | 19 |
 | navra-modal-voice | 9 | — | — | 9 |

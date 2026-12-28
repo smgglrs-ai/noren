@@ -10,7 +10,7 @@ pub struct ModelConfig {
     #[serde(default)]
     pub model_path: Option<String>,
     /// Hub source URI (e.g. `ollama://granite3.3:8b`, `hf://org/repo`).
-    /// When set, the model is pulled and cached via navra-model-hub.
+    /// When set, the model is pulled and cached via model-hub.
     #[serde(default)]
     pub source: Option<String>,
     /// Path to the HuggingFace tokenizer.json file.
@@ -179,8 +179,8 @@ pub struct AgenticConfig {
 
 impl AgenticConfig {
     /// Convert to the hub's AgenticMeta for merging into a model card.
-    pub fn to_agentic_meta(&self) -> navra_model_hub::AgenticMeta {
-        navra_model_hub::AgenticMeta {
+    pub fn to_agentic_meta(&self) -> model_hub::AgenticMeta {
+        model_hub::AgenticMeta {
             strengths: self.strengths.clone(),
             weaknesses: self.weaknesses.clone(),
             recommended_tasks: self.recommended_tasks.clone(),

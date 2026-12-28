@@ -26,7 +26,7 @@ impl ModelRegistry {
             running_endpoints: Vec::new(),
         };
 
-        let hub = navra_model_hub::ModelHub::new().ok();
+        let hub = model_hub::ModelHub::new().ok();
 
         for (name, entry) in models {
             if let Err(e) = registry.load_entry(name, entry, &hub).await {
@@ -43,7 +43,7 @@ impl ModelRegistry {
         &mut self,
         name: &str,
         entry: &ModelEntry,
-        hub: &Option<navra_model_hub::ModelHub>,
+        hub: &Option<model_hub::ModelHub>,
     ) -> anyhow::Result<()> {
         // Remote-served entries (base_url, no local file) need no
         // path — the /v1 proxy already treats base_url entries as
@@ -325,13 +325,13 @@ impl Drop for ModelRegistry {
 async fn resolve_model_path(
     name: &str,
     entry: &ModelEntry,
-    hub: &Option<navra_model_hub::ModelHub>,
+    hub: &Option<model_hub::ModelHub>,
 ) -> anyhow::Result<PathBuf> {
     if let Some(ref source) = entry.source {
         let hub = hub
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("model hub unavailable"))?;
-        let uri = navra_model_hub::ModelUri::parse(source)?;
+        let uri = model_hub::ModelUri::parse(source)?;
         let path = hub.pull(&uri).await?;
         tracing::info!(model = %name, source = %source, path = %path.display(), "Model pulled from hub");
         Ok(path)

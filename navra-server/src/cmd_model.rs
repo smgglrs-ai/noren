@@ -174,8 +174,8 @@ pub(crate) async fn model_pull(name: &str) -> anyhow::Result<()> {
     }
 
     // Otherwise, treat as a hub URI
-    let uri = navra_model_hub::ModelUri::parse(name)?;
-    let hub = navra_model_hub::ModelHub::new()?;
+    let uri = model_hub::ModelUri::parse(name)?;
+    let hub = model_hub::ModelHub::new()?;
 
     println!("Pulling {uri} ...");
     let path = hub.pull(&uri).await?;
@@ -222,7 +222,7 @@ pub(crate) fn model_list() -> anyhow::Result<()> {
     }
 
     // Hub-cached models
-    if let Ok(hub) = navra_model_hub::ModelHub::new()
+    if let Ok(hub) = model_hub::ModelHub::new()
         && let Ok(cached) = hub.list()
     {
         for model in cached {

@@ -3,7 +3,6 @@ resolver = "2"
 members = [
     "navra-protocol",
     "navra-model",
-    "navra-model-hub",
     "navra-model-runtime",
     "navra-auth",
     "navra-safety",

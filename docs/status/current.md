@@ -1,5 +1,64 @@
 # noren status
 
+## 2026-12-28 — org #6: model-hub graduates to its own repo (the extraction, noren side)
+
+The owner's amended home ruling (org #6, 2026-12-28) supersedes the
+staged "stays in noren" decision: navra-model-hub becomes **model-hub**
+at https://github.com/smgglrs-ai/model-hub (the openai-wire/konro
+graduation pattern; the `navra-` prefix shed). Extraction commit
+67f3be6, tag **v0.1.0** — the pin consumers freeze in their locks.
+First CI run on the new repo GREEN (fmt/clippy/test; 43/0 — the
+wiremock-pinned battery moved with the crate).
+
+One extraction delta beyond the rename (recorded on org #6): the
+additive `impl Default for HuggingFaceTransport` — the root
+re-export (the staged seam line, folded into the extraction;
+`org6-hub-public-transport` @ b3571ff4 is superseded and never
+merges) makes the type root-reachable, which surfaces
+clippy::new_without_default under a fresh `--all-targets` run; the
+seam branch's "clippy clean" claim did not reproduce. Two `navra`
+names deliberately KEPT for compat: the cache root
+`$XDG_DATA_HOME/navra/models/` and the OCI model-card media type
+`application/vnd.navra.model-card.v1+json`.
+
+**This round (noren side):** the crate leaves the workspace —
+members −1, directory deleted; the remaining consumers
+(navra-server, navra-model-server) pin the git dep at tag v0.1.0
+(never a branch); imports renamed `navra_model_hub` → `model_hub`;
+deny.toml `[sources] allow-git` extended with the model-hub URL
+(the same cross-repo edge class as efe15c98's konro entry — caught
+by checking main's tip mid-round, the second-flip discipline).
+Lock reviewed: +model-hub `git+…?tag=v0.1.0#67f3be6`, −navra-model-hub
+path entry, −wiremock dev-tree (assert-json-diff/deadpool*/num_cpus
+— the tests moved with the crate), **zero version churn**
+(reqwest 0.13.4, sha2 0.10.9, thiserror 2.0.20 unchanged). Docs
+pass: DESIGN.md/MODELS.md/TESTING.md/the model-server guide
+re-pointed (CHANGELOG history untouched); the full README register
+pass stays the shrink's scope (NAVRA-176).
+
+**The konro-shrink interaction (recorded, NOT executed):**
+model-hub leaves noren's KEEP list — the shrink's S1 riding
+condition (the registry-2 URL fixes) now targets the model-hub
+repo, not a noren member; navra-model-server (the other consumer)
+still rides the S2 cut list. NAVRA-176's shrink half adjusts at
+its planning step; this round does not start it.
+
+**tempura-side:** the consumer flip (git dep → tag v0.1.0, the
+golden suite + e2e evidence standing) is tempura's own round — see
+org #6.
+
+**Gates (laptop, this tree):** `cargo check --workspace` green
+(the git dep resolves + compiles); `cargo test -p navra-model-server`
+**54/0**; `cargo test -p navra-server --bin navra` **533/1** — the
+1 is v1_chat_completions, PROVEN pre-existing on the clean tree
+(undeclared localhost:11434 dependency, the konro flip's recorded
+attribution; re-proven at efe15c98 this round); `cargo clippy
+--workspace -- -D warnings` green; `cargo fmt --check` clean;
+`cargo-deny check` green incl. the new git source (the standing
+multiple-versions warnings unchanged). Pre-existing observation
+(not this round's): navra-server's `cargo::unused_dependencies`
+warning on `rcgen`.
+
 ## 2026-12-28 — konro #1 step 3: THE FLIP (the move lands)
 
 Owner green light (2026-12-28 evening) on the staged flip plan; all
