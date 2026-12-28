@@ -38,12 +38,12 @@ navra-auth = { path = "../navra-auth" }
 # edges; Cargo.lock freezes the resolved revs. At the dry-run stage the
 # dependency targets the step3-graduation branch; the flip repoints it
 # at konro main.
-konro-adapters = { git = "https://github.com/smgglrs-ai/konro", branch = "step3-graduation" }
+konro-adapters = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
 rmcp = { workspace = true }
 navra-safety-hooks = { path = "../navra-safety-hooks", default-features = false }
-konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "step3-graduation" }
-konro-agent = { git = "https://github.com/smgglrs-ai/konro", branch = "step3-graduation", default-features = false }
-konro-flow = { git = "https://github.com/smgglrs-ai/konro", branch = "step3-graduation", default-features = false }
+konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
+konro-agent = { git = "https://github.com/smgglrs-ai/konro", branch = "main", default-features = false }
+konro-flow = { git = "https://github.com/smgglrs-ai/konro", branch = "main", default-features = false }
 navra-memory = { path = "../navra-memory", default-features = false }
 navra-model = { path = "../navra-model", default-features = false }
 navra-model-server = { path = "../navra-model-server", default-features = false }

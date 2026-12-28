@@ -1,5 +1,47 @@
 # noren status
 
+## 2026-12-28 — konro #1 step 3: THE FLIP (the move lands)
+
+Owner green light (2026-12-28 evening) on the staged flip plan; all
+three rulings recorded: **konro is public** (the staged
+KONRO_ACCESS_TOKEN CI wiring removed — no credential path anywhere),
+**the shrink posture is feature-gate** (Phase 2 gates the cut-crate
+integrations behind default-off features; crates stay members), and
+**the agentic pentest substitutes post-shrink** (the standing
+obligation, Phase 2 S7; not flip-blocking).
+
+Execution per docs/graduation/step3-flip-plan.md (konro repo):
+
+- **Re-seed first:** both branches re-seeded from noren main @ 714e03e9
+  (the noren #6 supply-chain merge 8b021b00 — curve 5.1.1 unified,
+  ed25519-dalek 3.0.0, advisory-clean url/serde_json), per that round's
+  recorded note. The supply-chain round's konro-adapters RecordedCall
+  refactor carried to the konro tree; the LLVM-exception license entry
+  carried to konro's deny.toml.
+- **Pre-merge batteries (fishtank, both green):** konro @ 753b52a —
+  644 tests / 0 failed (the full count; the dry-run's recorded 436 was
+  a truncated-view undercount, corrected here), clippy/fmt clean, Kani
+  drift 30, navra-auth@0.5.0 git-resolved with the dalek-3 migration
+  proving benign to the mint path. noren @ edc6bb5a — workspace check
+  green, `navra-server --bin navra` 534 / 0 (wave parity), clippy
+  clean.
+- **The merges:** konro main receives the graduation (--no-ff); noren
+  repoints its konro git deps at konro main, re-locks, and merges
+  (--no-ff). Rollback order if ever fully unwinding: noren first, then
+  konro.
+- **Post-merge:** the flip-day line items on konro main (D6
+  file_search/file_find naming; D7 the org-law deny-set extension);
+  CI green observations on both repos; the konro #1 flip comment
+  (execution trail + evidence); cross-refs on noren #3.
+
+Post-flip state: noren = the gateway + security core (server, auth,
+core, safety, safety-hooks, protocol, model, model-hub, mcp, macros,
+openapi + the not-yet-gated cut crates), konro = the agent runtime
+(konro-agent/flow/cognitive/adapters, git-depping noren for
+auth/protocol/model/safety-hooks). Phase 2 (the feature-gate shrink)
+is the follow-on workstream — its own session window, planned cold
+from the flip plan's Phase-2 section.
+
 ## 2026-12-27 — noren #6: the supply-chain dependency-upgrade round
 
 Branch `dep-upgrades-noren6`, merged to main as `8b021b00`
