@@ -8,10 +8,10 @@ use navra_auth::auth::CallContext;
 use navra_protocol::CallToolResult;
 use std::sync::Arc;
 
-/// Trait for causal graph storage, decoupling navra-security from navra-flow.
+/// Trait for causal graph storage, decoupling navra-security from konro-flow.
 ///
 /// Same decoupling pattern as `ExtractionStore` in `memory_extraction.rs`.
-/// The concrete implementation (`CausalGraphStore`) lives in navra-flow;
+/// The concrete implementation (`CausalGraphStore`) lives in konro-flow;
 /// the server wires it at startup.
 pub trait CausalSink: Send + Sync + 'static {
     fn record_tool_call(

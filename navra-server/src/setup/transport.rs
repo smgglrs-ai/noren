@@ -19,7 +19,7 @@ pub(crate) struct TransportState {
     pub(crate) resolved_flow_dirs: Vec<String>,
     pub(crate) models: std::collections::HashMap<String, Arc<dyn navra_model::ModelBackend>>,
     pub(crate) trigger_webhook_router: Option<axum::Router>,
-    pub(crate) rag_context_retriever: Option<Arc<dyn navra_agent::ContextRetriever>>,
+    pub(crate) rag_context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>>,
     pub(crate) pii_metrics: Option<Arc<navra_core::safety::PiiMetrics>>,
     pub(crate) mdns_enabled: bool,
 }
@@ -236,7 +236,7 @@ pub(crate) async fn run_http_transport(state: TransportState, no_tray: bool) -> 
         if let Some(parent) = event_log_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        match navra_flow::event_log::EventLog::open(&event_log_path) {
+        match konro_flow::event_log::EventLog::open(&event_log_path) {
             Ok(log) => {
                 tracing::info!(path = %event_log_path.display(), "Flow event log opened");
                 Some(Arc::new(log))
@@ -436,7 +436,7 @@ fn build_acp_flow_summaries(flow_dirs: &[String]) -> Vec<navra_core::acp::types:
                 }
                 if let Ok(content) = std::fs::read_to_string(&p) {
                     if ext == Some("bpmn") {
-                        if let Ok(dag) = navra_flow::load_bpmn_file(p.to_str().unwrap_or_default())
+                        if let Ok(dag) = konro_flow::load_bpmn_file(p.to_str().unwrap_or_default())
                         {
                             summaries.push(navra_core::acp::types::FlowSummary {
                                 name: dag.name.clone(),
@@ -455,7 +455,7 @@ fn build_acp_flow_summaries(flow_dirs: &[String]) -> Vec<navra_core::acp::types:
                             });
                         }
                     } else if let Ok(flow) =
-                        serde_yaml::from_str::<navra_flow::yaml_loader::FlowFile>(&content)
+                        serde_yaml::from_str::<konro_flow::yaml_loader::FlowFile>(&content)
                     {
                         summaries.push(navra_core::acp::types::FlowSummary {
                             name: flow.name.clone(),

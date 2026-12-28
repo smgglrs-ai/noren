@@ -1,48 +1,43 @@
 id: NAVRA-177
-title: "BPMN workflow import for agent orchestration"
-status: done
-priority: medium
-effort: 8-13d
+title: "Capability-token soundness: enforce dead axes, version the registry, bind provenance, carry aud/obo, real chain links"
+status: planned
+priority: high
+effort: 3-5d
 depends_on: ["NAVRA-176"]
-feeds: ["NAVRA-178"]
-source: BPMN_AI_Workflow_Architecture.pdf
+feeds: []
+source: wave A audits (konro #1: A1-F1..F10, A2-F1..F11)
 description: |
-  Import BPMN 2.0 XML as workflow definitions for navra's agent
-  orchestration layer. Business analysts design processes in
-  standard BPM tools; navra executes them with IFC enforcement.
+  The navra-auth + gateway surface work that makes the capability
+  token a sound security primitive (the wave-A audit dispositions,
+  recorded with recommendations + costs on konro #1's step-3 design):
 
-  Macro/Micro architecture pattern:
-  - Macro layer (BPMN): process lifecycle, routing, auditing
-  - Micro layer (navra agent): reasoning loop inside serviceTask
+  - A1-F1: enforce the capability paths/operations axes at the tool
+    seam (handlers.rs tool-glob check is currently the whole surface;
+    cap_delegate path/ops narrowing is cosmetic) — or drop the axes.
+  - A1-F2: version the persona registry (spec edits silently demote
+    standing tokens; b5da5f5c did so mid-wave).
+  - A1-F10/A2-F2: bind persona resolution to mint provenance (a
+    persona claim in the signed payload), not capability shape.
+  - A1-F3/F4: carry aud (server binding) + obo (human principal)
+    through konro_dispatch/cap_delegate reconstruction.
+  - A1-F5: real parent links in delegation chains (the nonce is
+    currently fabricated); chain verification; revocation posture.
 
-  BPMN element mapping to navra primitives:
-  - <serviceTask> → agent invocation (MCP tool call or LLM prompt)
-  - <userTask> → human-in-the-loop barrier
-  - <sequenceFlow> → DAG directed edge
-  - <exclusiveGateway> → conditional routing
-  - <parallelGateway> → fork/join (maps to navra-flow parallel)
-
-  Use bpm-engine or Ebi_BPMN crates for parsing. Runtime
-  interpretation preferred over AOT transpilation to keep the
-  BPMN diagram as the live source of truth (prevents drift).
-
-  Cyclic BPMN topologies (correction loops) compiled into opaque
-  sub-graph nodes within navra-flow's DAG runtime.
-
-  Key integration: BPMN process variables mapped to navra's
-  IFC-labeled context — every variable carries taint labels
-  through the workflow.
+  konro-side companions (registry versioning stamping, persona claim
+  minting, the file_search/file_find naming alignment, the deny-set
+  extension) land with the konro repo's graduation follow-ups.
 acceptance:
-  - BPMN 2.0 XML files parsed and mapped to navra-flow DAG
-  - serviceTask triggers navra agent with MCP tool access
-  - userTask halts execution and persists state for human review
-  - Exclusive and parallel gateways route correctly
-  - IFC labels propagate through BPMN process variables
-  - Cyclic sub-processes handled without DAG runtime errors
-  - At least one end-to-end workflow test with a real .bpmn file
+  - Dead axes enforced at the tool seam or removed from the envelope (owner call)
+  - Persona tokens carry spec provenance; shape-forgery closed (orchestrator-shape test)
+  - aud/obo survive every delegation hop (regression tests)
+  - Parent links real; chain verification walks them
+  - Deny-set covers update-ref/reflog/detached-checkout (org law)
 scope:
-  - navra-flow/src/
-  - navra-server/src/config/
-  - docs/content/docs/guides/
+  - navra-auth/src/auth/capability.rs
+  - navra-auth/src/auth/chain.rs
+  - navra-server/src/handlers.rs
+  - navra-server/src/konro_tools.rs
+  - navra-server/src/exec_tools.rs
 verification:
-  quick: cargo test -p navra-flow
+  quick: cargo test -p navra-auth
+  full: just test-server-guarded

@@ -37,7 +37,7 @@ const MAX_SSE_CONNECTIONS_PER_IDENTITY: usize = 8;
 #[derive(Clone)]
 pub(crate) struct FlowApiState {
     pub registry: Arc<FlowRegistry>,
-    pub event_log: Option<Arc<navra_flow::event_log::EventLog>>,
+    pub event_log: Option<Arc<konro_flow::event_log::EventLog>>,
     pub server: Option<Arc<navra_core::McpServer>>,
     /// Active SSE connections across all flows (server-wide cap).
     sse_connections: Arc<AtomicUsize>,
@@ -187,14 +187,14 @@ async fn handle_flow_graph_bpmn(
         return (StatusCode::NOT_FOUND, format!("Unknown flow: {flow_id}")).into_response();
     };
 
-    let dag = navra_flow::DagConfig {
+    let dag = konro_flow::DagConfig {
         name: run.name.clone(),
         description: None,
         parameters: std::collections::HashMap::new(),
         tasks: run
             .node_statuses
             .iter()
-            .map(|n| navra_flow::TaskDefinition {
+            .map(|n| konro_flow::TaskDefinition {
                 id: n.id.clone(),
                 specialist: n.specialist.clone(),
                 model: None,
@@ -227,7 +227,7 @@ async fn handle_flow_graph_bpmn(
         .map(|n| (n.id.clone(), n.status.clone()))
         .collect();
 
-    let xml = navra_flow::bpmn::generate_bpmn(&dag, &statuses);
+    let xml = konro_flow::bpmn::generate_bpmn(&dag, &statuses);
 
     (
         [(
@@ -428,7 +428,7 @@ async fn no_auth_available(
 
 pub(crate) fn flow_api_router(
     registry: Arc<FlowRegistry>,
-    event_log: Option<Arc<navra_flow::event_log::EventLog>>,
+    event_log: Option<Arc<konro_flow::event_log::EventLog>>,
     server: Option<Arc<navra_core::McpServer>>,
 ) -> axum::Router {
     let state = FlowApiState {

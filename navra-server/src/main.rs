@@ -308,8 +308,8 @@ async fn main() -> anyhow::Result<()> {
                     if !upstream_prompts.is_empty() {
                         println!("Upstream prompts: {}", upstream_prompts.join(", "));
                     }
-                    let forge = navra_cognitive::ForgeService::empty();
-                    match navra_cognitive::assemble(&forge, &persona, &prompt, None, None) {
+                    let forge = konro_cognitive::ForgeService::empty();
+                    match konro_cognitive::assemble(&forge, &persona, &prompt, None, None) {
                         Ok(output) => {
                             println!("\n--- System Prompt ---");
                             println!("{}", output.system_prompt());
@@ -550,11 +550,11 @@ async fn main() -> anyhow::Result<()> {
                 eprintln!("Cognitive core directory not found: {}", path.display());
                 std::process::exit(1);
             }
-            let forge = navra_cognitive::ForgeService::load(path)?;
+            let forge = konro_cognitive::ForgeService::load(path)?;
             let findings = forge.validate();
             let mut has_errors = false;
             for finding in &findings {
-                if finding.severity == navra_cognitive::Severity::Error {
+                if finding.severity == konro_cognitive::Severity::Error {
                     has_errors = true;
                 }
                 println!("[{}] {}", finding.severity, finding.message);
@@ -610,8 +610,8 @@ async fn main() -> anyhow::Result<()> {
                 if !upstream_prompts.is_empty() {
                     println!("Upstream prompts: {}", upstream_prompts.join(", "));
                 }
-                let forge = navra_cognitive::ForgeService::empty();
-                match navra_cognitive::assemble(&forge, &persona, &prompt, None, None) {
+                let forge = konro_cognitive::ForgeService::empty();
+                match konro_cognitive::assemble(&forge, &persona, &prompt, None, None) {
                     Ok(output) => {
                         println!("\n--- System Prompt ---");
                         println!("{}", output.system_prompt());

@@ -221,7 +221,7 @@ pub(crate) fn wire_hooks(
             .unwrap_or_else(|| std::path::PathBuf::from("."))
             .join("navra")
             .join("causal_provenance.db");
-        match navra_flow::causal_graph::CausalGraphStore::open(&causal_db_path) {
+        match konro_flow::causal_graph::CausalGraphStore::open(&causal_db_path) {
             Ok(store) => {
                 let store = Arc::new(store);
                 tracing::info!(

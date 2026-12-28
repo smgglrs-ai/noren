@@ -5,7 +5,7 @@
 //! is configured.
 
 use crate::direct_transport::DirectTransport;
-use navra_agent::{McpClient, ToolLoopConfig};
+use konro_agent::{McpClient, ToolLoopConfig};
 use navra_core::McpServer;
 use navra_core::acp::dispatch::RunDispatcher;
 use navra_core::acp::store::RunStore;
@@ -113,7 +113,7 @@ async fn execute_agent_run(
     };
 
     let loop_run_id = uuid::Uuid::new_v4().to_string();
-    let result = navra_agent::run_tool_loop(
+    let result = konro_agent::run_tool_loop(
         model.as_ref(),
         &mut client,
         &prompt,

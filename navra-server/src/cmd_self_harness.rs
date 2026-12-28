@@ -1,7 +1,7 @@
 //! CLI handler for `navra self-harness`.
 
-use navra_flow::event_log::EventLog;
-use navra_flow::self_harness::{MiningConfig, ValidationOutcome, run_self_harness};
+use konro_flow::event_log::EventLog;
+use konro_flow::self_harness::{MiningConfig, ValidationOutcome, run_self_harness};
 
 pub(crate) fn self_harness_command(
     flow_ids: Vec<String>,

@@ -48,7 +48,7 @@ pub(crate) async fn wire_upstream(
     mut builder: navra_core::McpServerBuilder,
     cfg: &config::Config,
     credential_store: &Arc<navra_core::credentials::MappedCredentialStore>,
-    forge: &mut navra_cognitive::ForgeService,
+    forge: &mut konro_cognitive::ForgeService,
     endpoint_registry: Option<&crate::policy_sync::ToolEndpointRegistry>,
 ) -> navra_core::McpServerBuilder {
     for upstream_cfg in &cfg.upstream {

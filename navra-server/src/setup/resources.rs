@@ -184,7 +184,7 @@ pub(crate) fn wire_kernel_resources(
                         "# navra gateway metrics\n\
                          navra_uptime_seconds {uptime}\n\
                          navra_sessions_active {session_count}\n\
-                         navra_agents_active {}\n\
+                         konro_agents_active {}\n\
                          navra_tool_calls_total {total_calls}\n\
                          navra_tool_calls_denied_total {total_denied}\n",
                         snapshot.len(),

@@ -121,10 +121,10 @@ pub struct ServerConfig {
     /// the container keeps listening on its own port. Default 9315.
     #[serde(default = "default_kubernetes_gateway_port")]
     pub kubernetes_gateway_port: u16,
-    /// Name of a SandboxWarmPool of pre-warmed navra-agent Sandboxes
+    /// Name of a SandboxWarmPool of pre-warmed konro-agent Sandboxes
     /// (extensions.agents.x-k8s.io). When set, teammate spawns claim
     /// from this pool instead of cold-creating Sandboxes; the pool
-    /// must reference a SandboxTemplate of the navra-agent image.
+    /// must reference a SandboxTemplate of the konro-agent image.
     /// Falls back to cold-create when the pool is drained.
     #[serde(default)]
     pub kubernetes_warm_pool: Option<String>,
@@ -184,7 +184,7 @@ fn default_config_watch_debounce_ms() -> u64 {
 }
 
 fn default_agent_image() -> String {
-    "localhost/navra-agent:latest".to_string()
+    "localhost/konro-agent:latest".to_string()
 }
 
 fn default_model_server_image() -> String {

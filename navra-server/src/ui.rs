@@ -193,7 +193,7 @@ pub(crate) fn attach_ui_routes(
     models: &std::collections::HashMap<String, Arc<dyn navra_model::ModelBackend>>,
     ollama_fallback_model: Option<&str>,
     ui_broadcaster: Option<Arc<UiBroadcaster>>,
-    context_retriever: Option<Arc<dyn navra_agent::ContextRetriever>>,
+    context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>>,
     pii_metrics: Option<Arc<navra_core::safety::PiiMetrics>>,
     config_state: Arc<tokio::sync::RwLock<config::Config>>,
     config_path: std::path::PathBuf,
@@ -220,7 +220,7 @@ pub(crate) fn attach_ui_routes(
     // Load cognitive core if configured
     let forge = if let Some(ref path) = cfg.cognitive_core {
         let expanded = expand_tilde(path);
-        match navra_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
+        match konro_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
             Ok(f) => {
                 tracing::info!(
                     personas = f.persona_count(),
@@ -231,11 +231,11 @@ pub(crate) fn attach_ui_routes(
             }
             Err(e) => {
                 tracing::warn!("Cognitive core load failed: {e}");
-                Arc::new(navra_cognitive::ForgeService::empty())
+                Arc::new(konro_cognitive::ForgeService::empty())
             }
         }
     } else {
-        Arc::new(navra_cognitive::ForgeService::empty())
+        Arc::new(konro_cognitive::ForgeService::empty())
     };
 
     // Scan flow directories
@@ -598,7 +598,7 @@ pub(crate) fn attach_ui_routes(
 
                     // Assemble prompt with Weaver if persona is set
                     let system_prompt = if !persona.is_empty() {
-                        navra_cognitive::assemble(&forge, &persona, &prompt, None, None)
+                        konro_cognitive::assemble(&forge, &persona, &prompt, None, None)
                             .map(|w| w.system_prompt())
                             .unwrap_or_default()
                     } else {
@@ -1354,7 +1354,7 @@ pub(crate) fn attach_ui_routes(
                             });
                         if let Some(ref pname) = persona_name
                             && let Ok(output) =
-                                navra_cognitive::assemble(&forge, pname, "", None, None)
+                                konro_cognitive::assemble(&forge, pname, "", None, None)
                             {
                                 messages.insert(0, serde_json::json!({
                                     "role": "system",
@@ -1965,7 +1965,7 @@ pub(crate) fn attach_ui_routes(
                                 });
                             if let Some(ref pname) = persona_name
                                 && let Ok(output) =
-                                    navra_cognitive::assemble(&forge, pname, "", None, None)
+                                    konro_cognitive::assemble(&forge, pname, "", None, None)
                             {
                                 let persona_text = output.system_prompt().to_string();
                                 match proxy_body.get("system") {

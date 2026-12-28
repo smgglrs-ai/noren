@@ -3202,16 +3202,84 @@ dependencies = [
 
 [[package]]
 name = "konro-adapters"
-version = "0.5.0"
+version = "0.1.0"
+source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
 dependencies = [
  "async-trait",
  "navra-auth",
  "regex-lite",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror 2.0.20",
  "tokio",
+]
+
+[[package]]
+name = "konro-agent"
+version = "0.1.0"
+source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "konro-cognitive",
+ "navra-auth",
+ "navra-model",
+ "navra-protocol",
+ "navra-safety-hooks",
+ "regex-lite",
+ "reqwest 0.13.4",
+ "rmcp",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "vstd",
+]
+
+[[package]]
+name = "konro-cognitive"
+version = "0.1.0"
+source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
+dependencies = [
+ "hex",
+ "navra-protocol",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.10.9",
+ "thiserror 2.0.20",
+ "tracing",
+ "vstd",
+]
+
+[[package]]
+name = "konro-flow"
+version = "0.1.0"
+source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
+dependencies = [
+ "anyhow",
+ "konro-agent",
+ "konro-cognitive",
+ "navra-auth",
+ "navra-model",
+ "navra-protocol",
+ "navra-safety-hooks",
+ "rmcp",
+ "roxmltree",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "thiserror 2.0.20",
+ "tokio",
+ "toml 0.8.23",
+ "tracing",
+ "vstd",
 ]
 
 [[package]]
@@ -3695,35 +3763,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-agent"
-version = "0.5.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "navra-auth",
- "navra-cognitive",
- "navra-model",
- "navra-protocol",
- "navra-responses",
- "navra-safety-hooks",
- "regex-lite",
- "reqwest 0.13.4",
- "rmcp",
- "rusqlite",
- "serde",
- "serde_json",
- "serde_yaml",
- "tempfile",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "vstd",
-]
-
-[[package]]
 name = "navra-auth"
 version = "0.5.0"
 dependencies = [
@@ -3774,8 +3813,8 @@ name = "navra-benchmarks"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "konro-cognitive",
  "navra-auth",
- "navra-cognitive",
  "navra-core",
  "navra-memory",
  "navra-model",
@@ -3785,23 +3824,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
-]
-
-[[package]]
-name = "navra-cognitive"
-version = "0.5.0"
-dependencies = [
- "hex",
- "navra-protocol",
- "rusqlite",
- "serde",
- "serde_json",
- "serde_yaml",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.20",
- "tracing",
- "vstd",
 ]
 
 [[package]]
@@ -3841,33 +3863,6 @@ dependencies = [
  "tower 0.5.3",
  "tracing",
  "uuid",
- "vstd",
-]
-
-[[package]]
-name = "navra-flow"
-version = "0.5.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "navra-agent",
- "navra-auth",
- "navra-cognitive",
- "navra-model",
- "navra-protocol",
- "navra-responses",
- "navra-safety-hooks",
- "rmcp",
- "roxmltree",
- "rusqlite",
- "serde",
- "serde_json",
- "serde_yaml",
- "tempfile",
- "thiserror 2.0.20",
- "tokio",
- "toml 0.8.23",
- "tracing",
  "vstd",
 ]
 
@@ -4179,13 +4174,13 @@ dependencies = [
  "hmac 0.12.1",
  "http-body-util",
  "konro-adapters",
+ "konro-agent",
+ "konro-cognitive",
+ "konro-flow",
  "ksni",
  "mdns-sd",
- "navra-agent",
  "navra-auth",
- "navra-cognitive",
  "navra-core",
- "navra-flow",
  "navra-macros",
  "navra-mcp",
  "navra-memory",

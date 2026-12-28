@@ -10,8 +10,8 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::response::IntoResponse;
 
-use navra_agent::{McpClient, ToolLoopConfig};
-use navra_cognitive::ForgeService;
+use konro_agent::{McpClient, ToolLoopConfig};
+use konro_cognitive::ForgeService;
 use navra_core::McpServer;
 use navra_memory::{Message, Role, Turn, WorkingMemory};
 use navra_model::ModelBackend;
@@ -48,7 +48,7 @@ pub(crate) struct AgentChatState {
     pub forge: Arc<ForgeService>,
     pub memory: Arc<SharedMemory>,
     pub _listen_addr: String,
-    pub context_retriever: Option<Arc<dyn navra_agent::ContextRetriever>>,
+    pub context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>>,
 }
 
 /// POST /api/chat/agent request body.
@@ -117,7 +117,7 @@ struct StreamingAuditSink {
     tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
 }
 
-impl navra_agent::AuditSink for StreamingAuditSink {
+impl konro_agent::AuditSink for StreamingAuditSink {
     fn log_tool_call(
         &self,
         _run_id: &str,
@@ -207,12 +207,12 @@ pub(crate) async fn handle_agentic_chat(
 
     // Build the NDJSON event channel
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
-    let audit_sink: navra_agent::SharedAuditSink = Arc::new(StreamingAuditSink { tx: tx.clone() });
+    let audit_sink: konro_agent::SharedAuditSink = Arc::new(StreamingAuditSink { tx: tx.clone() });
 
     // Build system prompt from persona if specified
     let system_prompt = if let Some(ref persona_name) = req.persona {
         if !persona_name.is_empty() {
-            navra_cognitive::assemble(&state.forge, persona_name, &req.prompt, None, None)
+            konro_cognitive::assemble(&state.forge, persona_name, &req.prompt, None, None)
                 .map(|w| w.system_prompt())
                 .ok()
         } else {
@@ -292,7 +292,7 @@ pub(crate) async fn handle_agentic_chat(
 
         let run_id = uuid::Uuid::new_v4().to_string();
         let result =
-            navra_agent::run_tool_loop(model.as_ref(), &mut client, &prompt, &mut config, run_id)
+            konro_agent::run_tool_loop(model.as_ref(), &mut client, &prompt, &mut config, run_id)
                 .await;
 
         match result {

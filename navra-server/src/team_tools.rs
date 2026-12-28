@@ -11,7 +11,7 @@
 //! Model selection is IFC-aware: teammates working on sensitive data
 //! are automatically assigned local models to prevent data exfiltration.
 
-use navra_agent::AuditSink;
+use konro_agent::AuditSink;
 use navra_core::protocol::ToolDefinition;
 use navra_protocol::compat::{CallToolResultExt, tool_input_schema};
 use std::collections::HashMap;
@@ -154,7 +154,7 @@ pub struct Teammate {
     pub iterations: Option<u32>,
     pub agent_tokens: Option<u32>,
     /// Signal handle for cooperative interruption of in-process agents.
-    pub signal_handle: Option<navra_agent::SignalHandle>,
+    pub signal_handle: Option<konro_agent::SignalHandle>,
 }
 
 /// Re-export the composite model card from the hub.
@@ -702,7 +702,7 @@ impl TeamRegistry {
         &self,
         team_id: &str,
         teammate: &str,
-        handle: navra_agent::SignalHandle,
+        handle: konro_agent::SignalHandle,
     ) {
         let mut teams = self.teams.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(team) = teams.get_mut(team_id)
@@ -717,7 +717,7 @@ impl TeamRegistry {
         &self,
         team_id: &str,
         teammate: &str,
-        signal: navra_agent::AgentSignal,
+        signal: konro_agent::AgentSignal,
     ) -> Result<(), String> {
         let teams = self.teams.lock().unwrap_or_else(|e| e.into_inner());
         let team = teams
@@ -1216,7 +1216,7 @@ impl TeamRegistry {
         for (name, tm) in &team.teammates {
             if let Some(ref handle) = tm.signal_handle {
                 tracing::info!(team = team_id, teammate = %name, "Sending Terminate signal on shutdown");
-                handle.send(navra_agent::AgentSignal::Terminate);
+                handle.send(konro_agent::AgentSignal::Terminate);
             }
         }
 
@@ -1558,10 +1558,10 @@ pub async fn handle_agent_signal(
     };
 
     let signal = match signal_str {
-        "interrupt" => navra_agent::AgentSignal::Interrupt,
-        "terminate" => navra_agent::AgentSignal::Terminate,
-        "pause" => navra_agent::AgentSignal::Pause,
-        "resume" => navra_agent::AgentSignal::Resume,
+        "interrupt" => konro_agent::AgentSignal::Interrupt,
+        "terminate" => konro_agent::AgentSignal::Terminate,
+        "pause" => konro_agent::AgentSignal::Pause,
+        "resume" => konro_agent::AgentSignal::Resume,
         other => return CallToolResult::error_msg(format!("Unknown signal: {other}")),
     };
 

@@ -1,5 +1,47 @@
 # noren status
 
+## 2026-12-28 — konro #1 step 3: THE FLIP (the move lands)
+
+Owner green light (2026-12-28 evening) on the staged flip plan; all
+three rulings recorded: **konro is public** (the staged
+KONRO_ACCESS_TOKEN CI wiring removed — no credential path anywhere),
+**the shrink posture is feature-gate** (Phase 2 gates the cut-crate
+integrations behind default-off features; crates stay members), and
+**the agentic pentest substitutes post-shrink** (the standing
+obligation, Phase 2 S7; not flip-blocking).
+
+Execution per docs/graduation/step3-flip-plan.md (konro repo):
+
+- **Re-seed first:** both branches re-seeded from noren main @ 714e03e9
+  (the noren #6 supply-chain merge 8b021b00 — curve 5.1.1 unified,
+  ed25519-dalek 3.0.0, advisory-clean url/serde_json), per that round's
+  recorded note. The supply-chain round's konro-adapters RecordedCall
+  refactor carried to the konro tree; the LLVM-exception license entry
+  carried to konro's deny.toml.
+- **Pre-merge batteries (fishtank, both green):** konro @ 753b52a —
+  644 tests / 0 failed (the full count; the dry-run's recorded 436 was
+  a truncated-view undercount, corrected here), clippy/fmt clean, Kani
+  drift 30, navra-auth@0.5.0 git-resolved with the dalek-3 migration
+  proving benign to the mint path. noren @ edc6bb5a — workspace check
+  green, `navra-server --bin navra` 534 / 0 (wave parity), clippy
+  clean.
+- **The merges:** konro main receives the graduation (--no-ff); noren
+  repoints its konro git deps at konro main, re-locks, and merges
+  (--no-ff). Rollback order if ever fully unwinding: noren first, then
+  konro.
+- **Post-merge:** the flip-day line items on konro main (D6
+  file_search/file_find naming; D7 the org-law deny-set extension);
+  CI green observations on both repos; the konro #1 flip comment
+  (execution trail + evidence); cross-refs on noren #3.
+
+Post-flip state: noren = the gateway + security core (server, auth,
+core, safety, safety-hooks, protocol, model, model-hub, mcp, macros,
+openapi + the not-yet-gated cut crates), konro = the agent runtime
+(konro-agent/flow/cognitive/adapters, git-depping noren for
+auth/protocol/model/safety-hooks). Phase 2 (the feature-gate shrink)
+is the follow-on workstream — its own session window, planned cold
+from the flip plan's Phase-2 section.
+
 ## 2026-12-27 — noren #6: the supply-chain dependency-upgrade round
 
 Branch `dep-upgrades-noren6`, merged to main as `8b021b00`
@@ -83,6 +125,52 @@ the advisory-DB lock — chowned back to fdupont. Kani upgraded
 pre-round pins (curve 4.1.3 + 5.0.0, ed25519-dalek dual, url 2.5.8,
 serde_json 1.0.151). The step-3 flip re-seeds from noren's lock and
 must happen **after** this merge to inherit the unified tree.
+
+## 2026-12-25/26 — konro #1 step 3 dry-run: the move, on a branch (no main landings)
+
+Branch `step3-move-dryrun` (from main @ 6ba64ea1). The mechanical
+extraction of the graduation payload — **nothing landed on main; the
+flip is the owner's**. Full analysis: konro #1 (the step-3 design +
+flip-plan comment) and `docs/graduation/` in the konro repo's
+`step3-graduation` branch.
+
+**Moved out (to konro `step3-graduation`, renamed to the konro-
+prefix):** navra-agent → konro-agent (8,295 LOC, 7 Kani harnesses),
+navra-flow → konro-flow (13,951 LOC, 18), navra-cognitive →
+konro-cognitive (5,179 LOC, 5 — forced by agent+flow's non-optional
+dependency; it was on noren #3's cut list, and the amendment "anything
+the graduation needs is MOVED, not cut" applies), konro-adapters
+(3,706 LOC). 30 of the 168 Kani harnesses graduate; 106 stay; 32 ride
+the cut list (accounted in the flip plan).
+
+**Kept:** navra-responses — the recorded cut list is amended by
+dependency evidence: navra-model (keep list) depends on it
+non-optionally; konro takes it as a git dev-dependency only.
+
+**The cross-repo edges (Cargo.lock freezes revs):** navra-server +
+benchmarks depend on konro (agent/flow/adapters/cognitive) via git;
+konro depends on noren for navra-auth, navra-protocol, navra-model,
+navra-safety-hooks (the mechanical feet — wider than the "auth +
+protocol only" aspiration; the surgery alternative is costed in the
+design doc). noren is public, konro is private: noren's CI now
+fetches konro through a `KONRO_ACCESS_TOKEN` secret (fail-closed
+wiring in ci.yml; the secret is an owner step), and anonymous cloners
+of public noren cannot build navra-server until the owner resolves
+visibility (options costed in the design doc).
+
+**Rewired in passing:** config default `agent_image` →
+`localhost/konro-agent:latest` (code + generated schema), ACP
+framework metadata string, doc cross-references; container/release CI
+dropped the agent images and bin (they moved with the crate);
+deny.toml's stale serde_yaml comment.
+
+**Gates:** recorded in the konro #1 dry-run comment (fishtank battery
+on both branches: workspace check, per-crate tests, clippy `-D
+warnings`).
+
+**Next:** the owner's flip call — the ordered flip plan (with
+rollbacks) is on konro #1 + the konro branch. The shrink executes
+against this state after the move lands.
 
 ## 2026-12-25 — konro #1 step 2: the dogfood wave (wiring + wave)
 

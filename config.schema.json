@@ -2076,7 +2076,7 @@
         "agent_image": {
           "description": "Container image for agent sandboxes.",
           "type": "string",
-          "default": "localhost/navra-agent:latest"
+          "default": "localhost/konro-agent:latest"
         },
         "agent_signature_identity": {
           "description": "Pin signature verification to a signer identity (certificate\nSAN regexp) — e.g. `^https://github.com/smgglrs-ai/navra/`\nrestricts `navra agent install` to bundles signed by this\nrepository's CI. Empty (default) accepts any signer.",

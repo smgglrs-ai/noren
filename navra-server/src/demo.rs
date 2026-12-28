@@ -79,7 +79,7 @@ pub(crate) async fn run_demo(project: &str) -> anyhow::Result<()> {
     println!("━━━ Act 2: Cognitive Core ━━━");
     tokio::time::sleep(Duration::from_millis(300)).await;
 
-    let _forge = match navra_cognitive::ForgeService::load(&project_path) {
+    let _forge = match konro_cognitive::ForgeService::load(&project_path) {
         Ok(f) => {
             for name in f.persona_names() {
                 if let Some(persona) = f.get_persona(name) {
@@ -103,7 +103,7 @@ pub(crate) async fn run_demo(project: &str) -> anyhow::Result<()> {
         }
         Err(e) => {
             println!("  ⚠ Forge load warning: {} (continuing with empty)", e);
-            navra_cognitive::ForgeService::empty()
+            konro_cognitive::ForgeService::empty()
         }
     };
 
@@ -586,7 +586,7 @@ safety = "standard"
     // --- Step 3: Cognitive Core ---
     println!();
     println!("━━━ Act 2: Cognitive Core ━━━");
-    let forge = match navra_cognitive::ForgeService::load(&project_path) {
+    let forge = match konro_cognitive::ForgeService::load(&project_path) {
         Ok(f) => {
             for name in f.persona_names() {
                 if let Some(persona) = f.get_persona(name) {
@@ -601,7 +601,7 @@ safety = "standard"
         }
         Err(e) => {
             println!("  ⚠ Forge: {} (using empty)", e);
-            navra_cognitive::ForgeService::empty()
+            konro_cognitive::ForgeService::empty()
         }
     };
 
@@ -624,7 +624,7 @@ safety = "standard"
     };
 
     let base_prompt = if !persona_name.is_empty() {
-        navra_cognitive::assemble(&forge, persona_name, "", None, None)
+        konro_cognitive::assemble(&forge, persona_name, "", None, None)
             .map(|w| w.system_prompt())
             .unwrap_or_else(|_| "You are a team lead. Use the available tools to analyze the project and delegate to specialists.".to_string())
     } else {
@@ -667,7 +667,7 @@ safety = "standard"
 
     macro_rules! build_agent {
         ($backend:expr) => {
-            navra_agent::Agent::builder()
+            konro_agent::Agent::builder()
                 .endpoint(&mcp_endpoint)
                 .await?
                 .model($backend)

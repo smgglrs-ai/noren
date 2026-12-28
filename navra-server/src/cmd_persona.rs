@@ -89,7 +89,7 @@ pub(crate) fn persona_list(cognitive_core_flag: Option<&str>) -> anyhow::Result<
         std::process::exit(1);
     }
 
-    let forge = navra_cognitive::ForgeService::load(path)?;
+    let forge = konro_cognitive::ForgeService::load(path)?;
     let mut names = forge.persona_names();
     names.sort();
 
@@ -189,7 +189,7 @@ mod tests {
         )
         .unwrap();
         // Generate the integrity manifest so the core is verifiable.
-        navra_cognitive::generate_checksums(dir.path()).unwrap();
+        konro_cognitive::generate_checksums(dir.path()).unwrap();
 
         let result = persona_list(Some(dir.path().to_str().unwrap()));
         assert!(result.is_ok(), "checksummed core must load: {result:?}");

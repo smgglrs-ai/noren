@@ -1,47 +1,43 @@
 id: NAVRA-176
-title: "DMN decision tables as policy rules (dsntk integration)"
-status: done
+title: "Konro graduation step 3: the move + the shrink"
+status: in_progress
 priority: high
-effort: 5-8d
+effort: dry-run done (2026-12-26); flip ~1d + shrink 2-4d
 depends_on: []
-feeds: ["NAVRA-177", "NAVRA-178"]
-source: BPMN_AI_Workflow_Architecture.pdf
+feeds: []
+source: konro #1 / noren #3 (owner MOVE decision 2026-12-25)
 description: |
-  Add a DMN-backed policy evaluator alongside existing TOML rules,
-  targeting regulated enterprises with BPM practices (banks, insurers,
-  healthcare) as an adoption bridge.
+  The graduation of the agent runtime to the konro repo (konro #1
+  step 3) executed against noren #3's re-scoped shrink.
 
-  Integrate the dsntk crate (pure-Rust DMN standard implementation)
-  to evaluate multi-dimensional decision tables using FEEL expressions.
-  Compliance officers and business analysts author guardrails in any
-  standard DMN editor (Camunda Modeler, Trisotech, spreadsheet export)
-  and drop .dmn files into navra's config directory.
+  Dry-run landed on branches only (2026-12-26): konro step3-graduation
+  (konro-agent/flow/cognitive + konro-adapters, git deps on noren for
+  auth/protocol/model/safety-hooks) and noren step3-move-dryrun
+  (workspace minus the four crates; server + benchmarks rewired to
+  konro git deps). Nothing on either main; the flip is the owner's.
 
-  Use cases:
-  - Input sanitization: pre-cognitive filtering via DMN tables
-    (e.g., blacklisted topics, jurisdictional constraints skip agent)
-  - Output validation: agent output treated as proposal, evaluated
-    against DMN decision tables before delivery
-  - IFC policy: "if label=PII and destination=external, deny"
-    expressed as a DMN table instead of TOML
+  Forced amendments to the recorded manifests (dependency evidence,
+  full analysis on konro #1):
+  - navra-cognitive MOVES (agent+flow need it non-optionally; it was
+    on the cut list — "anything the graduation needs is MOVED").
+  - navra-responses STAYS (navra-model needs it non-optionally; it
+    was on the cut list).
+  - konro's noren feet are auth+protocol+model+safety-hooks, wider
+    than the recorded "auth + protocol only" aspiration.
 
-  This directly extends navra's existing IFC and permission model
-  with a format business experts already know. No competitor in the
-  MCP gateway space offers DMN-based guardrails.
-
-  Architecture: DMN tables evaluate synchronously in the policy
-  pipeline, same position as current TOML rules. The dsntk FEEL
-  compiler handles the expression evaluation.
+  The shrink (keep ~127k / cut ~34k / delete ui+react stubs) executes
+  after the move lands; it is navra-server surgery (the server
+  directly consumes 8 of the 10 cut crates), not crate deletion.
 acceptance:
-  - dsntk integrated as optional dependency
-  - .dmn files loaded from config directory alongside TOML policies
-  - DMN decision tables evaluated in policy pipeline (pre and post agent)
-  - At least one e2e test with a real DMN file blocking a request
-  - Documentation in docs/content/docs/configuration/ and guides
+  - Owner flip executed per the ordered plan on konro #1
+  - Both repos green in CI post-flip (Kani drift gates: noren 138, konro 30)
+  - Shrink lands: cut list removed, server rewired, README register pass
+  - Kani accounting closed: 30 moved / 138 kept / 32 cut-crate harnesses dispositioned
 scope:
-  - navra-security/src/policy/
-  - navra-server/src/config/
-  - docs/content/docs/configuration/
-  - docs/content/docs/guides/
+  - Cargo.toml
+  - navra-server/
+  - benchmarks/
+  - .github/workflows/
 verification:
-  quick: cargo test -p navra-security
+  quick: cargo check --workspace
+  full: just test-server-guarded

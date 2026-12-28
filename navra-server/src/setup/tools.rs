@@ -641,7 +641,7 @@ pub(crate) async fn wire_team_tools(
         signer: Arc::clone(root_signer),
         forge: cfg.cognitive_core.as_ref().and_then(|p| {
             let expanded = util::expand_tilde(p);
-            navra_cognitive::ForgeService::load(std::path::Path::new(&expanded))
+            konro_cognitive::ForgeService::load(std::path::Path::new(&expanded))
                 .map(Arc::new)
                 .ok()
         }),
@@ -718,7 +718,7 @@ pub(crate) async fn wire_team_tools(
     // personas_list
     let persona_data: Vec<serde_json::Value> = if let Some(ref cc_path) = cfg.cognitive_core {
         let expanded = util::expand_tilde(cc_path);
-        match navra_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
+        match konro_cognitive::ForgeService::load(std::path::Path::new(&expanded)) {
             Ok(forge) => forge
                 .persona_names()
                 .iter()
@@ -779,7 +779,7 @@ pub(crate) async fn wire_team_tools(
     // Initialize checkpoint store
     let checkpoint = if cfg.budget.checkpoint {
         let db_path = util::expand_tilde(&cfg.budget.checkpoint_db);
-        match navra_flow::DagCheckpoint::open(std::path::Path::new(&db_path)) {
+        match konro_flow::DagCheckpoint::open(std::path::Path::new(&db_path)) {
             Ok(cp) => {
                 tracing::info!(path = %db_path, "Flow checkpoint store opened");
                 if let Ok(incomplete) = cp.list_incomplete()
@@ -810,7 +810,7 @@ pub(crate) async fn wire_team_tools(
         signer: Arc::clone(root_signer),
         forge: cfg.cognitive_core.as_ref().and_then(|p| {
             let expanded = util::expand_tilde(p);
-            navra_cognitive::ForgeService::load(std::path::Path::new(&expanded))
+            konro_cognitive::ForgeService::load(std::path::Path::new(&expanded))
                 .ok()
                 .map(Arc::new)
         }),
