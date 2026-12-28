@@ -438,9 +438,12 @@ mod tests {
     /// Generate an Ed25519 keypair and return (encoding_key, decoding_key_pem).
     fn generate_ed25519_keypair() -> (EncodingKey, Vec<u8>) {
         use ed25519_dalek::SigningKey;
+        use rand::RngCore;
         use rand::rngs::OsRng;
 
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let mut seed = [0u8; 32];
+        OsRng.fill_bytes(&mut seed);
+        let signing_key = SigningKey::from_bytes(&seed);
         let verifying_key = signing_key.verifying_key();
 
         // Build PKCS8 DER for the private key
