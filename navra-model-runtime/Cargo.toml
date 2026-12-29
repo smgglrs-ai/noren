@@ -13,7 +13,7 @@ publish = false
 default = ["podman", "direct"]
 podman = []
 direct = []
-embedded = ["dep:llama-cpp-4", "dep:axum"]
+embedded = ["dep:llama-cpp-4", "dep:axum", "dep:openai-wire"]
 embedded-cuda = ["embedded", "llama-cpp-4/cuda"]
 embedded-metal = ["embedded", "llama-cpp-4/metal"]
 embedded-vulkan = ["embedded", "llama-cpp-4/vulkan"]
@@ -36,6 +36,11 @@ prost = { version = "0.14", optional = true }
 tonic-prost = "0.14"
 llama-cpp-4 = { version = "0.3", default-features = false, optional = true }
 axum = { workspace = true, optional = true }
+# org #4 rung B: the /v1/chat/completions wire types come from the org's
+# shared crate (serde-only core — the axum middleware/SSE emitters stay off;
+# this crate's own axum dep serves the router). Pinned at the same tag +
+# lock revision as navra-model-server's rung-1 pin (v0.1.0#4c90b50e).
+openai-wire = { git = "https://github.com/smgglrs-ai/openai-wire", tag = "v0.1.0", default-features = false, optional = true }
 uuid = { workspace = true, features = ["v4"] }
 
 [build-dependencies]

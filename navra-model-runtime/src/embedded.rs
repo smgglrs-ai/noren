@@ -28,7 +28,7 @@ use llama_cpp_4::model::{AddBos, LlamaModel, Special};
 use llama_cpp_4::quantize::GgmlType;
 use llama_cpp_4::sampling::LlamaSampler;
 use llama_cpp_4::token::LlamaToken;
-use serde::{Deserialize, Serialize};
+use openai_wire::{ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, Usage};
 use uuid::Uuid;
 
 /// Map navra's [`KvCacheType`] to llama-cpp-4's [`GgmlType`].
@@ -140,12 +140,28 @@ impl EmbeddedRuntime {
     }
 }
 
+// org #4 rung B: the /v1/chat/completions wire types come from the org's
+// shared openai-wire crate (tempura stays the semantic authority). The
+// private 5-field subset this file used to declare is deleted. Recorded
+// wire deltas of the swap, all fail-closed in tempura's direction:
+// - `model` and `messages` are now REQUIRED request fields (the private
+//   subset defaulted messages to `[]` and had no `model` field at all);
+//   OpenAI's own API requires both. A model-less body now 422s at the
+//   extractor instead of generating from an empty prompt.
+// - `max_tokens`/`temperature` defaults are tempura's (256 / 1.0) where
+//   the local subset invented 2048 / 0.7.
+// - `content` accepts the string OR array-of-parts form (the crate's
+//   `deserialize_content`) and message content is now `Option<String>`.
+// - The response gains the additive `created`/`model`/
+//   `system_fingerprint` fields, matching tempura's response shape.
 #[derive(Clone)]
 struct AppState {
     model: Arc<LlamaModel>,
     backend: Arc<LlamaBackend>,
     context_size: u32,
     cache_config: Option<KvCacheConfig>,
+    /// The GGUF file stem — reported as the response's `model` field.
+    model_name: String,
 }
 
 // SAFETY: LlamaModel is read-only after loading. LlamaContext is created
@@ -154,55 +170,44 @@ struct AppState {
 unsafe impl Send for AppState {}
 unsafe impl Sync for AppState {}
 
-#[derive(Deserialize)]
-struct ChatMessage {
-    role: String,
+/// The system fingerprint this embedded server stamps on every
+/// completion response (tempura stamps its own version; ollama stamps
+/// `fp_ollama` — the field identifies the emitter).
+const SYSTEM_FINGERPRINT: &str = "navra-embedded";
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn completion_response(
+    model_name: &str,
     content: String,
-}
-
-#[derive(Deserialize)]
-struct ChatCompletionRequest {
-    #[serde(default)]
-    messages: Vec<ChatMessage>,
-    #[serde(default = "default_max_tokens")]
-    max_tokens: u32,
-    #[serde(default = "default_temperature")]
-    temperature: f32,
-}
-
-fn default_max_tokens() -> u32 {
-    2048
-}
-fn default_temperature() -> f32 {
-    0.7
-}
-
-#[derive(Serialize)]
-struct ChatCompletionResponse {
-    id: String,
-    object: &'static str,
-    choices: Vec<Choice>,
+    finish_reason: &str,
     usage: Usage,
-}
-
-#[derive(Serialize)]
-struct Choice {
-    index: u32,
-    message: ResponseMessage,
-    finish_reason: String,
-}
-
-#[derive(Serialize)]
-struct ResponseMessage {
-    role: &'static str,
-    content: String,
-}
-
-#[derive(Serialize)]
-struct Usage {
-    prompt_tokens: u32,
-    completion_tokens: u32,
-    total_tokens: u32,
+) -> ChatCompletionResponse {
+    ChatCompletionResponse {
+        id: format!("chatcmpl-{}", Uuid::new_v4()),
+        object: "chat.completion".to_string(),
+        created: unix_now(),
+        model: model_name.to_string(),
+        system_fingerprint: SYSTEM_FINGERPRINT.to_string(),
+        choices: vec![ChatChoice {
+            index: 0,
+            message: ChatMessage {
+                role: "assistant".to_string(),
+                content: Some(content),
+                reasoning_content: None,
+                tool_calls: None,
+                tool_call_id: None,
+            },
+            finish_reason: finish_reason.to_string(),
+            logprobs: None,
+        }],
+        usage,
+    }
 }
 
 async fn health() -> &'static str {
@@ -215,6 +220,10 @@ async fn chat_completions(
 ) -> Json<ChatCompletionResponse> {
     let ctx_size = state.context_size;
     let cache_cfg = state.cache_config;
+    // The spawn_blocking closure owns `state` ('static bound), so the
+    // error arm carries its own copy of the model name.
+    let model_name = state.model_name.clone();
+    let error_model_name = model_name.clone();
     let result = tokio::task::spawn_blocking(move || {
         generate_response(
             &state.backend,
@@ -222,6 +231,7 @@ async fn chat_completions(
             &req,
             ctx_size,
             cache_cfg.as_ref(),
+            &model_name,
         )
     })
     .await
@@ -229,23 +239,19 @@ async fn chat_completions(
 
     match result {
         Ok(resp) => Json(resp),
-        Err(err) => Json(ChatCompletionResponse {
-            id: format!("chatcmpl-err-{}", Uuid::new_v4()),
-            object: "chat.completion",
-            choices: vec![Choice {
-                index: 0,
-                message: ResponseMessage {
-                    role: "assistant",
-                    content: format!("Error: {err}"),
-                },
-                finish_reason: "error".to_string(),
-            }],
-            usage: Usage {
+        Err(err) => Json(completion_response(
+            &error_model_name,
+            format!("Error: {err}"),
+            // Pre-existing shape: the error path reports a non-OpenAI
+            // finish_reason so callers can distinguish it (recorded
+            // in the rung-B org #4 comment, unchanged by the port).
+            "error",
+            Usage {
                 prompt_tokens: 0,
                 completion_tokens: 0,
                 total_tokens: 0,
             },
-        }),
+        )),
     }
 }
 
@@ -255,6 +261,7 @@ fn generate_response(
     req: &ChatCompletionRequest,
     context_size: u32,
     cache_config: Option<&KvCacheConfig>,
+    model_name: &str,
 ) -> Result<ChatCompletionResponse, String> {
     let prompt = format_chat_prompt(model, &req.messages);
 
@@ -333,29 +340,22 @@ fn generate_response(
         "stop"
     };
 
-    Ok(ChatCompletionResponse {
-        id: format!("chatcmpl-{}", Uuid::new_v4()),
-        object: "chat.completion",
-        choices: vec![Choice {
-            index: 0,
-            message: ResponseMessage {
-                role: "assistant",
-                content: response_text,
-            },
-            finish_reason: finish_reason.to_string(),
-        }],
-        usage: Usage {
+    Ok(completion_response(
+        model_name,
+        response_text,
+        finish_reason,
+        Usage {
             prompt_tokens: prompt_token_count,
             completion_tokens: completion_token_count,
             total_tokens: prompt_token_count + completion_token_count,
         },
-    })
+    ))
 }
 
 fn format_chat_prompt(model: &LlamaModel, messages: &[ChatMessage]) -> String {
-    let chat_messages: Vec<_> = messages
+    let chat_messages: Vec<(String, String)> = messages
         .iter()
-        .map(|m| (m.role.as_str(), m.content.as_str()))
+        .map(|m| (m.role.clone(), m.content_str()))
         .collect();
 
     if let Ok(formatted) = apply_chat_template(model, &chat_messages) {
@@ -364,19 +364,20 @@ fn format_chat_prompt(model: &LlamaModel, messages: &[ChatMessage]) -> String {
 
     let mut prompt = String::new();
     for msg in messages {
+        let content = msg.content_str();
         match msg.role.as_str() {
             "system" => {
-                prompt.push_str(&msg.content);
+                prompt.push_str(&content);
                 prompt.push('\n');
             }
             "user" => {
                 prompt.push_str("User: ");
-                prompt.push_str(&msg.content);
+                prompt.push_str(&content);
                 prompt.push('\n');
             }
             "assistant" => {
                 prompt.push_str("Assistant: ");
-                prompt.push_str(&msg.content);
+                prompt.push_str(&content);
                 prompt.push('\n');
             }
             _ => {}
@@ -386,11 +387,14 @@ fn format_chat_prompt(model: &LlamaModel, messages: &[ChatMessage]) -> String {
     prompt
 }
 
-fn apply_chat_template(model: &LlamaModel, messages: &[(&str, &str)]) -> Result<String, String> {
+fn apply_chat_template(
+    model: &LlamaModel,
+    messages: &[(String, String)],
+) -> Result<String, String> {
     let chat_messages: Vec<llama_cpp_4::model::LlamaChatMessage> = messages
         .iter()
         .map(|(role, content)| {
-            llama_cpp_4::model::LlamaChatMessage::new(role.to_string(), content.to_string())
+            llama_cpp_4::model::LlamaChatMessage::new(role.clone(), content.clone())
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("chat message creation failed: {e}"))?;
@@ -509,11 +513,18 @@ impl ModelRuntime for EmbeddedRuntime {
             .await
             .map_err(|e| RuntimeError::Start(format!("model load task panicked: {e}")))??;
 
+            let model_name = config
+                .model_path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "embedded".to_string());
+
             let state = AppState {
                 model: Arc::new(model),
                 backend,
                 context_size,
                 cache_config: config.cache_type,
+                model_name,
             };
 
             let app = Router::new()
@@ -622,23 +633,29 @@ mod tests {
         let messages = vec![
             ChatMessage {
                 role: "system".to_string(),
-                content: "You are helpful.".to_string(),
+                content: Some("You are helpful.".to_string()),
+                reasoning_content: None,
+                tool_calls: None,
+                tool_call_id: None,
             },
             ChatMessage {
                 role: "user".to_string(),
-                content: "Hello".to_string(),
+                content: Some("Hello".to_string()),
+                reasoning_content: None,
+                tool_calls: None,
+                tool_call_id: None,
             },
         ];
         let mut prompt = String::new();
         for msg in &messages {
             match msg.role.as_str() {
                 "system" => {
-                    prompt.push_str(&msg.content);
+                    prompt.push_str(&msg.content_str());
                     prompt.push('\n');
                 }
                 "user" => {
                     prompt.push_str("User: ");
-                    prompt.push_str(&msg.content);
+                    prompt.push_str(&msg.content_str());
                     prompt.push('\n');
                 }
                 _ => {}
@@ -727,25 +744,101 @@ mod tests {
 
     #[test]
     fn chat_completion_response_serializes() {
-        let resp = ChatCompletionResponse {
-            id: "test-123".to_string(),
-            object: "chat.completion",
-            choices: vec![Choice {
-                index: 0,
-                message: ResponseMessage {
-                    role: "assistant",
-                    content: "Hello!".to_string(),
-                },
-                finish_reason: "stop".to_string(),
-            }],
-            usage: Usage {
+        let resp = completion_response(
+            "test-model",
+            "Hello!".to_string(),
+            "stop",
+            Usage {
                 prompt_tokens: 10,
                 completion_tokens: 5,
                 total_tokens: 15,
             },
-        };
+        );
         let json = serde_json::to_string(&resp).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        // The full tempura response shape (openai-wire golden_roundtrip's
+        // non-streaming fixture is the reference).
         assert!(json.contains("chat.completion"));
-        assert!(json.contains("Hello!"));
+        assert_eq!(v["id"], resp.id);
+        assert_eq!(v["model"], "test-model");
+        assert_eq!(v["system_fingerprint"], "navra-embedded");
+        assert!(v["created"].is_u64(), "created must serialize");
+        assert_eq!(v["choices"][0]["index"], 0);
+        assert_eq!(v["choices"][0]["message"]["role"], "assistant");
+        assert_eq!(v["choices"][0]["message"]["content"], "Hello!");
+        assert_eq!(v["choices"][0]["finish_reason"], "stop");
+        assert_eq!(v["usage"]["prompt_tokens"], 10);
+        assert_eq!(v["usage"]["completion_tokens"], 5);
+        assert_eq!(v["usage"]["total_tokens"], 15);
+        // optional message fields stay absent when unset
+        let msg = &v["choices"][0]["message"];
+        assert!(msg.get("tool_calls").is_none());
+        assert!(msg.get("tool_call_id").is_none());
+        assert!(msg.get("reasoning_content").is_none());
+    }
+
+    // --- request parsing: the strict tempura semantics this seam now
+    // enforces (org #4 rung B). ---
+
+    #[test]
+    fn request_parse_full() {
+        let body = r#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"max_tokens":7,"temperature":0.2}"#;
+        let req: ChatCompletionRequest = serde_json::from_str(body).unwrap();
+        assert_eq!(req.model, "m");
+        assert_eq!(req.max_tokens, 7);
+        assert_eq!(req.temperature, 0.2);
+        assert_eq!(req.messages[0].content.as_deref(), Some("Hi"));
+    }
+
+    #[test]
+    fn request_defaults_pin_tempura_semantics() {
+        // tempura's defaults (the semantic authority) replace the local
+        // 2048 / 0.7 this file invented before the port.
+        let req: ChatCompletionRequest =
+            serde_json::from_str(r#"{"model":"m","messages":[]}"#).unwrap();
+        assert_eq!(req.max_tokens, 256);
+        assert_eq!(req.temperature, 1.0);
+    }
+
+    #[test]
+    fn request_missing_model_rejected_fail_closed() {
+        // The old local type had no `model` field at all; the crate's
+        // (tempura's) request requires it, matching the OpenAI spec.
+        let err = serde_json::from_str::<ChatCompletionRequest>(r#"{"messages":[]}"#);
+        assert!(err.is_err());
+    }
+
+    #[test]
+    fn request_missing_messages_rejected_fail_closed() {
+        let err = serde_json::from_str::<ChatCompletionRequest>(r#"{"model":"m"}"#);
+        assert!(err.is_err());
+    }
+
+    #[test]
+    fn request_max_completion_tokens_alias() {
+        let req: ChatCompletionRequest =
+            serde_json::from_str(r#"{"model":"m","messages":[],"max_completion_tokens":9}"#)
+                .unwrap();
+        assert_eq!(req.max_tokens, 9);
+    }
+
+    #[test]
+    fn request_content_parts_array_flattens_additively() {
+        // GuideLLM-class clients send content as typed parts; the crate's
+        // deserialize_content flattens text parts (non-text parts drop).
+        let req: ChatCompletionRequest = serde_json::from_str(
+            r#"{"model":"m","messages":[{"role":"user","content":[{"type":"text","text":"Hello "},{"type":"text","text":"world"}]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(req.messages[0].content.as_deref(), Some("Hello world"));
+    }
+
+    #[test]
+    fn request_content_null_is_none() {
+        let req: ChatCompletionRequest =
+            serde_json::from_str(r#"{"model":"m","messages":[{"role":"user","content":null}]}"#)
+                .unwrap();
+        assert_eq!(req.messages[0].content, None);
+        assert_eq!(req.messages[0].content_str(), "");
     }
 }
