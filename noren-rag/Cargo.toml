@@ -1,7 +1,6 @@
 [package]
 name = "noren-rag"
 description = "RAG (Retrieval-Augmented Generation) module for noren"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

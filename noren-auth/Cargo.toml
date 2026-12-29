@@ -9,7 +9,6 @@ publish = false
 
 [dependencies]
 noren-protocol = { path = "../noren-protocol" }
-anyhow = { workspace = true }
 async-trait = { workspace = true }
 axum = { workspace = true }
 blake3 = { workspace = true }

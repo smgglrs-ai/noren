@@ -32,7 +32,6 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 futures-util = "0.3"
-async-stream = "0.3"
 vstd = { workspace = true }
 
 [package.metadata.verus]

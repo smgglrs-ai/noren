@@ -3848,7 +3848,6 @@ dependencies = [
 name = "noren-auth"
 version = "0.5.0"
 dependencies = [
- "anyhow",
  "async-trait",
  "axum",
  "base64 0.22.1",
@@ -4038,7 +4037,6 @@ dependencies = [
 name = "noren-model"
 version = "0.5.0"
 dependencies = [
- "async-stream",
  "futures-util",
  "ndarray",
  "noren-responses",

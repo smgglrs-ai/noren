@@ -41,7 +41,6 @@ repository = "https://github.com/smgglrs-ai/noren"
 # Crates are consumed from this repository only; never published.
 # Also lets cargo-deny's `bans.allow-wildcard-paths` exempt the
 # intra-workspace versionless path deps (see deny.toml).
-publish = false
 
 [workspace.dependencies]
 async-trait = "0.1"

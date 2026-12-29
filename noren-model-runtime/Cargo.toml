@@ -13,7 +13,7 @@ publish = false
 default = ["podman", "direct"]
 podman = []
 direct = []
-embedded = ["dep:llama-cpp-4", "dep:axum", "dep:openai-wire"]
+embedded = ["dep:llama-cpp-4", "dep:axum", "dep:openai-wire", "dep:uuid"]
 embedded-cuda = ["embedded", "llama-cpp-4/cuda"]
 embedded-metal = ["embedded", "llama-cpp-4/metal"]
 embedded-vulkan = ["embedded", "llama-cpp-4/vulkan"]
@@ -41,7 +41,10 @@ axum = { workspace = true, optional = true }
 # this crate's own axum dep serves the router). Pinned at the same tag +
 # lock revision as noren-model-server's rung-1 pin (v0.1.0#4c90b50e).
 openai-wire = { git = "https://github.com/smgglrs-ai/openai-wire", tag = "v0.1.0", default-features = false, optional = true }
-uuid = { workspace = true, features = ["v4"] }
+# feature-optional (org#10): uuid is used ONLY in the embedded feature's
+# model-id minting (embedded.rs) — ungated it resolved in every build and
+# the default-feature compile flagged it unused.
+uuid = { workspace = true, features = ["v4"], optional = true }
 
 [build-dependencies]
 tonic-prost-build = "0.14"
