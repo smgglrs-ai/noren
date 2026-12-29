@@ -1,3 +1,64 @@
+## 2026-12-30 — the navra→noren crate + binary rename: the mechanical completion (noren #4)
+
+The repo-level rename (org cac7a40, 2026-12-24) completed at the crate
+level: 19 `navra-*` crates → `noren-*` (dirs, manifests, every use-path,
+NavraHandler→NorenHandler, insta snapshots renamed with the crate), the
+`navra` binary → `noren` (CARGO_BIN_EXE_noren, the watchdog pkill/pgrep
+patterns, systemd unit basenames + ExecStart, Dockerfiles, release
+artifacts), and every referencing surface followed (CI, justfile, the
+docs site incl. noren-vs-litellm + sass/noren.scss, the eval harness,
+deploy/helm/noren, .claude tooling with the skills renamed + the stale
+hook path fixed, config.schema descriptions). noren main `2c916bdf` →
+`6bd088ff`; konro main `4366721` → `931e9d8` (the git-dep re-point +
+lock re-seed + the cognitive_core integrity set); org `c505429` (the
+stack pages). The full round record + the rename map + the judgment
+ledger: noren #4.
+
+**Kept verbatim, deliberately (wire/compat/branding, each recorded on
+noren #4):** `X-Navra-DataLabel`, `X-Navra-Sandbox`/`x-navra-sandbox`
+(konro-agent sends it), `vnd.navra.agent-bundle.v1+json`,
+`NAVRA_ENDPOINT`, the `~/.config|share/navra/` + runtime-dir socket
+defaults (migration = owner decision), the served branding set (MCP
+server name, agent-card organization, ACP framework + description,
+the mdns hostname fallback, the distillation prompt sentence),
+NAVRA-<n> IDs, the fishtank mirror `~/repos/navra.git` (remote name).
+
+**The transition mechanic (the split-workspace seam):** cargo rejects
+name-mismatched [patch] entries, so the pinned konro rev's navra-*
+deps could not patch onto the renamed members — noren main carried a
+red seam from the crate/binary classes (83b3c93d) until the konro
+re-point landed and noren's lock re-seeded the konro edge
+(03a8949→931e9d8, +16 lock lines, windows-sys subtree re-resolution).
+Recorded on noren #4; all batteries + CI ran on the closed state.
+
+**Batteries (fishtank, rule 0, serialized server discipline, watchdog
++ orphan sweeps, pgrep target/debug/noren empty after every run):**
+fmt clean; workspace clippy `-D warnings` green; `cargo test
+--workspace --exclude noren-server` **2574/0 — the exact baseline**;
+units **474/0**; e2e **7/0** (the S4-recorded 8 predates org #4's
+rungs — at baseline 2c916bdf the count is 7, verified structurally);
+e2e+memory **12/0**; adversarial_eval **40/0** (0 precondition-skips,
+mcp-filesystem upstream live); ifc_benchmark_e2e **2/0**;
+openshell_integration **7/0**; embedded **112/0** + embedded clippy
+green; cargo deny all four ok; **Kani drift gate HOLDS: 102 stay /
+32 gated** (verified with the ci.yml greps + CI green at every
+landed tip).
+
+**Known-reds unchanged:** the noren-server image Trivy CVE class
+(noren #10) — the image rename resets its CI history; recorded.
+
+**Infra + follow-ups (root-caused on noren #4):** the earlyoom
+--prefer regex on fishtank now prefers noren (passwordless sudo
+verified, backup at fishtank:~/work/earlyoom.pre-rename.bak, restarted
++ verified live); the mcp-git image build is blocked by a Red Hat CDN
+403 (pre-existing; the battery did not need it); noren.smgglrs.ai DNS
+(neither old nor new resolves today); the helm warmPool image ref
+(mechanically noren-agent; konro builds konro-agent — pre-existing
+stale ref since the graduation).
+
+Cross-refs: noren #4 (the round record), konro docs/status (the
+konro-side entry), org repo (the stack pages at c505429).
+
 ## 2026-12-29 — org #4 rungs B/C + the sixth site: the remaining noren OpenAI wire sites port onto openai-wire
 
 The org #4 follow-on round to rung 1 (navra-model-server, landed
