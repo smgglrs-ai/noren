@@ -175,13 +175,10 @@ async fn spawn_navra(config_template: &str) -> (Child, u16, String, tempfile::Te
     let config = config_template.replace("{port}", &port.to_string());
     std::fs::write(&config_path, &config).unwrap();
 
-    let navra_bin = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("navra");
+    // cargo's guaranteed absolute path to the built bin (the CI
+    // container's current_exe join landed three levels off — e2e's
+    // root-caused finding applies to every integration binary).
+    let navra_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_navra"));
 
     let data_dir = tempfile::TempDir::new().expect("failed to create temp data dir");
     let mut child = Command::new(&navra_bin)
