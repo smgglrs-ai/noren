@@ -1,3 +1,110 @@
+## 2026-12-29 — org #4 rungs B/C + the sixth site: the remaining noren OpenAI wire sites port onto openai-wire
+
+The org #4 follow-on round to rung 1 (navra-model-server, landed
+2026-12-29 morning): the three remaining noren-side wire sites the
+org #10 audit's R4 listed, executed as three per-rung commit +
+merge + battery + CI cycles on main (`71c56bac` → `9b955395`; see
+the org #4 comments for the per-rung records — 8197130723 (B),
+8197696266 (C), 8198084419 (the sixth site), and 8194850989 (rung D)). The pin state was verified before any
+edit: manifest `tag = "v0.1.0"`, lock `#4c90b50e`, the remote's only
+tag — the S2-round v0.1.1 repair held; no re-derivation. Lock deltas:
++2 dependency edges (navra-model-runtime, navra-model → openai-wire),
+zero version churn. tempura stays the semantic authority throughout.
+
+**Rung B (navra-model-runtime/embedded.rs, port `c2557342`, merge
+`e006fe00`):** the embedded llama.cpp runtime's private 5-field wire
+subset (~50 LOC) deleted for the crate's types via
+`default-features = false` (serde-only; the router keeps the crate's
+own axum). Recorded fail-closed wire deltas: `model`+`messages` now
+required (model-less bodies 422 at the extractor; the gateway proxy
+injects model only when routing rewrote it — out-of-contract clients
+now fail closed), tempura defaults 256/1.0 replace the invented
+2048/0.7, content takes the string-or-parts form, responses gain the
+additive created/model/system_fingerprint (model = the GGUF stem,
+fingerprint = `navra-embedded`). The error path keeps its pre-existing
+`finish_reason: "error"`. Tests 11→18 (strict-parse pins + the full
+tempura response shape, structural). **`cargo test -p
+navra-model-runtime --features embedded` is now a recorded gate for
+the first time — 112/0** (CI never compiles the default-off feature;
+a pre-shrink clippy pass had once compiled it). The battery script
+ran the feature through fmt/clippy/test/doc on fishtank.
+
+**Rung C (navra-model/chat.rs, port `bdb90eab`, merge `1f871cf6`):**
+the strict-vs-tolerant DECISION POINT resolved as **option (a)**,
+evidenced at the source level for the two backends the module names —
+vLLM (`ChatCompletionStreamResponse`: id/object/created/model/choices
+are required pydantic fields; tool calls carry `Literal["function"]`)
+and ollama (`ChatCompletionChunk`: non-pointer Go fields, no omitempty;
+`ToToolCalls` always stamps type="function"; finish chunks emit a
+truly empty `{}` delta) both emit complete-shaped chunks, so option
+(b) (a crate-side tolerant mode) is not needed for them and stays an
+owner decision for any future third backend — the strict parse fails
+closed naming the payload, never a silent empty chunk. Landed:
+ToolCall/FunctionCall re-exported from the crate (the local
+call_type serde default — tolerating a missing "type" — is gone; no
+noren path deserializes a ToolCall without the field);
+`parse_stream_chunk` parses strictly via
+`openai_wire::parse_data_payload` (mid-stream error objects now
+surface as ModelError, previously silently swallowed); **the
+per-backend corpus** — 12 parse tests with source citations replacing
+7 synthetic minimal fixtures (ollama content/finish/tool-call-start
+incl. their extras being ignored; vLLM arguments-delta + the
+empty-choices usage tail; the old minimal shapes pinned as REJECTED).
+Recorded as deliberately DOMAIN, not wire (module docs): ChatRole/
+ChatMessage (the `images` multimodal extension + typed role enum),
+ChatToolDefinition/ToolChoice (type-safe enum vs the stringly-typed
+wire mode), ChatChunk/ToolCallDelta/ChatUsage (shared with the
+Anthropic adapter). parse_chat_response (openai.rs, non-streaming) is
+the same decision class but outside the audited site list — noted as
+a follow-up.
+
+**The sixth site (navra-model/openai.rs, port `c0baf08b` + the
+float-assert test polish `92beffc9`, merge `9b955395`):**
+the json!-built wire moved to typed constructors where the shapes
+match — the audited :100-129 arms (system + plain-text user messages
+via the crate's ChatMessage), serialize_message's tool_calls arm
+(the shared ToolCall; the hand-built object hardcoded "function" while
+ignoring `tc.call_type` — every construction site sets exactly that,
+so no byte changes, and the field is now respected), build_chat_body's
+tools arm (the shared ToolDefinition). **Genuinely loose, recorded
+in-code, not forced:** the multimodal image-parts arm (the shared
+ChatMessage content is text-only — tempura, the authority, is) and
+the minimal request body (the shared ChatCompletionRequest serializes
+tempura's full 30+ field shape; navra-model speaks to arbitrary
+backends and deliberately sends only set fields). Pinned by three new
+structural-equality tests.
+
+**Rung D — scope determination (org #4 issuecomment 8194850989):**
+no noren-side tools/bench exists (verified: no `tools/` dir; the
+criterion `benchmarks` have no SSE code; navra-server's streams are
+byte-passthrough proxies + NDJSON; the only other `data:` reference
+is an e2e test helper). The site is tempura's `tools/bench/src/
+main.rs:227` — excluded from this round by the mandate (repo-tempura
+held by tempura #52). Stays open for the tempura arc; the
+crate-side prerequisite (the serde-only core rung B consumed, the
+SseParser rung C exercised) is proven.
+
+**Batteries (fishtank, AGENTS.md rule 0, one per rung state, 9/9
+gates each):** fmt clean; workspace clippy `-D warnings` green;
+`cargo test --workspace --exclude navra-server` **2566/0 → 2571/0 →
+2574/0** across the three rung states; the embedded feature
+**112/0** at every state; embedded clippy + doc (both feature sets)
+green; `cargo deny check` ok; `navra-server --bin navra` **474/0**
+(the CI baseline) at every state; navra-model **134 → 139 → 142/0**
+(+5 corpus chunk tests, +3 typed-construction pins). **CI green on
+every landed tip** (run 52592315591 / 52595673927 / 52599313879:
+Check incl. the full serialized navra-server battery at each state,
+Build, cargo-deny, the Kani drift gate stay 102/gated 32 unchanged —
+my diffs touch no proof regions).
+Known-reds unchanged and not this round's: the navra-server image
+Trivy CVE class (red on every push since 2026-12-25). The workspace
+battery on the laptop was NOT run (rule 0 held: all compilation on
+fishtank; the laptop did git, edits, `cargo fmt`, and board work).
+
+Cross-refs: org #4 (the per-rung comments — the canonical records),
+org #10 R4 (the site list), konro #1 (the shrink whose close this
+round builds on), openai-wire AGENTS.md (the consumer map).
+
 # noren status
 
 ## 2026-12-29 — konro #1 Phase 2: the shrink lands (S1-S6, the feature-gate posture)
