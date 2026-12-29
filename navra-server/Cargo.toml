@@ -59,7 +59,7 @@ navra-rag = { path = "../navra-rag", default-features = false }
 navra-modal-vision = { path = "../navra-modal-vision", default-features = false, optional = true }
 navra-modal-voice = { path = "../navra-modal-voice", default-features = false, optional = true }
 navra-openapi = { path = "../navra-openapi", default-features = false }
-navra-tui = { path = "../navra-tui" }
+navra-tui = { path = "../navra-tui", optional = true }
 axum = { workspace = true }
 tokio = { workspace = true }
 schemars = { workspace = true }
@@ -116,6 +116,12 @@ onnx = [
 ## stays a member, the integration is one flag away, lean default
 ## builds compile as if it were cut.
 vision = ["dep:navra-modal-vision"]
+## Interactive terminal UI dashboard. Behind a default-off feature
+## per the konro #1 Phase-2 posture ruling: `navra tui` (the TUI
+## subcommand) exists only with `--features tui`; lean default
+## builds compile the gateway without the TUI crate exactly as if
+## it were cut.
+tui = ["dep:navra-tui"]
 ## Voice module device I/O (cpal/ALSA). Behind a default-off feature
 ## per the konro #1 Phase-2 posture ruling (cut-crate integrations
 ## gated behind default-off features, crates stay members): the lean

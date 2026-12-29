@@ -271,7 +271,9 @@ pub(crate) enum Commands {
         #[arg(trailing_var_arg = true, required = true)]
         command: Vec<String>,
     },
-    /// Interactive terminal UI dashboard
+    /// Interactive terminal UI dashboard (behind the default-off
+    /// `tui` feature per the konro #1 Phase-2 posture ruling)
+    #[cfg(feature = "tui")]
     Tui {
         /// navra endpoint URL
         #[arg(short, long, default_value = "http://127.0.0.1:9315")]
@@ -932,6 +934,7 @@ mod tests {
         assert!(matches!(cli.command, Commands::Run { .. }));
     }
 
+    #[cfg(feature = "tui")]
     #[test]
     fn cli_tui_default() {
         let cli = Cli::try_parse_from(["navra", "tui"]).unwrap();
@@ -944,6 +947,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "tui")]
     #[test]
     fn cli_tui_with_args() {
         let cli = Cli::try_parse_from([
