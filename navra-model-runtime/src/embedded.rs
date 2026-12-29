@@ -786,7 +786,7 @@ mod tests {
         let req: ChatCompletionRequest = serde_json::from_str(body).unwrap();
         assert_eq!(req.model, "m");
         assert_eq!(req.max_tokens, 7);
-        assert_eq!(req.temperature, 0.2);
+        assert!((req.temperature - 0.2).abs() < 1e-6);
         assert_eq!(req.messages[0].content.as_deref(), Some("Hi"));
     }
 
@@ -797,7 +797,7 @@ mod tests {
         let req: ChatCompletionRequest =
             serde_json::from_str(r#"{"model":"m","messages":[]}"#).unwrap();
         assert_eq!(req.max_tokens, 256);
-        assert_eq!(req.temperature, 1.0);
+        assert!((req.temperature - 1.0).abs() < f32::EPSILON);
     }
 
     #[test]

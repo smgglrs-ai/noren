@@ -94,16 +94,26 @@ impl ModelBackend for OpenAiBackend {
         Box<dyn std::future::Future<Output = Result<GenerateResponse, ModelError>> + Send + '_>,
     > {
         let url = format!("{}/chat/completions", self.base_url);
+        // org #4 sixth site: the plain-text wire messages are typed
+        // through the shared crate (byte-identical to the json! macros
+        // they replace). The multimodal arm and the minimal request
+        // body below deliberately stay hand-built — see the notes there.
         let mut messages = Vec::new();
 
         if let Some(ref system) = request.system {
-            messages.push(serde_json::json!({"role": "system", "content": system}));
+            messages.push(plain_text_message("system", system));
         }
 
         // Build user message — multimodal if images are present
         if request.images.is_empty() {
-            messages.push(serde_json::json!({"role": "user", "content": &request.prompt}));
+            messages.push(plain_text_message("user", &request.prompt));
         } else {
+            // GENUINELY LOOSE (recorded, not forced): content as typed
+            // parts with image_url members is navra's multimodal
+            // extension; the shared crate's ChatMessage content is a
+            // plain string-or-parts-of-text (tempura is text-only and
+            // the crate adds no semantics beyond its authority), so
+            // there is no typed constructor to hold image parts.
             let mut content_parts =
                 vec![serde_json::json!({"type": "text", "text": &request.prompt})];
             for image in &request.images {
@@ -117,6 +127,14 @@ impl ModelBackend for OpenAiBackend {
             messages.push(serde_json::json!({"role": "user", "content": content_parts}));
         }
 
+        // GENUINELY LOOSE (recorded, not forced): the request body is
+        // deliberately MINIMAL — only the fields the caller set. The
+        // shared crate's ChatCompletionRequest serializes every field
+        // (nulls and defaults included, tempura's full 30+ field shape),
+        // which changes the bytes sent to arbitrary OpenAI-compatible
+        // backends. navra-model speaks to vLLM, ollama, and anything
+        // else that answers /chat/completions; the minimal body is the
+        // compat-safe wire form, so it stays hand-assembled.
         let mut body = serde_json::json!({
             "model": &self.model,
             "messages": messages,
@@ -478,14 +496,34 @@ impl ModelBackend for OpenAiBackend {
 
 // --- Chat completion helpers ---
 
+/// A plain-text wire message, typed through the shared crate (org #4
+/// sixth site): serializes exactly `{"role": ..., "content": ...}` —
+/// the byte shape the json! macro it replaces produced, now pinned by
+/// the crate's serde attributes instead of hand-written keys.
+fn plain_text_message(role: &str, content: &str) -> serde_json::Value {
+    serde_json::to_value(openai_wire::ChatMessage {
+        role: role.to_string(),
+        content: Some(content.to_string()),
+        reasoning_content: None,
+        tool_calls: None,
+        tool_call_id: None,
+    })
+    .unwrap_or_default()
+}
+
 /// Serialize a ChatMessage into the OpenAI messages array format.
+///
+/// org #4 sixth site: the plain-text and tool-call arms are typed
+/// through the shared crate (`ChatMessage`/`ToolCall` serialize to the
+/// exact shapes the json! macros produced — pinned by the tests below);
+/// the image-parts arms stay hand-built (multimodal content is navra's
+/// extension, see `generate`), and the role dispatch stays a match on
+/// the domain `ChatRole` enum.
 fn serialize_message(msg: &ChatMessage) -> serde_json::Value {
     match msg.role {
-        ChatRole::System => {
-            serde_json::json!({"role": "system", "content": msg.content.as_deref().unwrap_or("")})
-        }
+        ChatRole::System => plain_text_message("system", msg.content.as_deref().unwrap_or("")),
         ChatRole::User if msg.images.is_empty() => {
-            serde_json::json!({"role": "user", "content": msg.content.as_deref().unwrap_or("")})
+            plain_text_message("user", msg.content.as_deref().unwrap_or(""))
         }
         ChatRole::User => {
             let mut parts = vec![
@@ -502,22 +540,13 @@ fn serialize_message(msg: &ChatMessage) -> serde_json::Value {
             serde_json::json!({"role": "user", "content": parts})
         }
         ChatRole::Assistant if msg.tool_calls.is_empty() => {
-            serde_json::json!({"role": "assistant", "content": msg.content.as_deref().unwrap_or("")})
+            plain_text_message("assistant", msg.content.as_deref().unwrap_or(""))
         }
         ChatRole::Assistant => {
             let tool_calls: Vec<serde_json::Value> = msg
                 .tool_calls
                 .iter()
-                .map(|tc| {
-                    serde_json::json!({
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        }
-                    })
-                })
+                .map(|tc| serde_json::to_value(tc).unwrap_or_default())
                 .collect();
             serde_json::json!({"role": "assistant", "content": serde_json::Value::Null, "tool_calls": tool_calls})
         }
@@ -552,18 +581,23 @@ impl OpenAiBackend {
         }
 
         if !request.tools.is_empty() {
+            // org #4 sixth site: typed construction through the shared
+            // crate — ToolDefinition serializes exactly
+            // {"type":"function","function":{"name","description","parameters"}},
+            // the byte shape the json! macro it replaces produced.
             let tools: Vec<serde_json::Value> = request
                 .tools
                 .iter()
                 .map(|t| {
-                    serde_json::json!({
-                        "type": "function",
-                        "function": {
-                            "name": t.name,
-                            "description": t.description,
-                            "parameters": t.parameters,
-                        }
+                    serde_json::to_value(openai_wire::ToolDefinition {
+                        tool_type: "function".to_string(),
+                        function: openai_wire::FunctionDefinition {
+                            name: t.name.clone(),
+                            description: Some(t.description.clone()),
+                            parameters: Some(t.parameters.clone()),
+                        },
                     })
+                    .unwrap_or_default()
                 })
                 .collect();
             body["tools"] = serde_json::json!(tools);
@@ -777,6 +811,70 @@ mod tests {
         let tc = &json[0]["tool_calls"][0];
         assert_eq!(tc["id"], "call_1");
         assert_eq!(tc["function"]["name"], "get_weather");
+    }
+
+    // --- org #4 sixth site: the typed constructions are byte-exact ---
+
+    #[test]
+    fn plain_text_message_is_minimal() {
+        // The typed ChatMessage construction must emit exactly the
+        // two-key object the json! macro it replaces produced — no
+        // optional fields, no extras.
+        let v = plain_text_message("user", "hi");
+        assert_eq!(v, serde_json::json!({"role":"user","content":"hi"}));
+        let v = plain_text_message("system", "You are helpful");
+        assert_eq!(
+            v,
+            serde_json::json!({"role":"system","content":"You are helpful"})
+        );
+    }
+
+    #[test]
+    fn assistant_tool_calls_serialize_the_shared_shape() {
+        // Each tool call serializes to the shared crate's exact wire
+        // object — the shape ollama/vLLM emit and tempura defines.
+        let msg = ChatMessage::assistant_tool_calls(vec![ToolCall {
+            id: "call_1".to_string(),
+            call_type: "function".to_string(),
+            function: FunctionCall {
+                name: "get_weather".to_string(),
+                arguments: "{}".to_string(),
+            },
+        }]);
+        let json = serialize_message(&msg);
+        assert_eq!(
+            json["tool_calls"][0],
+            serde_json::json!({"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{}"}})
+        );
+    }
+
+    #[test]
+    fn tools_serialize_the_shared_definition_shape() {
+        let backend = OpenAiBackend::new("http://localhost", "test", None, Locality::Local);
+        let request = ChatRequest {
+            messages: vec![ChatMessage::user("Hello")],
+            max_tokens: None,
+            temperature: None,
+            tools: vec![ChatToolDefinition {
+                name: "get_weather".to_string(),
+                description: "Get weather".to_string(),
+                parameters: serde_json::json!({"type": "object"}),
+            }],
+            tool_choice: None,
+            response_format: None,
+        };
+        let body = backend.build_chat_body(&request, false);
+        assert_eq!(
+            body["tools"][0],
+            serde_json::json!({
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "description": "Get weather",
+                    "parameters": {"type": "object"}
+                }
+            })
+        );
     }
 
     #[test]
