@@ -96,6 +96,22 @@ embedded-feature edges, same substrate class — agent spawning's
 model layer). S7 (the agentic pentest) is NOT this round per the
 ruling — it follows against the shrunk tree.
 
+**The CI-green confirmation (run 52573135912, main @ `29f3203c`):**
+Check 12m39s green — fmt/clippy, the workspace battery, and the
+FIRST-EVER full serialized navra-server battery in CI (e2e 7/0,
+adversarial_eval 37 passed + 3 visible precondition-skips, ifc
+2/0, openshell 7/0, units 474/0); Build 11m48s; cargo-deny 49s;
+the Kani drift gate 5s (stay 102 / gated 32). The un-exclusion's
+CI port surfaced two environment findings, both root-caused and
+fixed en route: the integration binaries' spawn helper joined
+current_exe's grandparent (three levels off inside the runner
+container — replaced with cargo's canonical
+`env!("CARGO_BIN_EXE_navra")`), and the 3 upstream-dependent
+adversarial tests require the podman-built mcp-filesystem image
+(their own header's precondition) — they now skip visibly when
+the runner exports `NAVRA_ADVERSARIAL_NO_UPSTREAM`; the fishtank
+battery with the images runs all 40.
+
 **Known-red surfaces unchanged:** the navra-server image Trivy
 CVE class (every main push since 2026-12-25; noren #6/#9's), the
 zbus-6 migration (noren #9). The shrink does not touch them.
