@@ -1346,6 +1346,10 @@ async fn serve_inner(
         _grpc_manager,
         _mdns_daemon,
     } = module_outputs;
+    // Lean counterfactual: with the memory feature off, nothing consumes
+    // the chunk-store handle (its only consumer is the memory tool wiring).
+    #[cfg(not(feature = "memory"))]
+    let _ = &shared_chunk_store;
 
     let mdns_enabled = cfg
         .server

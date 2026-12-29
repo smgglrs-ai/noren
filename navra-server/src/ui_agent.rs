@@ -34,6 +34,7 @@ pub(crate) use lean_journal::{EphemeralJournal as SessionJournal, Message, Role,
 /// list_sessions, get_session_turns) so the feature gate is a type
 /// seam, not a code fork.
 #[cfg(not(feature = "memory"))]
+#[allow(dead_code)] // parity with navra_memory's consumed surface by design
 mod lean_journal {
     use std::collections::HashMap;
     use std::fmt;

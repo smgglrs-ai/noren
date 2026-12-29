@@ -670,6 +670,7 @@ pub fn build_pii_sanitizer(profile: &str) -> PiiSanitizer {
 /// Check whether content contains PII by scanning it through the filter pipeline.
 ///
 /// Returns true if any PII findings are detected. Does not modify the content.
+#[cfg(feature = "memory")]
 pub fn content_has_pii(content: &str, sanitizer: &PiiSanitizer) -> bool {
     let pipeline = match sanitizer {
         Some(p) => p,
@@ -1069,22 +1070,22 @@ fn cascade_delete_content(chunk_store: &Option<Arc<ChunkStore>>, query: &str) ->
 /// Feature-seam wrappers (konro #1 Phase 2): the cascade deletions
 /// exist only with the `rag` feature; without it they are no-ops —
 /// the cut-crate counterfactual (no chunk store to cascade into).
-#[cfg(feature = "rag")]
+#[cfg(all(feature = "memory", feature = "rag"))]
 fn cascade_delete_chunks_by_source(chunk_store: &ChunkStoreRef, source_id: &str) -> usize {
     cascade_delete_source(chunk_store, source_id)
 }
 
-#[cfg(not(feature = "rag"))]
+#[cfg(all(feature = "memory", not(feature = "rag")))]
 fn cascade_delete_chunks_by_source(_chunk_store: &ChunkStoreRef, _source_id: &str) -> usize {
     0
 }
 
-#[cfg(feature = "rag")]
+#[cfg(all(feature = "memory", feature = "rag"))]
 fn cascade_delete_chunks_by_content(chunk_store: &ChunkStoreRef, query: &str) -> usize {
     cascade_delete_content(chunk_store, query)
 }
 
-#[cfg(not(feature = "rag"))]
+#[cfg(all(feature = "memory", not(feature = "rag")))]
 fn cascade_delete_chunks_by_content(_chunk_store: &ChunkStoreRef, _query: &str) -> usize {
     0
 }

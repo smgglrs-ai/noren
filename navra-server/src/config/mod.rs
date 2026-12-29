@@ -353,10 +353,12 @@ impl Config {
             .unwrap_or("standard")
     }
 
+    #[cfg(feature = "memory")]
     pub fn memory_retention_days(&self) -> Option<u32> {
         self.modules.memory.as_ref().and_then(|m| m.retention_days)
     }
 
+    #[cfg(feature = "memory")]
     pub fn memory_pii_retention_days(&self) -> Option<u32> {
         self.modules
             .memory
