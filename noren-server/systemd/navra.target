@@ -1,0 +1,6 @@
+[Unit]
+Description=noren Services
+Wants=noren-mcp.service noren-model.service noren-triggers.service
+
+[Install]
+WantedBy=default.target

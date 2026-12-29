@@ -33,7 +33,7 @@ jobs:
 
       - name: Build documentation
         working-directory: docs
-        run: zola build --base-url "https://smgglrs-ai.github.io/navra"
+        run: zola build --base-url "https://smgglrs-ai.github.io/noren"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

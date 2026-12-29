@@ -1,0 +1,45 @@
+[package]
+name = "noren-model"
+description = "Model inference trait and backends (ONNX, OpenAI-compatible)"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["onnx"]
+onnx = ["dep:ort", "dep:ndarray", "dep:tokenizers"]
+cuda = ["onnx", "ort/cuda"]
+openvino = ["onnx", "ort/openvino"]
+
+[dependencies]
+noren-responses = { path = "../noren-responses" }
+ort = { version = "2.0.0-rc.12", default-features = false, features = ["copy-dylibs", "download-binaries", "ndarray", "std", "tls-rustls"], optional = true }
+ndarray = { version = "0.17", optional = true }
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"], optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "stream", "rustls"] }
+# org #4 rung C: the tool serde shapes + the SSE chunk codec come from the
+# org's shared crate (serde-only core, no axum; tempura stays the semantic
+# authority). Pinned at the same tag + lock revision as noren-model-server's
+# rung-1 pin (v0.1.0#4c90b50e).
+openai-wire = { git = "https://github.com/smgglrs-ai/openai-wire", tag = "v0.1.0", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+futures-util = "0.3"
+async-stream = "0.3"
+vstd = { workspace = true }
+
+[package.metadata.verus]
+verify = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }
+
+[lints]
+workspace = true

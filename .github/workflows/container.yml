@@ -6,8 +6,8 @@ on:
     tags:
       - 'v[0-9]+.*'
     paths:
-      - 'navra-*/src/**'
-      - 'navra-*/Cargo.toml'
+      - 'noren-*/src/**'
+      - 'noren-*/Cargo.toml'
       - 'Dockerfile.*'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -16,8 +16,8 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'navra-*/src/**'
-      - 'navra-*/Cargo.toml'
+      - 'noren-*/src/**'
+      - 'noren-*/Cargo.toml'
       - 'Dockerfile.*'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -40,12 +40,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: navra-mcp-filesystem
+          - image: noren-mcp-filesystem
             dockerfile: Dockerfile.mcp-filesystem
             binary: mcp-filesystem
             size_limit_mb: 20
             verify: false
-          - image: navra-server
+          - image: noren-server
             dockerfile: Dockerfile.server
             binary: navra
             # kubectl (~50MB) + the gateway binary.
@@ -56,7 +56,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # The navra-server build (24-crate workspace, musl target) plus
+      # The noren-server build (24-crate workspace, musl target) plus
       # buildkit layers exceed the runner's ~14GB free disk. Remove
       # the preinstalled toolchains we don't use (~25GB).
       - name: Free disk space

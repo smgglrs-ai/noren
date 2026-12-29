@@ -4,8 +4,8 @@
 //! flat KnowledgeStore vs hierarchical TemporalTree.
 
 use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
-use navra_memory::temporal::{TemporalTree, TreeType};
-use navra_memory::{KnowledgeStore, MemoryEntry, MemoryType};
+use noren_memory::temporal::{TemporalTree, TreeType};
+use noren_memory::{KnowledgeStore, MemoryEntry, MemoryType};
 
 fn make_entry(i: usize, ts: i64) -> MemoryEntry {
     MemoryEntry {

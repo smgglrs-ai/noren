@@ -1,0 +1,64 @@
+[package]
+name = "noren-core"
+description = "MCP gateway core: server, module trait, session, transport"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-protocol = { path = "../noren-protocol" }
+noren-auth = { path = "../noren-auth", features = ["desktop"] }
+noren-safety-hooks = { path = "../noren-safety-hooks", default-features = false }
+noren-model = { path = "../noren-model", default-features = false }
+rmcp = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+futures-util = "0.3"
+dashmap = "6"
+dirs = "6"
+glob = "0.3"
+hex = "0.4"
+rusqlite = { workspace = true }
+sha2 = "0.10"
+base64 = { workspace = true }
+thiserror = { workspace = true }
+tonic = { workspace = true }
+prost = { workspace = true }
+tokio-stream = "0.1"
+tonic-prost = "0.14"
+vstd = { workspace = true }
+
+[package.metadata.verus]
+verify = true
+
+[features]
+default = ["onnx"]
+onnx = ["noren-safety-hooks/onnx", "noren-model/onnx", "noren-mcp/onnx"]
+cedar = ["noren-auth/cedar"]
+opa = ["noren-auth/opa"]
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util", "macros"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+base64 = { workspace = true }
+reqwest = { workspace = true }
+
+[lints]
+workspace = true

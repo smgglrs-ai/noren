@@ -1,24 +1,24 @@
 [package]
-name = "navra-benchmarks"
+name = "noren-benchmarks"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Criterion benchmarks for the navra gateway"
+description = "Criterion benchmarks for the noren gateway"
 
 [dev-dependencies]
-navra-auth = { path = "../navra-auth" }
-navra-safety-hooks = { path = "../navra-safety-hooks" }
-navra-core = { path = "../navra-core" }
-navra-model = { path = "../navra-model" }
+noren-auth = { path = "../noren-auth" }
+noren-safety-hooks = { path = "../noren-safety-hooks" }
+noren-core = { path = "../noren-core" }
+noren-model = { path = "../noren-model" }
 # Graduated to the konro repo (konro #1 step 3); rev frozen in Cargo.lock.
 konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
-navra-responses = { path = "../navra-responses" }
+noren-responses = { path = "../noren-responses" }
 # konro #1 Phase 2 (S3): the memory/rag benches gate behind the same
-# default-off features as navra-server's integrations — the crates
+# default-off features as noren-server's integrations — the crates
 # stay members (dev-deps cannot be optional, but the bench TARGETS
 # skip without their feature), the benches skip when it is off.
-navra-memory = { path = "../navra-memory" }
-navra-rag = { path = "../navra-rag" }
+noren-memory = { path = "../noren-memory" }
+noren-rag = { path = "../noren-rag" }
 criterion = { version = "0.5", features = ["html_reports"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }

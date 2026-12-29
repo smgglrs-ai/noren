@@ -1,0 +1,31 @@
+[package]
+name = "noren-protocol"
+description = "MCP and A2A protocol types, JSON-RPC, and IFC labels"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+base64 = { workspace = true }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+rmcp = { workspace = true }
+vstd = { workspace = true }
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart"] }
+tokio = { workspace = true, features = ["test-util", "macros"] }
+
+[package.metadata.verus]
+verify = true
+
+[lints]
+workspace = true

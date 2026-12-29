@@ -1,0 +1,37 @@
+[package]
+name = "noren-openapi"
+description = "OpenAPI-to-MCP runtime bridge for noren"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+noren-auth = { path = "../noren-auth" }
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-protocol = { path = "../noren-protocol" }
+
+openapiv3 = "2.2"
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = "0.9"
+tokio = { workspace = true }
+tracing = { workspace = true }
+anyhow = { workspace = true }
+base64 = { workspace = true }
+urlencoding = "2"
+
+[features]
+default = ["onnx"]
+onnx = ["noren-mcp/onnx"]
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true, features = ["full"] }
+
+[lints]
+workspace = true

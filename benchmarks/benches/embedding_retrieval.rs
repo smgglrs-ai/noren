@@ -21,15 +21,15 @@
 //! ## Running
 //!
 //! Prerequisites: ONNX model files must be present at the paths below.
-//! Download with `navra model pull granite-embed` and `navra model pull nomic-embed`.
+//! Download with `noren model pull granite-embed` and `noren model pull nomic-embed`.
 //!
 //! ```bash
-//! ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 cargo bench -p navra-benchmarks -- embedding
+//! ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 cargo bench -p noren-benchmarks -- embedding
 //! ```
 
 use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
-use navra_rag::ChunkStore;
-use navra_rag::chunk::Chunk;
+use noren_rag::ChunkStore;
+use noren_rag::chunk::Chunk;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -47,7 +47,7 @@ fn try_load_model(
     name: &str,
     subfolder: &str,
     dimensions: usize,
-) -> Option<Arc<navra_model::OnnxBackend>> {
+) -> Option<Arc<noren_model::OnnxBackend>> {
     let base = model_dir().join(subfolder);
     let model_path = base.join("model.onnx");
     let tokenizer_path = base.join("tokenizer.json");
@@ -60,12 +60,12 @@ fn try_load_model(
         return None;
     }
 
-    navra_model::OnnxBackend::load(
+    noren_model::OnnxBackend::load(
         name,
         &model_path,
         Some(&tokenizer_path),
-        navra_model::ModelTask::Embedding { dimensions },
-        navra_model::Device::Cpu,
+        noren_model::ModelTask::Embedding { dimensions },
+        noren_model::Device::Cpu,
     )
     .ok()
     .map(Arc::new)
@@ -114,13 +114,13 @@ const QUERIES: &[(&str, &[usize])] = &[
 
 fn embed_text(
     rt: &tokio::runtime::Runtime,
-    model: &navra_model::OnnxBackend,
+    model: &noren_model::OnnxBackend,
     text: &str,
 ) -> Vec<f32> {
-    use navra_model::ModelBackend;
+    use noren_model::ModelBackend;
     rt.block_on(async {
         model
-            .embed(&navra_model::EmbedRequest {
+            .embed(&noren_model::EmbedRequest {
                 text: text.to_string(),
             })
             .await
@@ -140,7 +140,7 @@ fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
     }
 }
 
-fn recall_at_k(rt: &tokio::runtime::Runtime, model: &navra_model::OnnxBackend, k: usize) -> f64 {
+fn recall_at_k(rt: &tokio::runtime::Runtime, model: &noren_model::OnnxBackend, k: usize) -> f64 {
     let corpus_embeddings: Vec<Vec<f32>> = CORPUS
         .iter()
         .map(|text| embed_text(rt, model, text))

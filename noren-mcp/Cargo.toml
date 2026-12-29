@@ -1,0 +1,24 @@
+[package]
+name = "noren-mcp"
+description = "Module trait and type definitions for noren MCP tool crates"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+noren-protocol = { path = "../noren-protocol" }
+noren-auth = { path = "../noren-auth", default-features = false }
+noren-model = { path = "../noren-model", default-features = false }
+noren-safety-hooks = { path = "../noren-safety-hooks", default-features = false }
+serde_json = { workspace = true }
+
+[features]
+default = ["onnx"]
+onnx = ["noren-model/onnx", "noren-safety-hooks/onnx"]
+
+[lints]
+workspace = true

@@ -3178,7 +3178,7 @@ version = "0.1.0"
 source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
 dependencies = [
  "async-trait",
- "navra-auth",
+ "noren-auth",
  "regex-lite",
  "serde",
  "serde_json",
@@ -3194,10 +3194,10 @@ dependencies = [
  "anyhow",
  "chrono",
  "konro-cognitive",
- "navra-auth",
- "navra-model",
- "navra-protocol",
- "navra-safety-hooks",
+ "noren-auth",
+ "noren-model",
+ "noren-protocol",
+ "noren-safety-hooks",
  "regex-lite",
  "reqwest 0.13.4",
  "rmcp",
@@ -3218,7 +3218,7 @@ version = "0.1.0"
 source = "git+https://github.com/smgglrs-ai/konro?branch=main#03a89492a7e5dbc785fb4e7736979788aa2edabb"
 dependencies = [
  "hex",
- "navra-protocol",
+ "noren-protocol",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3237,10 +3237,10 @@ dependencies = [
  "anyhow",
  "konro-agent",
  "konro-cognitive",
- "navra-auth",
- "navra-model",
- "navra-protocol",
- "navra-safety-hooks",
+ "noren-auth",
+ "noren-model",
+ "noren-protocol",
+ "noren-safety-hooks",
  "rmcp",
  "roxmltree",
  "rusqlite",
@@ -3753,7 +3753,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-auth"
+name = "noren-auth"
 version = "0.5.0"
 dependencies = [
  "anyhow",
@@ -3774,7 +3774,7 @@ dependencies = [
  "hex",
  "jsonwebtoken",
  "keyring",
- "navra-protocol",
+ "noren-protocol",
  "oauth2",
  "oauth2-reqwest",
  "rand 0.8.8",
@@ -3799,25 +3799,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-benchmarks"
+name = "noren-benchmarks"
 version = "0.1.0"
 dependencies = [
  "criterion",
  "konro-cognitive",
- "navra-auth",
- "navra-core",
- "navra-memory",
- "navra-model",
- "navra-rag",
- "navra-responses",
- "navra-safety-hooks",
+ "noren-auth",
+ "noren-core",
+ "noren-memory",
+ "noren-model",
+ "noren-rag",
+ "noren-responses",
+ "noren-safety-hooks",
  "serde_json",
  "tempfile",
  "tokio",
 ]
 
 [[package]]
-name = "navra-core"
+name = "noren-core"
 version = "0.5.0"
 dependencies = [
  "async-trait",
@@ -3831,11 +3831,11 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
- "navra-auth",
- "navra-mcp",
- "navra-model",
- "navra-protocol",
- "navra-safety-hooks",
+ "noren-auth",
+ "noren-mcp",
+ "noren-model",
+ "noren-protocol",
+ "noren-safety-hooks",
  "prost 0.14.4",
  "reqwest 0.13.4",
  "rmcp",
@@ -3857,15 +3857,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-kv-cache"
+name = "noren-kv-cache"
 version = "0.3.0"
 
 [[package]]
-name = "navra-macros"
+name = "noren-macros"
 version = "0.1.0"
 dependencies = [
- "navra-mcp",
- "navra-protocol",
+ "noren-mcp",
+ "noren-protocol",
  "proc-macro2",
  "quote",
  "serde_json",
@@ -3875,27 +3875,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-mcp"
+name = "noren-mcp"
 version = "0.5.0"
 dependencies = [
- "navra-auth",
- "navra-model",
- "navra-protocol",
- "navra-safety-hooks",
+ "noren-auth",
+ "noren-model",
+ "noren-protocol",
+ "noren-safety-hooks",
  "serde_json",
 ]
 
 [[package]]
-name = "navra-memory"
+name = "noren-memory"
 version = "0.5.0"
 dependencies = [
  "chrono",
- "navra-core",
- "navra-macros",
- "navra-mcp",
- "navra-model",
- "navra-protocol",
- "navra-rag",
+ "noren-core",
+ "noren-macros",
+ "noren-mcp",
+ "noren-model",
+ "noren-protocol",
+ "noren-rag",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3909,16 +3909,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-modal-vision"
+name = "noren-modal-vision"
 version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
- "navra-auth",
- "navra-core",
- "navra-macros",
- "navra-mcp",
- "navra-protocol",
+ "noren-auth",
+ "noren-core",
+ "noren-macros",
+ "noren-mcp",
+ "noren-protocol",
  "serde",
  "serde_json",
  "tempfile",
@@ -3928,14 +3928,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-modal-voice"
+name = "noren-modal-voice"
 version = "0.5.0"
 dependencies = [
  "cpal",
- "navra-core",
- "navra-macros",
- "navra-mcp",
- "navra-protocol",
+ "noren-core",
+ "noren-macros",
+ "noren-mcp",
+ "noren-protocol",
  "serde",
  "serde_json",
  "tokio",
@@ -3943,12 +3943,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-model"
+name = "noren-model"
 version = "0.5.0"
 dependencies = [
  "async-stream",
  "futures-util",
- "navra-responses",
+ "noren-responses",
  "ndarray",
  "openai-wire",
  "ort",
@@ -3963,7 +3963,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-model-runtime"
+name = "noren-model-runtime"
 version = "0.5.0"
 dependencies = [
  "axum",
@@ -3986,7 +3986,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-model-server"
+name = "noren-model-server"
 version = "0.5.0"
 dependencies = [
  "anyhow",
@@ -3995,8 +3995,8 @@ dependencies = [
  "futures-util",
  "http-body-util",
  "model-hub",
- "navra-model",
- "navra-model-runtime",
+ "noren-model",
+ "noren-model-runtime",
  "openai-wire",
  "reqwest 0.13.4",
  "schemars 1.2.2",
@@ -4009,15 +4009,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-openapi"
+name = "noren-openapi"
 version = "0.5.0"
 dependencies = [
  "anyhow",
  "axum",
  "base64 0.22.1",
- "navra-auth",
- "navra-mcp",
- "navra-protocol",
+ "noren-auth",
+ "noren-mcp",
+ "noren-protocol",
  "openapiv3",
  "reqwest 0.13.4",
  "serde",
@@ -4029,7 +4029,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-protocol"
+name = "noren-protocol"
 version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
@@ -4044,17 +4044,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-rag"
+name = "noren-rag"
 version = "0.5.0"
 dependencies = [
  "anyhow",
  "axum",
  "clap",
- "navra-core",
- "navra-macros",
- "navra-mcp",
- "navra-model",
- "navra-protocol",
+ "noren-core",
+ "noren-macros",
+ "noren-mcp",
+ "noren-model",
+ "noren-protocol",
  "ndarray",
  "ort",
  "regex-lite",
@@ -4073,7 +4073,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-responses"
+name = "noren-responses"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -4081,11 +4081,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-safety"
+name = "noren-safety"
 version = "0.1.0"
 dependencies = [
  "dirs",
- "navra-model",
+ "noren-model",
  "ndarray",
  "ort",
  "regex-lite",
@@ -4100,7 +4100,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-safety-hooks"
+name = "noren-safety-hooks"
 version = "0.5.0"
 dependencies = [
  "anyhow",
@@ -4109,10 +4109,10 @@ dependencies = [
  "glob",
  "hex",
  "htmd",
- "navra-auth",
- "navra-model",
- "navra-protocol",
- "navra-safety",
+ "noren-auth",
+ "noren-model",
+ "noren-protocol",
+ "noren-safety",
  "ndarray",
  "ort",
  "regex-lite",
@@ -4132,7 +4132,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-server"
+name = "noren-server"
 version = "0.5.0"
 dependencies = [
  "anyhow",
@@ -4155,21 +4155,21 @@ dependencies = [
  "ksni",
  "mdns-sd",
  "model-hub",
- "navra-auth",
- "navra-core",
- "navra-macros",
- "navra-mcp",
- "navra-memory",
- "navra-modal-vision",
- "navra-modal-voice",
- "navra-model",
- "navra-model-runtime",
- "navra-model-server",
- "navra-openapi",
- "navra-protocol",
- "navra-rag",
- "navra-safety-hooks",
- "navra-tui",
+ "noren-auth",
+ "noren-core",
+ "noren-macros",
+ "noren-mcp",
+ "noren-memory",
+ "noren-modal-vision",
+ "noren-modal-voice",
+ "noren-model",
+ "noren-model-runtime",
+ "noren-model-server",
+ "noren-openapi",
+ "noren-protocol",
+ "noren-rag",
+ "noren-safety-hooks",
+ "noren-tui",
  "notify",
  "opentelemetry",
  "opentelemetry-otlp",
@@ -4202,7 +4202,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "navra-tui"
+name = "noren-tui"
 version = "0.1.0"
 dependencies = [
  "anyhow",

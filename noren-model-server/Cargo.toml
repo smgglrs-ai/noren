@@ -1,0 +1,44 @@
+[package]
+name = "noren-model-server"
+description = "Standalone model inference server with hardware-aware resource management"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["onnx"]
+onnx = ["noren-model/onnx"]
+embedded = ["noren-model-runtime/embedded"]
+
+[dependencies]
+noren-model = { path = "../noren-model", default-features = false }
+# org #6 (amended home ruling, 2026-12-28): graduated to its own repo;
+# TAG pin, never a branch.
+model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.1" }
+noren-model-runtime = { path = "../noren-model-runtime", features = ["direct", "podman"] }
+# The org's shared OpenAI wire layer (org issue #4): strict ChatCompletion
+# request types + the bearer-auth middleware, extracted from tempura.
+openai-wire = { git = "https://github.com/smgglrs-ai/openai-wire", tag = "v0.1.0" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+schemars = { workspace = true }
+anyhow = { workspace = true }
+dirs = "6"
+futures-util = "0.3"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }
+reqwest = { workspace = true }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true

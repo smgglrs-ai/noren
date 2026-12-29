@@ -69,7 +69,7 @@ jobs:
         run: |
           VERSION="${{ github.ref_name }}"
           TARGET_DIR="target/release"
-          for bin in navra; do
+          for bin in noren; do
             mkdir -p "dist-${bin}"
             cp "${TARGET_DIR}/${bin}" "dist-${bin}/"
             cp LICENSE README.md "dist-${bin}/"
@@ -82,13 +82,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            navra-*.tar.gz
-            navra-*.tar.gz.sha256
+            noren-*.tar.gz
+            noren-*.tar.gz.sha256
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: "navra-*.tar.gz"
+          subject-path: "noren-*.tar.gz"
 
   update-changelog:
     name: Update Changelog

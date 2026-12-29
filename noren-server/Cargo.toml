@@ -1,0 +1,164 @@
+[package]
+name = "noren-server"
+description = "Composable MCP server with modular architecture"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+default-run = "navra"
+
+[[bin]]
+name = "navra"
+path = "src/main.rs"
+
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+bin-dir = "noren{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/noren-v{ version }-linux-x86_64.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/noren-v{ version }-linux-aarch64.tar.gz"
+
+[package.metadata.binstall.overrides.x86_64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/noren-v{ version }-darwin-x86_64.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/noren-v{ version }-darwin-aarch64.tar.gz"
+
+[dependencies]
+noren-core = { path = "../noren-core", default-features = false }
+noren-auth = { path = "../noren-auth" }
+# The agent runtime graduated to the konro repo (konro #1 step 3, per
+# noren #3's MOVE disposition). These are the gateway's cross-repo
+# edges; Cargo.lock freezes the resolved revs. At the dry-run stage the
+# dependency targets the step3-graduation branch; the flip repoints it
+# at konro main.
+konro-adapters = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
+rmcp = { workspace = true }
+noren-safety-hooks = { path = "../noren-safety-hooks", default-features = false }
+konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
+konro-agent = { git = "https://github.com/smgglrs-ai/konro", branch = "main", default-features = false }
+konro-flow = { git = "https://github.com/smgglrs-ai/konro", branch = "main", default-features = false }
+noren-memory = { path = "../noren-memory", default-features = false }
+noren-model = { path = "../noren-model", default-features = false }
+noren-model-server = { path = "../noren-model-server", default-features = false }
+# org #6 (amended home ruling, 2026-12-28): the model-fetch crate
+# graduated to its own repo (the noren- prefix shed); consumers pin
+# the TAG, never a branch.
+model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.1" }
+noren-model-runtime = { path = "../noren-model-runtime", features = ["openshell"] }
+noren-macros = { path = "../noren-macros" }
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-protocol = { path = "../noren-protocol" }
+noren-rag = { path = "../noren-rag", default-features = false, optional = true }
+noren-modal-vision = { path = "../noren-modal-vision", default-features = false, optional = true }
+noren-modal-voice = { path = "../noren-modal-voice", default-features = false, optional = true }
+noren-openapi = { path = "../noren-openapi", default-features = false }
+noren-tui = { path = "../noren-tui", optional = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+toml = "0.8"
+serde_yaml = "0.9"
+reqwest = { workspace = true, features = ["stream"] }
+rusqlite = { workspace = true }
+futures-util = "0.3"
+async-stream = "0.3"
+async-trait = "0.1"
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+anyhow = "1"
+rand = "0.8"
+bs58 = { workspace = true }
+ksni = "0.3"
+mdns-sd = "0.18"
+flume = "0.11"
+urlencoding = "2"
+tonic = { workspace = true }
+tokio-util = "0.7"
+tokio-rustls = "0.26"
+rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+rustls-pemfile = "2"
+tempfile = "3"
+rcgen = "0.13"
+notify = "7"
+glob = "0.3"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+vstd = { workspace = true }
+
+opentelemetry = { version = "0.29", features = ["trace"], optional = true }
+opentelemetry_sdk = { version = "0.29", features = ["trace"], optional = true }
+opentelemetry-otlp = { version = "0.29", features = ["grpc-tonic", "trace"], optional = true }
+tracing-opentelemetry = { version = "0.30", optional = true }
+
+[features]
+default = ["onnx"]
+onnx = [
+    "noren-core/onnx", "noren-rag/onnx", "noren-model/onnx", "noren-model-server/onnx",
+    "noren-safety-hooks/onnx",
+    "konro-agent/onnx", "konro-flow/onnx", "noren-memory/onnx", "noren-mcp/onnx",
+    "noren-modal-vision?/onnx", "noren-modal-voice?/onnx", "noren-openapi/onnx",
+    "noren-rag?/onnx",
+]
+## Vision module. Behind a default-off feature per the konro #1
+## Phase-2 posture ruling — same mechanics as voice: the crate
+## stays a member, the integration is one flag away, lean default
+## builds compile as if it were cut.
+vision = ["dep:noren-modal-vision"]
+## Interactive terminal UI dashboard. Behind a default-off feature
+## per the konro #1 Phase-2 posture ruling: `noren tui` (the TUI
+## subcommand) exists only with `--features tui`; lean default
+## builds compile the gateway without the TUI crate exactly as if
+## it were cut.
+tui = ["dep:noren-tui"]
+## Knowledge memory tools (memory_store/query/forget/purge, the
+## knowledge store, session distillation, sqlite chat-session
+## persistence). Behind a default-off feature per the konro #1
+## Phase-2 posture ruling. NOTE (the round's recorded deviation):
+## noren-memory stays a required dependency — its audit log and
+## sqlite session backend are load-bearing substrate for KEPT
+## surfaces (flow audit, session persistence); the feature gates
+## the memory-FEATURE integration only.
+memory = []
+## Retrieval-augmented generation module. Same mechanics: noren-rag
+## stays a workspace member; the integration is one flag away.
+rag = ["dep:noren-rag"]
+## Voice module device I/O (cpal/ALSA). Behind a default-off feature
+## per the konro #1 Phase-2 posture ruling (cut-crate integrations
+## gated behind default-off features, crates stay members): the lean
+## default build compiles the gateway exactly as if the crate were
+## cut; `--features voice` restores the desktop integration one flag
+## away. The weak `noren-modal-voice?/onnx` keeps onnx propagation
+## off unless voice is enabled.
+voice = ["dep:noren-modal-voice", "noren-modal-voice/audio"]
+cedar = ["noren-core/cedar"]
+embedded = ["noren-model-runtime/embedded", "noren-model-server/embedded"]
+embedded-cuda = ["noren-model-runtime/embedded-cuda", "noren-model-server/embedded"]
+embedded-metal = ["noren-model-runtime/embedded-metal", "noren-model-server/embedded"]
+embedded-vulkan = ["noren-model-runtime/embedded-vulkan", "noren-model-server/embedded"]
+otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp", "dep:tracing-opentelemetry"]
+
+[package.metadata.verus]
+verify = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }
+tempfile = "3"
+rcgen = "0.13"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true

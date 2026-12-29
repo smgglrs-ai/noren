@@ -1,0 +1,35 @@
+[package]
+name = "noren-modal-vision"
+description = "Vision module for noren (image understanding, OCR, screen capture)"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+noren-core = { path = "../noren-core", default-features = false }
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-macros = { path = "../noren-macros" }
+noren-protocol = { path = "../noren-protocol" }
+noren-auth = { path = "../noren-auth" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+base64 = "0.22"
+futures-util = "0.3"
+
+[features]
+default = ["onnx"]
+onnx = ["noren-core/onnx", "noren-mcp/onnx"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }
+tempfile = "3"
+
+[lints]
+workspace = true

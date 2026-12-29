@@ -9,27 +9,27 @@ build-crate crate:
 # Run all tests safely (workspace parallel, then server serialized one binary at a time)
 test: test-workspace test-server
 
-# Run workspace tests (excludes navra-server) with capped parallelism
+# Run workspace tests (excludes noren-server) with capped parallelism
 test-workspace:
-    CARGO_BUILD_JOBS=2 cargo test --workspace --exclude navra-server
+    CARGO_BUILD_JOBS=2 cargo test --workspace --exclude noren-server
 
-# Run navra-server tests (one binary at a time, serialized, with cleanup)
+# Run noren-server tests (one binary at a time, serialized, with cleanup)
 test-server:
     #!/usr/bin/env bash
     set -euo pipefail
     cleanup() { pkill -f 'target/debug/navra' 2>/dev/null || true; }
     trap cleanup EXIT
     for bin in e2e adversarial_eval ifc_benchmark_e2e openshell_integration; do
-        echo "=== navra-server: $bin ==="
-        cargo test -p navra-server --test "$bin" -- --test-threads=1
+        echo "=== noren-server: $bin ==="
+        cargo test -p noren-server --test "$bin" -- --test-threads=1
         cleanup
         sleep 1
     done
-    echo "=== navra-server: unit tests ==="
-    cargo test -p navra-server --bin navra -- --test-threads=1
+    echo "=== noren-server: unit tests ==="
+    cargo test -p noren-server --bin navra -- --test-threads=1
 
-# Run navra-server tests with a process-count watchdog: if more than
-# 10 navra processes are alive at once (leak, accidental parallel run,
+# Run noren-server tests with a process-count watchdog: if more than
+# 10 noren processes are alive at once (leak, accidental parallel run,
 # stuck cleanup), kill everything and abort. Serialized tests run 1-2.
 test-server-guarded:
     #!/usr/bin/env bash
@@ -38,7 +38,7 @@ test-server-guarded:
       while sleep 5; do
         n=$(pgrep -fc "target/debug/navra" 2>/dev/null || true)
         if [ "${n:-0}" -gt 10 ]; then
-          echo "WATCHDOG: $n navra processes — aborting" >&2
+          echo "WATCHDOG: $n noren processes — aborting" >&2
           pkill -9 -f 'cargo' 2>/dev/null || true
           pkill -9 -f 'target/debug/navra' 2>/dev/null || true
           exit 9
@@ -51,12 +51,12 @@ test-server-guarded:
     kill $WD 2>/dev/null || true
     exit $RC
 
-# Run tests for a single crate (navra-server blocked — use test-server)
+# Run tests for a single crate (noren-server blocked — use test-server)
 test-crate crate:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ "{{ crate }}" = "navra-server" ]; then
-        echo "ERROR: 'just test-crate navra-server' is blocked — it spawns 34+ parallel server processes and OOMs the machine." >&2
+    if [ "{{ crate }}" = "noren-server" ]; then
+        echo "ERROR: 'just test-crate noren-server' is blocked — it spawns 34+ parallel server processes and OOMs the machine." >&2
         echo "Use 'just test-server' instead (serialized, one binary at a time with cleanup)." >&2
         exit 1
     fi
@@ -70,17 +70,17 @@ clippy:
 clippy-crate crate:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ "{{ crate }}" = "navra-server" ]; then
-        echo "ERROR: 'just clippy-crate navra-server' runs integration-test targets too and can OOM." >&2
+    if [ "{{ crate }}" = "noren-server" ]; then
+        echo "ERROR: 'just clippy-crate noren-server' runs integration-test targets too and can OOM." >&2
         echo "Use 'just clippy-crate-server' instead." >&2
         exit 1
     fi
     CARGO_BUILD_JOBS=2 cargo clippy -p {{ crate }} -- -D warnings
 
-# Run clippy on navra-server, one target kind at a time (bins first, then tests)
+# Run clippy on noren-server, one target kind at a time (bins first, then tests)
 clippy-crate-server:
-    CARGO_BUILD_JOBS=2 cargo clippy -p navra-server --bins -- -D warnings
-    CARGO_BUILD_JOBS=2 cargo clippy -p navra-server --tests -- -D warnings
+    CARGO_BUILD_JOBS=2 cargo clippy -p noren-server --bins -- -D warnings
+    CARGO_BUILD_JOBS=2 cargo clippy -p noren-server --tests -- -D warnings
 
 # Format all code
 fmt:
@@ -100,7 +100,7 @@ check-laptop:
     set -euo pipefail
     just fmt-check
     for crate in $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name'); do
-        if [ "$crate" = "navra-server" ]; then continue; fi
+        if [ "$crate" = "noren-server" ]; then continue; fi
         echo "=== clippy: $crate ==="
         just clippy-crate "$crate"
     done
@@ -136,7 +136,7 @@ assert-eval *ARGS:
 assert-check:
     ./eval/assert/run-compliance.sh --dry-run
 
-# Kill any leaked navra test processes
+# Kill any leaked noren test processes
 kill-leaked:
     pkill -f 'target/debug/navra' 2>/dev/null || echo "no leaked processes"
 

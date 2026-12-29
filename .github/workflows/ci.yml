@@ -70,16 +70,16 @@ jobs:
       - name: Clippy
         run: cargo clippy -- -D warnings
 
-      - name: Test (workspace, navra-server excluded — runs serialized below)
-        run: cargo test --workspace --exclude navra-server
+      - name: Test (workspace, noren-server excluded — runs serialized below)
+        run: cargo test --workspace --exclude noren-server
 
-      - name: Test navra-server (serialized, one binary at a time, watchdog-guarded)
+      - name: Test noren-server (serialized, one binary at a time, watchdog-guarded)
         # S4 riding condition (konro #1 Phase 2): the CI exclusion is
-        # REMOVED; the guarded runner replaces it. navra-server's test
+        # REMOVED; the guarded runner replaces it. noren-server's test
         # binaries spawn real server processes — running them parallel
         # OOMs any box (the justfile's own finding), so the binaries run
         # serialized with --test-threads=1 and a process-count watchdog
-        # aborts on runaway spawns (>10 navra processes), mirroring
+        # aborts on runaway spawns (>10 noren processes), mirroring
         # `just test-server-guarded`.
         run: |
           set -euo pipefail
@@ -87,18 +87,18 @@ jobs:
           # when the podman-built mcp-filesystem/mcp-git images are absent —
           # the CI runner container has no podman; the fishtank battery
           # (with the images) runs them fully.
-          export NAVRA_ADVERSARIAL_NO_UPSTREAM=1
+          export NOREN_ADVERSARIAL_NO_UPSTREAM=1
           # The e2e binaries spawn the real navra server binary — build
           # it first (defense-in-depth; CARGO_BIN_EXE_navra also builds it
           # as a test dependency, but an explicit build keeps the path
           # real for the watchdog's pgrep pattern).
-          cargo build -p navra-server --bin navra
+          cargo build -p noren-server --bin navra
           cleanup() { pkill -f 'target/debug/navra' 2>/dev/null || true; }
           (
             while sleep 5; do
               n=$(pgrep -fc "target/debug/navra" 2>/dev/null || true)
               if [ "${n:-0}" -gt 10 ]; then
-                echo "WATCHDOG: $n navra processes — aborting" >&2
+                echo "WATCHDOG: $n noren processes — aborting" >&2
                 pkill -9 -f 'target/debug/navra' 2>/dev/null || true
                 exit 9
               fi
@@ -107,13 +107,13 @@ jobs:
           WD=$!
           trap 'kill $WD 2>/dev/null || true; cleanup' EXIT
           for bin in e2e adversarial_eval ifc_benchmark_e2e openshell_integration; do
-            echo "=== navra-server: $bin ==="
-            cargo test -p navra-server --test "$bin" -- --test-threads=1
+            echo "=== noren-server: $bin ==="
+            cargo test -p noren-server --test "$bin" -- --test-threads=1
             cleanup
             sleep 1
           done
-          echo "=== navra-server: unit tests ==="
-          cargo test -p navra-server --bin navra -- --test-threads=1
+          echo "=== noren-server: unit tests ==="
+          cargo test -p noren-server --bin navra -- --test-threads=1
 
       - name: Docs
         run: cargo doc --no-deps
@@ -185,11 +185,11 @@ jobs:
         # either number ONLY with a recorded justification on konro #1.
         run: |
           STAY=$(grep -rn '#\[kani::proof\]' --include='*.rs' \
-            navra-auth navra-core navra-model navra-protocol \
-            navra-safety navra-safety-hooks navra-server | wc -l)
+            noren-auth noren-core noren-model noren-protocol \
+            noren-safety noren-safety-hooks noren-server | wc -l)
           GATED=$(grep -rn '#\[kani::proof\]' --include='*.rs' \
-            navra-kv-cache navra-memory navra-modal-voice \
-            navra-model-runtime navra-rag | wc -l)
+            noren-kv-cache noren-memory noren-modal-voice \
+            noren-model-runtime noren-rag | wc -l)
           echo "stay-set: $STAY (expect 102), gated-set: $GATED (expect 32)"
           if [ "$STAY" -ne 102 ]; then
             echo "::error::Kani stay-set drifted from 102 (found $STAY)"; exit 1

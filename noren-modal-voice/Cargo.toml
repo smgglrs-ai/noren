@@ -1,0 +1,34 @@
+[package]
+name = "noren-modal-voice"
+description = "Voice I/O module for noren (ASR + TTS)"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+noren-core = { path = "../noren-core", default-features = false }
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-macros = { path = "../noren-macros" }
+noren-protocol = { path = "../noren-protocol" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+cpal = { version = "0.15", optional = true }
+
+[features]
+default = ["onnx", "audio"]
+onnx = ["noren-core/onnx", "noren-mcp/onnx"]
+## Microphone/speaker device I/O via cpal (ALSA on Linux). Off in
+## headless/container builds; pure-DSP helpers always compile.
+audio = ["dep:cpal"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }
+
+[lints]
+workspace = true

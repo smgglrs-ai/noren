@@ -1,0 +1,39 @@
+[package]
+name = "noren-memory"
+description = "Persistent agent memory: working memory (conversation turns) and knowledge store (FTS5)"
+homepage.workspace = true
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["onnx"]
+onnx = ["noren-core/onnx", "noren-model/onnx", "noren-mcp/onnx", "noren-rag?/onnx"]
+rag = ["noren-rag"]
+
+[dependencies]
+noren-mcp = { path = "../noren-mcp", default-features = false }
+noren-protocol = { path = "../noren-protocol" }
+noren-core = { path = "../noren-core", default-features = false }
+noren-model = { path = "../noren-model", default-features = false }
+noren-macros = { path = "../noren-macros" }
+noren-rag = { path = "../noren-rag", default-features = false, optional = true }
+chrono = "0.4"
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+serde_yaml = "0.9"
+tempfile = "3"
+
+[lints]
+workspace = true

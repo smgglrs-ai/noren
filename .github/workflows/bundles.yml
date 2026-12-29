@@ -3,8 +3,8 @@
 #
 # Each bundle JSON is pushed with oras as an OCI artifact whose
 # artifactType is application/vnd.navra.agent-bundle.v1+json — the
-# direct-artifact path `navra agent install` resolves (see
-# navra-server/src/agent_bundle/fetch.rs). The artifact is then
+# direct-artifact path `noren agent install` resolves (see
+# noren-server/src/agent_bundle/fetch.rs). The artifact is then
 # signed keyless with cosign: the certificate identity is this
 # repository's workflow, which users can pin via
 # agent_signature_identity / agent_signature_issuer in [server].
@@ -12,7 +12,7 @@
 # NOTE: the first push creates the ghcr.io packages as private (the
 # registry default). Make them public once in the GitHub package
 # settings — anonymous pulls then work without a token dance beyond
-# the standard one navra performs automatically.
+# the standard one noren performs automatically.
 
 name: agent-bundles
 
@@ -56,7 +56,7 @@ jobs:
               bundle = json.load(f)
           assert bundle["schema_version"] == 1, "schema_version must be 1"
           assert bundle["meta"]["name"] == name, "meta.name must match the file name"
-          assert bundle["meta"]["publisher"] == "navra", "publisher must be navra"
+          assert bundle["meta"]["publisher"] == "navra", "publisher must be noren"
           assert bundle["persona"]["system_prompt"], "persona.system_prompt required"
           # Read-only posture: destructive tools denied.
           rules = {r["tool"]: r["policy"] for r in bundle["permissions"]["tool_rules"]}
