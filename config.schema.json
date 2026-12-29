@@ -26,7 +26,7 @@
       "$ref": "#/$defs/BudgetConfig",
       "default": {
         "checkpoint": false,
-        "checkpoint_db": "/home/fdupont/.local/share/opencode-enmaas/navra/checkpoints.db",
+        "checkpoint_db": "/home/fdupont/.local/share/navra/checkpoints.db",
         "compaction_keep_recent": null,
         "compaction_trigger_ratio": null,
         "compression_policy": false,
@@ -154,11 +154,10 @@
       "default": {
         "file": null,
         "git": null,
+        "konro": null,
         "memory": null,
         "rag": null,
-        "registry": null,
-        "vision": null,
-        "voice": null
+        "registry": null
       }
     },
     "monitoring": {
@@ -471,7 +470,7 @@
         "checkpoint_db": {
           "description": "Path to the checkpoint SQLite database.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/opencode-enmaas/navra/checkpoints.db"
+          "default": "/home/fdupont/.local/share/navra/checkpoints.db"
         },
         "compaction_keep_recent": {
           "description": "Recent items kept verbatim during conversation compaction.",
@@ -737,7 +736,7 @@
         "db": {
           "description": "SQLite database path for the file index.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/opencode-enmaas/navra/index.db"
+          "default": "/home/fdupont/.local/share/navra/index.db"
         },
         "default_root": {
           "description": "Default root path for file_tree when no path argument is given.\nOverrides the top-level `cognitive_core` setting for docs routing.",
@@ -880,6 +879,29 @@
           "format": "uint64",
           "default": 3600,
           "minimum": 0
+        }
+      }
+    },
+    "KonroModuleConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Enable the konro module. Default: true when the section exists.",
+          "type": "boolean",
+          "default": true
+        },
+        "exec_shell_policy": {
+          "description": "Install the org-wide destructive-git shell policy as the\n`exec_run` default for callers that are not konro personas\n(permission-set agents and free-form capability tokens).\nDefault: true. Persona-matched callers always get their\npersona's own shell policy.",
+          "type": "boolean",
+          "default": true
+        },
+        "lease_state_dir": {
+          "description": "Lab lease state dir — the `state` directory the `lab` script\nitself uses, so gateway lease claims are the same claims\n`lab status` reports. Default: the canonical\n`~/Code/github.com/smgglrs-ai/lab/state`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       }
     },
@@ -1200,7 +1222,7 @@
           "default": null
         },
         "source": {
-          "description": "Hub source URI (e.g. `ollama://granite3.3:8b`, `hf://org/repo`).\nWhen set, the model is pulled and cached via navra-model-hub.",
+          "description": "Hub source URI (e.g. `ollama://granite3.3:8b`, `hf://org/repo`).\nWhen set, the model is pulled and cached via model-hub.",
           "type": [
             "string",
             "null"
@@ -1295,6 +1317,18 @@
           ],
           "default": null
         },
+        "konro": {
+          "description": "konro org-operations module: the lab lease protocol, the gh\nboard bus, and persona-gated dispatch as gateway tools\n(konro #1 step 2 — the dogfood-wave wiring).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KonroModuleConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "memory": {
           "description": "Persistent memory module with PII-aware retention.",
           "anyOf": [
@@ -1324,30 +1358,6 @@
           "anyOf": [
             {
               "$ref": "#/$defs/RegistryModuleConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "vision": {
-          "description": "Vision/image analysis module.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/VisionModuleConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "voice": {
-          "description": "Voice I/O module (ASR + TTS).",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/VoiceModuleConfig"
             },
             {
               "type": "null"
@@ -1887,7 +1897,7 @@
         "db": {
           "description": "Database path. Defaults to the same directory as docs, separate file.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/opencode-enmaas/navra/rag.db"
+          "default": "/home/fdupont/.local/share/navra/rag.db"
         },
         "enabled": {
           "description": "Enable the RAG module. Default: true.",
@@ -2111,6 +2121,22 @@
           "default": 0,
           "minimum": 0
         },
+        "cluster_role": {
+          "description": "Cluster role for multi-replica deployments (NAVRA-194):\n\"standalone\" (default), \"coordinator\", \"worker\", or \"auto\"\n(StatefulSet ordinal-based: pod {cluster_statefulset}-0 is\nthe coordinator, higher ordinals are workers using\nNAVRA_COORDINATOR_URL).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "cluster_statefulset": {
+          "description": "StatefulSet name for cluster_role = \"auto\" role detection.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "config_watch": {
           "description": "Watch the config file for changes and hot-reload.",
           "type": "boolean",
@@ -2144,6 +2170,14 @@
           "description": "Use containerized agent execution.\n`true` = always, `false` = never, absent = auto-detect Podman.",
           "type": [
             "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "coordinator_url": {
+          "description": "Coordinator base URL for cluster_role = \"worker\" (the\nNAVRA_COORDINATOR_URL environment variable is an alternative\nsource; workers in \"auto\" mode require it).",
+          "type": [
+            "string",
             "null"
           ],
           "default": null
@@ -2195,6 +2229,14 @@
           ],
           "default": null
         },
+        "kubernetes_gateway_port": {
+          "description": "Port the Kubernetes gateway Service presents (the Service's\n`port`, not the container's targetPort). Teammate spawn URLs\nare built with this so the Service can present 80/443 while\nthe container keeps listening on its own port. Default 9315.",
+          "type": "integer",
+          "format": "uint16",
+          "default": 9315,
+          "maximum": 65535,
+          "minimum": 0
+        },
         "kubernetes_gateway_service": {
           "description": "Kubernetes Service name for the navra gateway (in-cluster DNS).",
           "type": "string",
@@ -2202,6 +2244,14 @@
         },
         "kubernetes_namespace": {
           "description": "Kubernetes namespace for agent sandboxes.\nWhen set, enables spawning agents as Sandbox CRs on the cluster\n(requires the kubernetes-sigs/agent-sandbox controller, v1.0+).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "kubernetes_warm_pool": {
+          "description": "Name of a SandboxWarmPool of pre-warmed konro-agent Sandboxes\n(extensions.agents.x-k8s.io). When set, teammate spawns claim\nfrom this pool instead of cold-creating Sandboxes; the pool\nmust reference a SandboxTemplate of the konro-agent image.\nFalls back to cold-create when the pool is drained.",
           "type": [
             "string",
             "null"
@@ -2274,7 +2324,7 @@
             "string",
             "null"
           ],
-          "default": "/run/user/22065/navra/navra.sock"
+          "default": "/run/user/1000/navra/navra.sock"
         },
         "tcp": {
           "description": "TCP listen address (e.g., \"127.0.0.1:9315\"). Used instead of socket when set.",
@@ -2282,6 +2332,30 @@
             "string",
             "null"
           ]
+        },
+        "tls_cert_path": {
+          "description": "TLS server certificate (PEM). When set together with\ntls_key_path, the TCP listener serves HTTPS (NAVRA-199).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tls_client_ca_path": {
+          "description": "CA bundle (PEM) for OPTIONAL client-certificate verification\n(mutual TLS). When set, clients may present a certificate\nsigned by this CA — verified when presented, but connection\nis not refused without one (app-layer capability tokens\nremain the authentication mechanism). This lets worker\nreplicas authenticate at the transport layer while agents\nauthenticate with delegated tokens only.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tls_key_path": {
+          "description": "TLS server private key (PEM).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "wimse_auth": {
           "description": "WIMSE/SPIFFE identity federation config.\nWhen set, WimseAuthenticator is inserted into the auth chain.",
@@ -2496,7 +2570,7 @@
       ]
     },
     "TriggerConfig": {
-      "description": "Configuration for a single trigger, deserialized from TOML.",
+      "description": "Configuration for a single trigger, deserialized from TOML.\n\nDeserialization is manual so a webhook without a `secret` fails\nconfig load with a clear error: an unauthenticated webhook would\nlet anyone on the network start flows.",
       "oneOf": [
         {
           "type": "object",
@@ -2510,7 +2584,7 @@
               "type": "string"
             },
             "secret": {
-              "description": "Optional HMAC-SHA256 secret for request verification",
+              "description": "HMAC-SHA256 secret for request verification (required —\nwebhooks without a secret are rejected at config load)",
               "type": [
                 "string",
                 "null"
@@ -2944,69 +3018,6 @@
           "items": {
             "type": "string"
           }
-        }
-      }
-    },
-    "VisionModuleConfig": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "description": "Enable the vision module. Default: true.",
-          "type": "boolean",
-          "default": true
-        },
-        "model": {
-          "description": "Name of the vision model in [models.*] config.",
-          "type": "string",
-          "default": "vision"
-        }
-      }
-    },
-    "VoiceModuleConfig": {
-      "type": "object",
-      "properties": {
-        "asr_model": {
-          "description": "Name of the ASR model in [models.*] config.",
-          "type": "string",
-          "default": "asr"
-        },
-        "enabled": {
-          "description": "Enable the voice module. Default: true.",
-          "type": "boolean",
-          "default": true
-        },
-        "max_record_secs": {
-          "description": "Maximum recording duration in seconds (default: 30).",
-          "type": "integer",
-          "format": "uint64",
-          "default": 30,
-          "minimum": 0
-        },
-        "silence_timeout_ms": {
-          "description": "Silence timeout in milliseconds before auto-stopping recording (default: 1500).",
-          "type": "integer",
-          "format": "uint64",
-          "default": 1500,
-          "minimum": 0
-        },
-        "tts_model": {
-          "description": "Name of the TTS model in [models.*] config.",
-          "type": "string",
-          "default": "tts"
-        },
-        "vad_threshold": {
-          "description": "VAD energy threshold (RMS). Default: 0.01",
-          "type": "number",
-          "format": "float",
-          "default": 0.009999999776482582
-        },
-        "voice": {
-          "description": "Default voice for TTS.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
         }
       }
     },
