@@ -5,7 +5,7 @@ PartOf=noren.target
 
 [Service]
 Type=simple
-ExecStart=%h/.cargo/bin/navra flow trigger start
+ExecStart=%h/.cargo/bin/noren flow trigger start
 Restart=on-failure
 RestartSec=5
 

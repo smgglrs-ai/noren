@@ -47,7 +47,7 @@ jobs:
             verify: false
           - image: noren-server
             dockerfile: Dockerfile.server
-            binary: navra
+            binary: noren
             # kubectl (~50MB) + the gateway binary.
             size_limit_mb: 200
             verify: true

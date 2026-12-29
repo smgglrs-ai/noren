@@ -5,14 +5,14 @@ PartOf=noren.target
 
 [Service]
 Type=simple
-ExecStart=%h/.cargo/bin/navra mcp serve --no-tray
+ExecStart=%h/.cargo/bin/noren mcp serve --no-tray
 Restart=on-failure
 RestartSec=5
 Environment=ORT_LIB_PATH=/usr/lib64
 Environment=ORT_PREFER_DYNAMIC_LINK=1
 
 # Paths
-RuntimeDirectory=navra
+RuntimeDirectory=noren
 ReadWritePaths=%h/.local/share/navra %h/.config/navra
 
 # Hardening

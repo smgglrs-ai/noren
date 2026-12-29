@@ -8,10 +8,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish = false
-default-run = "navra"
+default-run = "noren"
 
 [[bin]]
-name = "navra"
+name = "noren"
 path = "src/main.rs"
 
 [package.metadata.binstall]

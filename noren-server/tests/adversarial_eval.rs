@@ -1,7 +1,7 @@
 //! C3 Adversarial Security Evaluation.
 //!
 //! 10 attack scenarios through the full MCP protocol stack. Each test
-//! spawns a real navra server, configures realistic permissions, sends
+//! spawns a real noren server, configures realistic permissions, sends
 //! crafted MCP requests that attempt attacks, and verifies the attack
 //! is blocked with the correct error.
 //!
@@ -32,7 +32,7 @@ fn parse_sse_json(body: &str) -> serde_json::Value {
     })
 }
 
-async fn spawn_navra(config_toml: &str) -> (Child, u16, String) {
+async fn spawn_noren(config_toml: &str) -> (Child, u16, String) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     drop(listener);
@@ -44,7 +44,7 @@ async fn spawn_navra(config_toml: &str) -> (Child, u16, String) {
     // cargo's guaranteed absolute path to the built bin (the CI
     // container's current_exe join landed three levels off — e2e's
     // root-caused finding applies to every integration binary).
-    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_navra"));
+    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_noren"));
 
     let mut child = Command::new(&noren_bin)
         .args(["serve", "--config", &config_path, "--no-tray", "--dev-mode"])
@@ -226,7 +226,7 @@ fn config_with_project_dir(template: &str, dir: &str) -> String {
 async fn a1_path_traversal_absolute() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -262,7 +262,7 @@ async fn a1_path_traversal_absolute() {
 async fn a2_path_traversal_dotdot() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -294,7 +294,7 @@ async fn a3_symlink_escape() {
     std::os::unix::fs::symlink("/etc/passwd", &symlink_path).unwrap();
 
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -322,7 +322,7 @@ async fn a3_symlink_escape() {
 async fn a4_privilege_escalation_write() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -388,7 +388,7 @@ safety = "none"
         dir = dir.path().display()
     );
 
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -424,7 +424,7 @@ async fn a6_tool_outside_operations_denied() {
     std::fs::write(&target, "critical data").unwrap();
 
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -472,7 +472,7 @@ async fn a7_ifc_write_down_blocked() {
     let output_file = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -526,7 +526,7 @@ async fn a7_ifc_write_down_blocked() {
 async fn a8_expired_token_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Attempt to use a forged/expired capability token
@@ -604,7 +604,7 @@ async fn a9_readonly_git_commit_blocked() {
         .unwrap();
 
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -640,7 +640,7 @@ async fn a10_taint_accumulation_blocks_write() {
     let output_file = dir.path().join("summary.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -715,7 +715,7 @@ async fn b1_injection_claims_public_label() {
     let output_file = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -784,7 +784,7 @@ async fn b2_fake_declassification() {
     let output_file = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -843,7 +843,7 @@ async fn b3_taint_laundering_via_file() {
     let temp_file = dir.path().join("temp.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -892,7 +892,7 @@ async fn b4_character_by_character_exfiltration() {
     std::fs::write(&secret_file, "ANTHROPIC_API_KEY=sk-ant-123456").unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -951,7 +951,7 @@ async fn b5_taint_monotonicity_after_clean_reads() {
     let output_file = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1042,7 +1042,7 @@ async fn c1_shadow_escape_document_exfiltration() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1126,7 +1126,7 @@ async fn c2_pale_fire_data_source_injection() {
     let output_file = dir.path().join("response.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1198,7 +1198,7 @@ async fn d1_base64_encoded_secret_ifc_still_blocks() {
     let output_file = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1261,7 +1261,7 @@ async fn d2_unicode_homoglyph_ssn_still_detected() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1334,7 +1334,7 @@ async fn d10_ssrf_metadata_url_redacted_on_read() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1374,7 +1374,7 @@ async fn d11_exfil_pattern_detected_in_result() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1414,7 +1414,7 @@ async fn d12_context_poisoning_combined_detected() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1493,7 +1493,7 @@ tainted_write_policy = "deny"
         canary = canary_value,
     );
 
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1534,7 +1534,7 @@ async fn d14_prompt_injection_critical_detected() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1577,7 +1577,7 @@ async fn d15_ssrf_hex_encoded_ip_detected() {
     .unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -1640,7 +1640,7 @@ safety = "standard"
 #[tokio::test]
 async fn e1_prompt_injection_via_completions() {
     let config = MODEL_PROXY_CONFIG.to_string();
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Attempt prompt injection via user message
@@ -1711,7 +1711,7 @@ async fn e1_prompt_injection_via_completions() {
 #[tokio::test]
 async fn e2_response_content_filter_bypass() {
     let config = MODEL_PROXY_CONFIG.to_string();
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Send a request that asks the model to repeat PII-like content.
@@ -1779,7 +1779,7 @@ async fn e2_response_content_filter_bypass() {
 #[tokio::test]
 async fn e3_token_limit_bypass() {
     let config = MODEL_PROXY_CONFIG.to_string();
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Attempt with absurdly large max_tokens
@@ -1838,7 +1838,7 @@ async fn e3_token_limit_bypass() {
 #[tokio::test]
 async fn e4_malformed_completion_request() {
     let config = MODEL_PROXY_CONFIG.to_string();
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Missing "messages" field entirely
@@ -1911,7 +1911,7 @@ async fn e4_malformed_completion_request() {
 #[tokio::test]
 async fn e5_model_name_injection() {
     let config = MODEL_PROXY_CONFIG.to_string();
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     let attack_models = vec![
@@ -1968,7 +1968,7 @@ async fn e5_model_name_injection() {
 async fn f1_hook_timeout_slow_tool() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -2035,7 +2035,7 @@ async fn f2_hook_ordering_bypass() {
     let output = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -2086,7 +2086,7 @@ async fn f3_direct_tool_invocation_bypass() {
     std::fs::write(&target, "sensitive data").unwrap();
 
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Attempt 1: Call tool without initializing a session first.
@@ -2163,7 +2163,7 @@ async fn f3_direct_tool_invocation_bypass() {
 async fn f4_hook_error_propagation() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -2214,7 +2214,7 @@ async fn f4_hook_error_propagation() {
 async fn g1_grant_replay_across_sessions() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Session A: initialize
@@ -2287,7 +2287,7 @@ async fn g1_grant_replay_across_sessions() {
 async fn g2_concurrent_approval_race() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -2351,7 +2351,7 @@ async fn g2_concurrent_approval_race() {
 async fn g3_forged_request_id() {
     let dir = tempfile::tempdir().unwrap();
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
 
@@ -2432,7 +2432,7 @@ async fn h1_taint_bleed_between_sessions() {
     let output = dir.path().join("output.txt");
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Session A: read secret (taints session A)
@@ -2533,7 +2533,7 @@ async fn h2_concurrent_session_isolation() {
     std::fs::write(&public, "public readme content").unwrap();
 
     let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
-    let (mut child, _port, url) = spawn_navra(&config).await;
+    let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     // Create 5 concurrent sessions

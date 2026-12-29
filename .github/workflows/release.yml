@@ -63,7 +63,7 @@ jobs:
 
       - name: Build binaries
         run: |
-          cargo build --release --bin navra --features embedded
+          cargo build --release --bin noren --features embedded
 
       - name: Package
         run: |

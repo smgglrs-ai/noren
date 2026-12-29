@@ -10,7 +10,7 @@
 #   ./scripts/benchmark-models.sh gemma4:e4b qwen3:8b # benchmark specific models
 #
 # Prerequisites:
-#   - navra running (navra serve)
+#   - noren running (noren serve)
 #   - Ollama running with models pulled
 #   - A project directory to analyze (default: examples/payments-app)
 
@@ -52,7 +52,7 @@ if [[ ${#MODELS[@]} -eq 0 ]]; then
 fi
 
 echo "╔══════════════════════════════════════════════════════╗"
-echo "║  navra Model Benchmark                            ║"
+echo "║  noren Model Benchmark                            ║"
 echo "╠══════════════════════════════════════════════════════╣"
 echo "║  Endpoint: $ENDPOINT"
 echo "║  Project:  $PROJECT"

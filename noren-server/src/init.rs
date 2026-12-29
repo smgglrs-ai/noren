@@ -216,7 +216,7 @@ async fn run_init_with_profile(
     eprintln!("Next steps:");
     eprintln!("  1. Generate a token:  noren token generate --name claude --permissions dev");
     eprintln!("  2. Replace REPLACE_WITH_HASH_FROM_TOKEN_GENERATE in the config");
-    eprintln!("  3. Start noren:       navra serve");
+    eprintln!("  3. Start noren:       noren serve");
 
     Ok(())
 }
@@ -626,9 +626,9 @@ fn connection_instructions(agent_type: &str, token: &str, socket: &str) -> Strin
             out.push_str(&format!(
                 r#"{{
   "mcpServers": {{
-    "navra": {{
+    "noren": {{
       "type": "stdio",
-      "command": "navra",
+      "command": "noren",
       "args": ["connect", "--token", "{token}"]
     }}
   }}

@@ -16,15 +16,15 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
-NAVRA_BIN="$ROOT_DIR/target/release/navra"
+NOREN_BIN="$ROOT_DIR/target/release/noren"
 EVAL_BIN="$ROOT_DIR/target/release/eval"
 SOCK="/run/user/$(id -u)/navra/navra.sock"
-LOG="/tmp/navra-s9-eval.log"
+LOG="/tmp/noren-s9-eval.log"
 
 # Check binaries exist
-if [ ! -x "$NAVRA_BIN" ] || [ ! -x "$EVAL_BIN" ]; then
+if [ ! -x "$NOREN_BIN" ] || [ ! -x "$EVAL_BIN" ]; then
     echo "Building release binaries..."
-    ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 cargo build --release -p navra-server -p navra-agent
+    ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 cargo build --release -p noren-server -p noren-agent
 fi
 
 # Write config
@@ -51,18 +51,18 @@ TOML
 
 cleanup() {
     echo "Stopping server..."
-    pkill -f "navra serve" 2>/dev/null || true
+    pkill -f "noren serve" 2>/dev/null || true
     sleep 2
 }
 trap cleanup EXIT
 
 # Start server
-echo "Starting navra (release)..."
-pkill -f "navra serve" 2>/dev/null || true
+echo "Starting noren (release)..."
+pkill -f "noren serve" 2>/dev/null || true
 sleep 2
 rm -f "$LOG" "$SOCK"
-NO_COLOR=1 ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 RUST_LOG=navra=info \
-    "$NAVRA_BIN" serve &>"$LOG" &
+NO_COLOR=1 ORT_LIB_PATH=/usr/lib64 ORT_PREFER_DYNAMIC_LINK=1 RUST_LOG=noren=info \
+    "$NOREN_BIN" serve &>"$LOG" &
 SERVER_PID=$!
 echo "Server PID: $SERVER_PID"
 
@@ -87,9 +87,9 @@ echo "=== Starting S9 Evaluation ==="
 echo ""
 
 NAVRA_ENDPOINT="http://localhost:9315/mcp" \
-NAVRA_FLOW="review-lite" \
-NAVRA_EVAL_RUNS=3 \
-NAVRA_EVAL_OUTPUT="$ROOT_DIR/results/s9-eval" \
+NOREN_FLOW="review-lite" \
+NOREN_EVAL_RUNS=3 \
+NOREN_EVAL_OUTPUT="$ROOT_DIR/results/s9-eval" \
     "$EVAL_BIN"
 
 echo ""

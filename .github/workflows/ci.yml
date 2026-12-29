@@ -88,18 +88,18 @@ jobs:
           # the CI runner container has no podman; the fishtank battery
           # (with the images) runs them fully.
           export NOREN_ADVERSARIAL_NO_UPSTREAM=1
-          # The e2e binaries spawn the real navra server binary — build
-          # it first (defense-in-depth; CARGO_BIN_EXE_navra also builds it
+          # The e2e binaries spawn the real noren server binary — build
+          # it first (defense-in-depth; CARGO_BIN_EXE_noren also builds it
           # as a test dependency, but an explicit build keeps the path
           # real for the watchdog's pgrep pattern).
-          cargo build -p noren-server --bin navra
-          cleanup() { pkill -f 'target/debug/navra' 2>/dev/null || true; }
+          cargo build -p noren-server --bin noren
+          cleanup() { pkill -f 'target/debug/noren' 2>/dev/null || true; }
           (
             while sleep 5; do
-              n=$(pgrep -fc "target/debug/navra" 2>/dev/null || true)
+              n=$(pgrep -fc "target/debug/noren" 2>/dev/null || true)
               if [ "${n:-0}" -gt 10 ]; then
                 echo "WATCHDOG: $n noren processes — aborting" >&2
-                pkill -9 -f 'target/debug/navra' 2>/dev/null || true
+                pkill -9 -f 'target/debug/noren' 2>/dev/null || true
                 exit 9
               fi
             done
@@ -113,7 +113,7 @@ jobs:
             sleep 1
           done
           echo "=== noren-server: unit tests ==="
-          cargo test -p noren-server --bin navra -- --test-threads=1
+          cargo test -p noren-server --bin noren -- --test-threads=1
 
       - name: Docs
         run: cargo doc --no-deps

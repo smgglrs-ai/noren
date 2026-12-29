@@ -35,12 +35,12 @@ TOTAL_VERIFIED=0
 TOTAL_ERRORS=0
 
 # Touch all verified crates to force re-verification
-for dir in "$PROJECT_ROOT"/navra-*/src; do
+for dir in "$PROJECT_ROOT"/noren-*/src; do
     [ -f "$dir/lib.rs" ] && touch "$dir/lib.rs"
 done
 
-# Verify via navra-server (depends on everything)
-CRATES=(navra-server)
+# Verify via noren-server (depends on everything)
+CRATES=(noren-server)
 for crate in "${CRATES[@]}"; do
     OUTPUT=$("$CARGO_VERUS" verus verify -p "$crate" "$@" 2>&1)
 

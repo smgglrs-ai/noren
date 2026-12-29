@@ -1,6 +1,6 @@
-# navra-server gateway container image
+# noren-server gateway container image
 #
-# The navra gateway: MCP server, OpenAI-compatible model proxy (/v1),
+# The noren gateway: MCP server, OpenAI-compatible model proxy (/v1),
 # team orchestration, auth/IFC/safety pipeline, and the web UI. Runs
 # headless (--no-tray); configure via a mounted config.toml.
 #
@@ -15,13 +15,13 @@
 #
 # No local model runtime (ONNX) in this image — use a llama.cpp
 # deployment or a remote model API. Teammate sandboxes run the
-# separate navra-agent image.
+# separate noren-agent image.
 #
-# Build:   podman build -f Dockerfile.server -t navra-server:latest .
+# Build:   podman build -f Dockerfile.server -t noren-server:latest .
 # Run:     podman run --rm -p 9315:9315 \
 #            -v ./config.toml:/config/config.toml:ro \
-#            -v navra-data:/data \
-#            navra-server:latest
+#            -v noren-data:/data \
+#            noren-server:latest
 
 # Builder base digest-pinned 2026-11-18 (rust:1.96-bookworm tag,
 # `docker buildx imagetools inspect`); update the digest to pick up
@@ -77,7 +77,7 @@ ENV RUSTFLAGS="-C target-feature=+crt-static -C strip=symbols"
 RUN rustup target add x86_64-unknown-linux-musl && \
     cargo build \
         --profile container \
-        --bin navra \
+        --bin noren \
         --target x86_64-unknown-linux-musl \
         --no-default-features
 
@@ -86,8 +86,8 @@ FROM scratch
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
 COPY --from=builder \
-    /src/target/x86_64-unknown-linux-musl/container/navra \
-    /usr/local/bin/navra
+    /src/target/x86_64-unknown-linux-musl/container/noren \
+    /usr/local/bin/noren
 COPY --from=builder /usr/local/bin/kubectl /usr/local/bin/kubectl
 
 # Session, audit, knowledge SQLite stores (dirs::data_dir) and the
@@ -103,5 +103,5 @@ VOLUME /data
 EXPOSE 9315
 
 USER 65534
-ENTRYPOINT ["/usr/local/bin/navra", "mcp", "serve", "--no-tray"]
+ENTRYPOINT ["/usr/local/bin/noren", "mcp", "serve", "--no-tray"]
 CMD ["--config", "/config/config.toml"]

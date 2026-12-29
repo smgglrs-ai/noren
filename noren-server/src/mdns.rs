@@ -130,11 +130,11 @@ pub async fn browse(browse_duration: Duration) -> Vec<LanServer> {
     }
 }
 
-/// Get the system hostname (fallback to "navra").
+/// Get the system hostname (fallback to "noren").
 fn hostname() -> String {
     std::env::var("HOSTNAME")
         .or_else(|_| std::fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()))
-        .unwrap_or_else(|_| "navra".to_string())
+        .unwrap_or_else(|_| "noren".to_string())
 }
 
 #[cfg(test)]

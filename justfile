@@ -17,7 +17,7 @@ test-workspace:
 test-server:
     #!/usr/bin/env bash
     set -euo pipefail
-    cleanup() { pkill -f 'target/debug/navra' 2>/dev/null || true; }
+    cleanup() { pkill -f 'target/debug/noren' 2>/dev/null || true; }
     trap cleanup EXIT
     for bin in e2e adversarial_eval ifc_benchmark_e2e openshell_integration; do
         echo "=== noren-server: $bin ==="
@@ -26,7 +26,7 @@ test-server:
         sleep 1
     done
     echo "=== noren-server: unit tests ==="
-    cargo test -p noren-server --bin navra -- --test-threads=1
+    cargo test -p noren-server --bin noren -- --test-threads=1
 
 # Run noren-server tests with a process-count watchdog: if more than
 # 10 noren processes are alive at once (leak, accidental parallel run,
@@ -36,11 +36,11 @@ test-server-guarded:
     set -euo pipefail
     (
       while sleep 5; do
-        n=$(pgrep -fc "target/debug/navra" 2>/dev/null || true)
+        n=$(pgrep -fc "target/debug/noren" 2>/dev/null || true)
         if [ "${n:-0}" -gt 10 ]; then
           echo "WATCHDOG: $n noren processes — aborting" >&2
           pkill -9 -f 'cargo' 2>/dev/null || true
-          pkill -9 -f 'target/debug/navra' 2>/dev/null || true
+          pkill -9 -f 'target/debug/noren' 2>/dev/null || true
           exit 9
         fi
       done
@@ -138,7 +138,7 @@ assert-check:
 
 # Kill any leaked noren test processes
 kill-leaked:
-    pkill -f 'target/debug/navra' 2>/dev/null || echo "no leaked processes"
+    pkill -f 'target/debug/noren' 2>/dev/null || echo "no leaked processes"
 
 # Build rustdoc API reference
 rustdoc:

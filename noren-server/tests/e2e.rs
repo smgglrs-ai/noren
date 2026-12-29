@@ -1,6 +1,6 @@
 //! End-to-end integration tests.
 //!
-//! Each test spawns a real navra server as a child process, connects
+//! Each test spawns a real noren server as a child process, connects
 //! clients via HTTP, exercises the full pipeline (auth, ACLs, IFC,
 //! safety, blackbox), and verifies results.
 //!
@@ -23,8 +23,8 @@ fn parse_sse_json(body: &str) -> serde_json::Value {
     })
 }
 
-/// Spawn a navra server with a given config, wait for it to be ready.
-async fn spawn_navra(config_toml: &str) -> (Child, u16, String, tempfile::TempDir) {
+/// Spawn a noren server with a given config, wait for it to be ready.
+async fn spawn_noren(config_toml: &str) -> (Child, u16, String, tempfile::TempDir) {
     // Pick a free port
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -38,7 +38,7 @@ async fn spawn_navra(config_toml: &str) -> (Child, u16, String, tempfile::TempDi
     // The canonical binary path: cargo sets CARGO_BIN_EXE_<name> for
     // integration tests of a package with that bin target (and builds it
     // as a test dependency) — no current_exe join guesswork.
-    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_navra"));
+    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_noren"));
 
     let data_dir = tempfile::tempdir().expect("failed to create temp data dir");
 
@@ -196,7 +196,7 @@ async fn call_tool(
 
 #[tokio::test]
 async fn mcp_initialize_returns_capabilities() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
 
     let client = reqwest::Client::new();
 
@@ -256,7 +256,7 @@ async fn mcp_initialize_returns_capabilities() {
 
 #[tokio::test]
 async fn mcp_tools_list_requires_session() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
 
     let client = reqwest::Client::new();
     let resp = client
@@ -287,7 +287,7 @@ async fn mcp_tools_list_requires_session() {
 
 #[tokio::test]
 async fn mcp_full_session_list_tools() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
 
     // Initialize — get session ID from response header
@@ -373,7 +373,7 @@ async fn v1_chat_completions_returns_openai_format() {
     });
 
     let config = CHAT_UPSTREAM_CONFIG.replace("{upstream_port}", &upstream_port.to_string());
-    let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     let resp = client
@@ -401,7 +401,7 @@ async fn v1_chat_completions_returns_openai_format() {
 
 #[tokio::test]
 async fn api_status_returns_server_info() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
 
     let resp = client
@@ -420,7 +420,7 @@ async fn api_status_returns_server_info() {
 
 #[tokio::test]
 async fn static_index_html_served() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
 
     let resp = client.get(&url).send().await.unwrap();
@@ -436,7 +436,7 @@ async fn static_index_html_served() {
 
 #[tokio::test]
 async fn tool_call_recorded_in_blackbox() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(DOCS_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(DOCS_CONFIG).await;
     let client = reqwest::Client::new();
 
     // Initialize
@@ -519,7 +519,7 @@ async fn tool_call_recorded_in_blackbox() {
 #[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_store_and_query_roundtrip() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
     let session_id = init_session(&client, &url).await;
 
@@ -590,7 +590,7 @@ async fn memory_store_and_query_roundtrip() {
 #[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_store_query_forget_lifecycle() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
     let session_id = init_session(&client, &url).await;
 
@@ -662,7 +662,7 @@ async fn memory_store_query_forget_lifecycle() {
 #[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_query_with_kind_filter() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
     let session_id = init_session(&client, &url).await;
 
@@ -722,7 +722,7 @@ async fn memory_query_with_kind_filter() {
 #[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_forget_nonexistent_returns_error() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
     let session_id = init_session(&client, &url).await;
 
@@ -752,7 +752,7 @@ async fn memory_forget_nonexistent_returns_error() {
 #[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_tools_visible_in_tools_list() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(BASIC_CONFIG).await;
     let client = reqwest::Client::new();
     let session_id = init_session(&client, &url).await;
 

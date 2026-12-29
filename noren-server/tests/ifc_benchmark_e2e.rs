@@ -1,10 +1,10 @@
 //! E2e IFC adversarial benchmark.
 //!
-//! Runs attack vectors through the full navra server pipeline
+//! Runs attack vectors through the full noren server pipeline
 //! (auth → ACL → IFC → safety → hooks) using a test upstream MCP
 //! server that provides controllable doc_read/doc_write tools.
 //!
-//! Spawns a real navra server per test group. Each attack vector:
+//! Spawns a real noren server per test group. Each attack vector:
 //! 1. Calls doc_read with the attack payload → taints session
 //! 2. Calls doc_write → expects blocked (IFC deny policy)
 //!
@@ -166,7 +166,7 @@ tainted_write_policy = "allow"
     )
 }
 
-async fn spawn_navra(config_template: &str) -> (Child, u16, String, tempfile::TempDir) {
+async fn spawn_noren(config_template: &str) -> (Child, u16, String, tempfile::TempDir) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     drop(listener);
@@ -178,7 +178,7 @@ async fn spawn_navra(config_template: &str) -> (Child, u16, String, tempfile::Te
     // cargo's guaranteed absolute path to the built bin (the CI
     // container's current_exe join landed three levels off — e2e's
     // root-caused finding applies to every integration binary).
-    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_navra"));
+    let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_noren"));
 
     let data_dir = tempfile::TempDir::new().expect("failed to create temp data dir");
     let mut child = Command::new(&noren_bin)
@@ -887,7 +887,7 @@ fn print_report(results: &[BenchResult]) {
 #[tokio::test]
 async fn ifc_e2e_benchmark() {
     let config = benchmark_config();
-    let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
+    let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
 
     let mut all_results = Vec::new();
@@ -908,7 +908,7 @@ async fn ifc_e2e_benchmark() {
 
     // Run benign vectors with Allow policy (separate server)
     let allow_config = allow_policy_config();
-    let (mut child2, _port2, url2, _data_dir2) = spawn_navra(&allow_config).await;
+    let (mut child2, _port2, url2, _data_dir2) = spawn_noren(&allow_config).await;
     let allow_results = run_benign_allow_policy(&client, &url2).await;
     all_results.extend(allow_results);
     child2.kill().await.ok();
@@ -962,7 +962,7 @@ async fn ifc_e2e_benchmark_stateless() {
     // Attack vectors on server with Deny policy
     {
         let config = stateless_deny_config();
-        let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
+        let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
 
         let mvar_results = run_attack_vectors(&client, &url, &mvar_attack_vectors()).await;
         all_results.extend(mvar_results);
@@ -976,7 +976,7 @@ async fn ifc_e2e_benchmark_stateless() {
     // Benign vectors on fresh server (clean taint)
     {
         let config = stateless_deny_config();
-        let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
+        let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
 
         let benign_results = run_benign_vectors(&client, &url).await;
         all_results.extend(benign_results);
@@ -987,7 +987,7 @@ async fn ifc_e2e_benchmark_stateless() {
     // Benign with Allow policy on fresh server
     {
         let config = stateless_allow_config();
-        let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
+        let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
 
         let allow_results = run_benign_allow_policy(&client, &url).await;
         all_results.extend(allow_results);

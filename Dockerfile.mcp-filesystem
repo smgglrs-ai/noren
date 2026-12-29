@@ -1,6 +1,6 @@
 # rust-mcp-filesystem container image
 #
-# Upstream MCP server for filesystem operations, managed by the navra
+# Upstream MCP server for filesystem operations, managed by the noren
 # gateway. Runs as a separate container or sidecar — never inside the
 # agent container.
 #
