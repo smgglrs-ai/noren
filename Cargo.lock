@@ -3950,6 +3950,7 @@ dependencies = [
  "futures-util",
  "navra-responses",
  "ndarray",
+ "openai-wire",
  "ort",
  "reqwest 0.13.4",
  "serde",
