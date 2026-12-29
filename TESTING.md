@@ -11,21 +11,26 @@ tests, and end-to-end tests that spawn a real server process.
 
 ### Required for e2e tests
 
-- **Ollama** — one e2e test (`v1_chat_completions_returns_openai_format`)
-  proxies a chat request through navra to Ollama. It auto-detects
-  the first available model. Any model works, including tiny ones:
+None. Every e2e test is network-free: the chat-completion proxy
+test (`v1_chat_completions_returns_openai_format`) wires its own
+in-process mock upstream (konro #1 Phase 2, S4 — it previously
+fell into an undeclared default proxy to a live localhost:11434
+model server, which made it pass only when one happened to be
+running). All unit, integration, and e2e tests pass offline.
 
-  ```bash
-  # Install
-  curl -fsSL https://ollama.com/install.sh | sh
+### Feature-gated surfaces (konro #1 Phase 2)
 
-  # Pull the smallest available model (~400 MB)
-  ollama pull qwen2.5:0.5b
-  ```
-
-  Without Ollama running, 11 of 12 e2e tests pass. Only the chat
-  completion proxy test requires it. All unit and integration tests
-  (2,800+) pass without Ollama.
+navra-server's cut-list integrations sit behind default-off
+cargo features — `voice`, `vision`, `tui`, `memory`, `rag` — and
+the benchmarks' memory/rag benches gate with `required-features`.
+The default (lean) build compiles the gateway exactly as if the
+gated crates were cut; each integration is one flag away
+(`cargo test -p navra-server --features voice,vision,tui,memory,rag`).
+Recorded deviations: navra-memory stays a required dependency
+(its audit log and sqlite session backend are load-bearing
+substrate for kept surfaces — flow audit, session persistence);
+the cognitive gate is deferred pending the persona-substrate
+design question (konro #1).
 
 ## Running tests
 

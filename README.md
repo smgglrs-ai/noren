@@ -43,7 +43,10 @@ navra gateway
     ├── Tool scanner (8 threat categories for upstream supply-chain defense)
     ├── Credential brokering (keyring/env — agents never see secrets)
     ├── Audit blackbox (SHA-256 hash chain, tamper-evident)
-    ├── Built-in modules (RAG, voice, vision, cognitive, memory)
+    ├── Built-in modules (RAG, voice, vision, cognitive, memory — the
+    │   cut-list integrations sit behind default-off cargo features
+    │   per the konro #1 Phase-2 posture ruling; `--features
+    │   voice,vision,memory,rag` restores each one flag away)
     ├── Upstream MCP aggregation (stdio, HTTP, SSE)
     ├── OpenAPI/Swagger-to-MCP bridge with OAuth
     └── Model proxy (OpenAI-compat /v1/chat/completions + /v1/messages)
@@ -260,12 +263,16 @@ navra-auth              (protocol)
 navra-safety-hooks      (auth)
 navra-memory            (protocol)
 navra-rag               (protocol + model + memory)
-navra-cognitive         (protocol + model)
-navra-core              (protocol + model + auth + safety + rag + cognitive)
-navra-agent             (protocol + model + auth + cognitive)
-navra-flow              (agent + core)
+navra-core              (protocol + model + auth + safety + rag)
 navra-server            (all crates)
 ```
+
+The agent runtime (navra-agent, navra-flow, navra-cognitive, the
+adapters) graduated to the [konro repo](https://github.com/smgglrs-ai/konro)
+(konro #1 step 3); navra-server consumes them as git dependencies.
+Within navra-server, the cut-list integrations (voice, vision, tui,
+memory tools, RAG) are feature-gated default-off — see TESTING.md
+for the gated battery.
 
 See [DESIGN.md](DESIGN.md) for the full crate table, dependency graph,
 and design decisions.
@@ -315,7 +322,7 @@ navra model serve      Start the standalone model server
 navra model pull       Download a model from the hub
 navra eval             Run evaluation benchmarks
 navra self-harness     Self-assessment harness
-navra tui              Terminal UI for session monitoring
+navra tui              Terminal UI for session monitoring (--features tui)
 navra demo             Interactive demo mode
 ```
 
