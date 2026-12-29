@@ -18,7 +18,7 @@ use std::sync::Arc;
 /// phases (tools, resources, transport) still need.
 pub(crate) struct ModuleOutputs {
     pub(crate) exec_module: Option<Arc<exec_tools::ExecState>>,
-    pub(crate) shared_chunk_store: Option<Arc<navra_rag::ChunkStore>>,
+    pub(crate) shared_chunk_store: crate::memory_tools::ChunkStoreRef,
     pub(crate) rag_context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>>,
     pub(crate) forge: konro_cognitive::ForgeService,
     pub(crate) embedding_model: Option<Arc<dyn navra_model::ModelBackend>>,
@@ -140,9 +140,12 @@ pub(crate) async fn wire_modules(
     }
 
     // --- RAG module ---
-    let mut shared_chunk_store: Option<Arc<navra_rag::ChunkStore>> = None;
+    #[cfg_attr(not(feature = "rag"), allow(unused_mut))]
+    let mut shared_chunk_store: crate::memory_tools::ChunkStoreRef = None;
+    #[cfg_attr(not(feature = "rag"), allow(unused_mut))]
     let mut rag_context_retriever: Option<Arc<dyn konro_agent::ContextRetriever>> = None;
 
+    #[cfg(feature = "rag")]
     if cfg.rag_enabled() {
         if let Some(ref model) = embedding_model {
             let rag_db_path = cfg.rag_db_path();

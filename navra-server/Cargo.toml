@@ -55,7 +55,7 @@ navra-model-runtime = { path = "../navra-model-runtime", features = ["openshell"
 navra-macros = { path = "../navra-macros" }
 navra-mcp = { path = "../navra-mcp", default-features = false }
 navra-protocol = { path = "../navra-protocol" }
-navra-rag = { path = "../navra-rag", default-features = false }
+navra-rag = { path = "../navra-rag", default-features = false, optional = true }
 navra-modal-vision = { path = "../navra-modal-vision", default-features = false, optional = true }
 navra-modal-voice = { path = "../navra-modal-voice", default-features = false, optional = true }
 navra-openapi = { path = "../navra-openapi", default-features = false }
@@ -110,6 +110,7 @@ onnx = [
     "navra-safety-hooks/onnx",
     "konro-agent/onnx", "konro-flow/onnx", "navra-memory/onnx", "navra-mcp/onnx",
     "navra-modal-vision?/onnx", "navra-modal-voice?/onnx", "navra-openapi/onnx",
+    "navra-rag?/onnx",
 ]
 ## Vision module. Behind a default-off feature per the konro #1
 ## Phase-2 posture ruling — same mechanics as voice: the crate
@@ -122,6 +123,18 @@ vision = ["dep:navra-modal-vision"]
 ## builds compile the gateway without the TUI crate exactly as if
 ## it were cut.
 tui = ["dep:navra-tui"]
+## Knowledge memory tools (memory_store/query/forget/purge, the
+## knowledge store, session distillation, sqlite chat-session
+## persistence). Behind a default-off feature per the konro #1
+## Phase-2 posture ruling. NOTE (the round's recorded deviation):
+## navra-memory stays a required dependency — its audit log and
+## sqlite session backend are load-bearing substrate for KEPT
+## surfaces (flow audit, session persistence); the feature gates
+## the memory-FEATURE integration only.
+memory = []
+## Retrieval-augmented generation module. Same mechanics: navra-rag
+## stays a workspace member; the integration is one flag away.
+rag = ["dep:navra-rag"]
 ## Voice module device I/O (cpal/ALSA). Behind a default-off feature
 ## per the konro #1 Phase-2 posture ruling (cut-crate integrations
 ## gated behind default-off features, crates stay members): the lean

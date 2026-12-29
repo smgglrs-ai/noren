@@ -1173,6 +1173,10 @@ pub(crate) fn attach_ui_routes(
 
     // --- Agentic chat routes (ReAct tool-use loop) ---
     let agent_api_router = if let Some(ref backend) = ui_chat_backend {
+        // Session persistence (konro #1 Phase 2): WorkingMemory
+        // (sqlite, cross-restart) with the `memory` feature; the lean
+        // ephemeral journal without it — the cut-crate counterfactual.
+        #[cfg(feature = "memory")]
         let memory_db = navra_memory::WorkingMemory::open(
             &dirs::data_dir()
                 .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
@@ -1182,6 +1186,8 @@ pub(crate) fn attach_ui_routes(
             tracing::warn!("Failed to open UI chat memory: {e}, using in-memory");
             navra_memory::WorkingMemory::open_memory().expect("in-memory WorkingMemory")
         });
+        #[cfg(not(feature = "memory"))]
+        let memory_db = crate::ui_agent::SessionJournal::open_memory().expect("ephemeral journal");
         let memory = Arc::new(crate::ui_agent::SharedMemory::new(memory_db));
 
         let agent_state = Arc::new(crate::ui_agent::AgentChatState {

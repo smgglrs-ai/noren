@@ -43,8 +43,10 @@ mod model_selection;
 mod network_discovery;
 mod plan_execute;
 mod policy_sync;
+#[cfg(feature = "rag")]
 mod rag_retriever;
 mod registry_tools;
+#[cfg(feature = "memory")]
 mod session_distillation;
 pub(crate) mod setup;
 mod team_tools;
@@ -1468,10 +1470,16 @@ async fn serve_inner(
         });
     }
 
-    // --- Knowledge memory tools ---
+    // --- Knowledge memory tools (konro #1 Phase 2: behind the
+    // default-off `memory` feature; the knowledge store + memory_*
+    // tools + pii_report are the memory-feature integration) ---
+    // pii_metrics is core-typed and feeds the transport/UI layer
+    // regardless of the memory gate.
     let pii_metrics: Option<Arc<navra_core::safety::PiiMetrics>> =
         Some(Arc::new(navra_core::safety::PiiMetrics::new()));
+    #[cfg(feature = "memory")]
     let pii_sanitizer = memory_tools::build_pii_sanitizer(cfg.memory_pii_filter());
+    #[cfg(feature = "memory")]
     if pii_sanitizer.is_some() {
         tracing::info!(
             profile = cfg.memory_pii_filter(),
@@ -1479,6 +1487,7 @@ async fn serve_inner(
         );
     }
 
+    #[cfg(feature = "memory")]
     let knowledge_store: Option<Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>> = {
         let kb_path = dirs::data_dir()
             .unwrap_or_else(|| std::path::PathBuf::from("."))
@@ -1498,6 +1507,7 @@ async fn serve_inner(
         }
     };
 
+    #[cfg(feature = "memory")]
     builder = setup::tools::wire_memory_tools(
         builder,
         &cfg,

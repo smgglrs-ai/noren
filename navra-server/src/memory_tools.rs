@@ -10,13 +10,26 @@
 //! by `[modules.memory] pii_filter` in config (default: "standard").
 
 use navra_core::protocol::ToolDefinition;
+#[cfg(not(feature = "memory"))]
+use navra_core::safety::FilterPipeline;
+#[cfg(feature = "memory")]
 use navra_core::safety::{
     ContextPoisoningFilter, FilterContext, FilterPipeline, PiiMetrics, TieredInjectionFilter,
 };
 use navra_protocol::compat::{CallToolResultExt, tool_input_schema};
+#[cfg(feature = "rag")]
 use navra_rag::ChunkStore;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+/// The RAG chunk-store handle threaded through the memory tools
+/// (konro #1 Phase 2): with the `rag` feature off there is no chunk
+/// store — the handle is a unit the wiring never inspects, and the
+/// cascade deletions vanish with their cfg.
+#[cfg(feature = "rag")]
+pub type ChunkStoreRef = Option<Arc<ChunkStore>>;
+#[cfg(not(feature = "rag"))]
+pub type ChunkStoreRef = Option<Arc<()>>;
 
 /// Type alias for an optional, shared PII filter pipeline.
 pub type PiiSanitizer = Option<Arc<FilterPipeline>>;
@@ -27,6 +40,7 @@ pub type PiiSanitizer = Option<Arc<FilterPipeline>>;
 /// Aligned with the RAG chunk drop threshold and the tag drop
 /// threshold: a lone dangerous-action match (0.6) drops the entry,
 /// persistence-only matches (0.5) pass.
+#[cfg(feature = "memory")]
 const MEMORY_QUERY_DROP_THRESHOLD: f32 = 0.6;
 
 /// Shared injection/poisoning scan pipeline for memory query
@@ -35,6 +49,7 @@ const MEMORY_QUERY_DROP_THRESHOLD: f32 = 0.6;
 /// entries carrying prompt-injection or context-poisoning payloads
 /// are dropped from query results rather than replayed into model
 /// context.
+#[cfg(feature = "memory")]
 fn memory_injection_pipeline() -> &'static FilterPipeline {
     static PIPELINE: std::sync::OnceLock<FilterPipeline> = std::sync::OnceLock::new();
     PIPELINE.get_or_init(|| {
@@ -48,6 +63,7 @@ fn memory_injection_pipeline() -> &'static FilterPipeline {
 /// Whether a stored entry carries injection/poisoning findings at or
 /// above the query drop threshold (title, content, and tags are all
 /// scanned).
+#[cfg(feature = "memory")]
 fn entry_has_injection(entry: &navra_memory::MemoryEntry) -> bool {
     let ctx = FilterContext {
         agent_name: "memory-query",
@@ -115,6 +131,7 @@ pub fn sanitize_for_storage_sync(content: &str, sanitizer: &PiiSanitizer) -> Str
     }
 }
 
+#[cfg(feature = "memory")]
 pub fn memory_store_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_store",
@@ -191,6 +208,7 @@ pub fn memory_store_def() -> ToolDefinition {
     )
 }
 
+#[cfg(feature = "memory")]
 pub fn memory_query_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_query",
@@ -281,6 +299,7 @@ pub fn is_elevated(permissions: &str) -> bool {
 /// `session_id` must match the caller's session, and `entity_id` /
 /// `process_id` scoping is rejected. Elevated callers may write to
 /// any scope.
+#[cfg(feature = "memory")]
 pub async fn handle_memory_store(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
@@ -422,6 +441,7 @@ pub async fn handle_memory_store(
 /// Permission sets allowed to query memory globally (across all
 /// sessions/teams) or to supply an explicit foreign scope. Any other
 /// caller is scoped to their session.
+#[cfg(feature = "memory")]
 const GLOBAL_MEMORY_QUERY_PERMISSIONS: &[&str] = ELEVATED_PERMISSIONS;
 
 /// Handle memory_query with caller scoping.
@@ -435,6 +455,7 @@ const GLOBAL_MEMORY_QUERY_PERMISSIONS: &[&str] = ELEVATED_PERMISSIONS;
 /// - A global query (no scope, explicit `"global": true`) requires
 ///   the caller's permission set to be in
 ///   [`GLOBAL_MEMORY_QUERY_PERMISSIONS`].
+#[cfg(feature = "memory")]
 pub async fn handle_memory_query_scoped(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
@@ -577,10 +598,11 @@ async fn handle_memory_query_inner(
 /// When a `ChunkStore` is provided, also deletes any embedding vectors
 /// associated with the entry's ID to prevent PII leakage through
 /// vector search.
+#[cfg(feature = "memory")]
 pub async fn handle_memory_forget(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
-    chunk_store: Option<Arc<ChunkStore>>,
+    chunk_store: ChunkStoreRef,
     ctx: Option<&navra_auth::auth::CallContext>,
 ) -> navra_core::protocol::CallToolResult {
     use navra_core::protocol::CallToolResult;
@@ -657,6 +679,7 @@ pub fn content_has_pii(content: &str, sanitizer: &PiiSanitizer) -> bool {
     !pipeline.scan_sync(content, &ctx).is_empty()
 }
 
+#[cfg(feature = "memory")]
 pub fn memory_purge_pii_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_purge_pii",
@@ -705,11 +728,12 @@ pub fn memory_purge_pii_def() -> ToolDefinition {
 /// When `action` is `"delete"` and a `ChunkStore` is provided, also
 /// deletes embedding vectors associated with each purged entry to
 /// prevent PII leakage through vector search.
+#[cfg(feature = "memory")]
 pub async fn handle_memory_purge_pii(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
     sanitizer: PiiSanitizer,
-    chunk_store: Option<Arc<ChunkStore>>,
+    chunk_store: ChunkStoreRef,
     ctx: Option<&navra_auth::auth::CallContext>,
 ) -> navra_core::protocol::CallToolResult {
     use navra_core::protocol::CallToolResult;
@@ -831,6 +855,7 @@ pub async fn handle_memory_purge_pii(
     CallToolResult::text(result.to_string())
 }
 
+#[cfg(feature = "memory")]
 pub fn memory_forget_by_content_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_forget_by_content",
@@ -871,10 +896,11 @@ pub fn memory_forget_by_content_def() -> ToolDefinition {
 /// When `confirm` is true and a `ChunkStore` is provided, also
 /// deletes embedding vectors associated with deleted entries and
 /// any chunks whose content matches the query string.
+#[cfg(feature = "memory")]
 pub async fn handle_memory_forget_by_content(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
-    chunk_store: Option<Arc<ChunkStore>>,
+    chunk_store: ChunkStoreRef,
     ctx: Option<&navra_auth::auth::CallContext>,
 ) -> navra_core::protocol::CallToolResult {
     use navra_core::protocol::CallToolResult;
@@ -963,6 +989,7 @@ pub async fn handle_memory_forget_by_content(
     )
 }
 
+#[cfg(feature = "memory")]
 pub fn memory_forget_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_forget",
@@ -983,6 +1010,7 @@ pub fn memory_forget_def() -> ToolDefinition {
 /// Cascade-delete chunks by source ID from the chunk store.
 ///
 /// Returns the number of chunks deleted, or 0 if no chunk store is available.
+#[cfg(feature = "rag")]
 fn cascade_delete_source(chunk_store: &Option<Arc<ChunkStore>>, source_id: &str) -> usize {
     if let Some(cs) = chunk_store {
         match cs.delete_by_source(source_id) {
@@ -1009,6 +1037,7 @@ fn cascade_delete_source(chunk_store: &Option<Arc<ChunkStore>>, source_id: &str)
 /// Cascade-delete chunks by content match from the chunk store.
 ///
 /// Returns the number of chunks deleted, or 0 if no chunk store is available.
+#[cfg(feature = "rag")]
 fn cascade_delete_content(chunk_store: &Option<Arc<ChunkStore>>, query: &str) -> usize {
     if let Some(cs) = chunk_store {
         match cs.delete_by_content_match(query) {
@@ -1030,6 +1059,7 @@ fn cascade_delete_content(chunk_store: &Option<Arc<ChunkStore>>, query: &str) ->
 
 // --- pii_report tool ---
 
+#[cfg(feature = "memory")]
 pub fn pii_report_def() -> ToolDefinition {
     ToolDefinition::new(
         "pii_report",
@@ -1042,6 +1072,7 @@ pub fn pii_report_def() -> ToolDefinition {
 }
 
 /// Handle pii_report tool call.
+#[cfg(feature = "memory")]
 pub async fn handle_pii_report(
     _args: serde_json::Value,
     ks: Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
@@ -1087,6 +1118,7 @@ pub async fn handle_pii_report(
 
 // --- memory_consent tool ---
 
+#[cfg(feature = "memory")]
 pub fn memory_consent_def() -> ToolDefinition {
     ToolDefinition::new(
         "memory_consent",
@@ -1132,6 +1164,7 @@ pub fn memory_consent_def() -> ToolDefinition {
 /// - `set`/`get` require the target entry to be in the caller's own
 ///   session (cross-session consent changes need elevation),
 /// - `list` only returns entries in the caller's session.
+#[cfg(feature = "memory")]
 pub async fn handle_memory_consent(
     args: serde_json::Value,
     ks: Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
@@ -1270,7 +1303,7 @@ pub async fn handle_memory_consent(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "memory", feature = "rag"))]
 mod tests {
     use super::*;
 

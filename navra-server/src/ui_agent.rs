@@ -13,20 +13,146 @@ use axum::response::IntoResponse;
 use konro_agent::{McpClient, ToolLoopConfig};
 use konro_cognitive::ForgeService;
 use navra_core::McpServer;
+#[cfg(feature = "memory")]
 use navra_memory::{Message, Role, Turn, WorkingMemory};
 use navra_model::ModelBackend;
 use navra_protocol::truncate_str;
 
-/// Thread-safe wrapper around WorkingMemory.
+/// The chat agent's session persistence (konro #1 Phase 2, the
+/// `memory` feature gate): navra-memory's WorkingMemory when the
+/// feature is on; otherwise a lean in-memory journal — exactly the
+/// counterfactual of a cut navra-memory crate (sessions live for the
+/// process lifetime, no cross-restart persistence).
+#[cfg(feature = "memory")]
+pub(crate) type SessionJournal = WorkingMemory;
+#[cfg(not(feature = "memory"))]
+pub(crate) use lean_journal::{EphemeralJournal as SessionJournal, Message, Role, Turn};
+
+/// Lean in-memory session journal for builds without the `memory`
+/// feature. Mirrors the exact WorkingMemory surface ui_agent
+/// consumes (open_memory, add_turn, turn_count, clear_session,
+/// list_sessions, get_session_turns) so the feature gate is a type
+/// seam, not a code fork.
+#[cfg(not(feature = "memory"))]
+mod lean_journal {
+    use std::collections::HashMap;
+    use std::fmt;
+    use std::sync::Mutex;
+
+    #[derive(Debug, Clone)]
+    pub(crate) enum Role {
+        System,
+        User,
+        Assistant,
+        Tool,
+    }
+
+    impl Role {
+        pub(crate) fn as_str(&self) -> &'static str {
+            match self {
+                Self::System => "system",
+                Self::User => "user",
+                Self::Assistant => "assistant",
+                Self::Tool => "tool",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone)]
+    pub(crate) struct Message {
+        pub role: Role,
+        pub content: String,
+        pub timestamp: i64,
+        pub metadata: Option<String>,
+    }
+
+    #[derive(Debug, Clone)]
+    pub(crate) struct Turn {
+        pub turn_id: String,
+        pub session_id: String,
+        pub agent: String,
+        pub messages: Vec<Message>,
+        pub created_at: i64,
+        pub fork_id: Option<String>,
+        pub parent_fork: Option<String>,
+    }
+
+    /// The journal never fails: every operation is an in-memory
+    /// map access. The error type exists to match WorkingMemory's
+    /// Result-shaped surface.
+    #[derive(Debug)]
+    pub(crate) struct JournalError;
+
+    impl fmt::Display for JournalError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "ephemeral journal error")
+        }
+    }
+
+    #[derive(Default)]
+    pub(crate) struct EphemeralJournal {
+        sessions: Mutex<HashMap<String, Vec<Turn>>>,
+    }
+
+    impl EphemeralJournal {
+        pub(crate) fn open_memory() -> Result<Self, JournalError> {
+            Ok(Self::default())
+        }
+
+        pub(crate) fn add_turn(&self, turn: &Turn) -> Result<(), JournalError> {
+            let mut sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            sessions
+                .entry(turn.session_id.clone())
+                .or_default()
+                .push(turn.clone());
+            Ok(())
+        }
+
+        pub(crate) fn turn_count(&self, session_id: &str) -> Result<usize, JournalError> {
+            let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            Ok(sessions.get(session_id).map_or(0, Vec::len))
+        }
+
+        pub(crate) fn clear_session(&self, session_id: &str) -> Result<(), JournalError> {
+            let mut sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            sessions.remove(session_id);
+            Ok(())
+        }
+
+        /// (session_id, turn_count, created_at, last_turn_at) —
+        /// WorkingMemory's tuple shape.
+        pub(crate) fn list_sessions(&self) -> Result<Vec<(String, usize, i64, i64)>, JournalError> {
+            let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            Ok(sessions
+                .iter()
+                .map(|(id, turns)| {
+                    let created = turns.first().map_or(0, |t| t.created_at);
+                    let last = turns.last().map_or(0, |t| t.created_at);
+                    (id.clone(), turns.len(), created, last)
+                })
+                .collect())
+        }
+
+        pub(crate) fn get_session_turns(
+            &self,
+            session_id: &str,
+        ) -> Result<Vec<Turn>, JournalError> {
+            let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            Ok(sessions.get(session_id).cloned().unwrap_or_default())
+        }
+    }
+}
+
+/// Thread-safe wrapper around the session journal.
 ///
 /// rusqlite::Connection is !Send, so we wrap the entire WorkingMemory
 /// in a std::sync::Mutex and access it via spawn_blocking.
 pub(crate) struct SharedMemory {
-    inner: std::sync::Mutex<WorkingMemory>,
+    inner: std::sync::Mutex<SessionJournal>,
 }
 
 impl SharedMemory {
-    pub fn new(memory: WorkingMemory) -> Self {
+    pub fn new(memory: SessionJournal) -> Self {
         Self {
             inner: std::sync::Mutex::new(memory),
         }
@@ -34,7 +160,7 @@ impl SharedMemory {
 
     pub fn with<F, R>(&self, f: F) -> R
     where
-        F: FnOnce(&WorkingMemory) -> R,
+        F: FnOnce(&SessionJournal) -> R,
     {
         let mem = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         f(&mem)
@@ -448,8 +574,8 @@ pub(crate) async fn handle_delete_session(
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// List distinct session IDs from working memory.
-fn list_sessions_from_memory(memory: &WorkingMemory) -> Vec<SessionInfo> {
+/// List distinct session IDs from the session journal.
+fn list_sessions_from_memory(memory: &SessionJournal) -> Vec<SessionInfo> {
     match memory.list_sessions() {
         Ok(sessions) => sessions
             .into_iter()
@@ -555,7 +681,7 @@ mod tests {
         let server = Arc::new(navra_core::McpServer::builder().allow_anonymous().build());
         let model = Arc::new(StubBackend) as Arc<dyn ModelBackend>;
         let forge = Arc::new(ForgeService::empty());
-        let memory = Arc::new(SharedMemory::new(WorkingMemory::open_memory().unwrap()));
+        let memory = Arc::new(SharedMemory::new(SessionJournal::open_memory().unwrap()));
 
         Arc::new(AgentChatState {
             server,

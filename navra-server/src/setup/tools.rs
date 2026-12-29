@@ -943,12 +943,14 @@ pub(crate) async fn wire_team_tools(
     )
 }
 
-/// Register memory tools (memory_store, memory_query, memory_forget, etc.).
+/// Register memory tools (memory_store, memory_query, memory_forget, etc.)
+/// (konro #1 Phase 2: behind the default-off `memory` feature).
+#[cfg(feature = "memory")]
 pub(crate) fn wire_memory_tools(
     mut builder: navra_core::McpServerBuilder,
     cfg: &config::Config,
     knowledge_store: &Option<Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>>,
-    shared_chunk_store: &Option<Arc<navra_rag::ChunkStore>>,
+    shared_chunk_store: &crate::memory_tools::ChunkStoreRef,
     pii_sanitizer: &Option<Arc<navra_core::safety::FilterPipeline>>,
     pii_metrics: &Option<Arc<navra_core::safety::PiiMetrics>>,
 ) -> navra_core::McpServerBuilder {

@@ -11,7 +11,10 @@ pub struct ModulesConfig {
     /// Git repository operations module.
     #[serde(default)]
     pub git: Option<GitModuleConfig>,
-    /// Retrieval-augmented generation module.
+    /// Retrieval-augmented generation module. Behind the default-off
+    /// `rag` feature per the konro #1 Phase-2 posture ruling; lean builds
+    /// ignore a `[modules.rag]` section exactly as if the crate were cut.
+    #[cfg(feature = "rag")]
     #[serde(default)]
     pub rag: Option<RagModuleConfig>,
     /// Voice I/O module (ASR + TTS). Behind the default-off `voice`
@@ -135,6 +138,7 @@ fn default_vision_model() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg(feature = "rag")]
 pub struct RagModuleConfig {
     /// Enable the RAG module. Default: true.
     #[serde(default = "super::default_true")]
@@ -156,14 +160,17 @@ pub struct RagModuleConfig {
     pub query_cache_max_entries: usize,
 }
 
+#[cfg(feature = "rag")]
 fn default_query_cache_ttl_secs() -> u64 {
     300
 }
 
+#[cfg(feature = "rag")]
 fn default_query_cache_max_entries() -> usize {
     1000
 }
 
+#[cfg(feature = "rag")]
 pub(super) fn default_rag_db_path() -> String {
     dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))

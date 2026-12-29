@@ -302,6 +302,7 @@ impl Config {
             .unwrap_or(false)
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_enabled(&self) -> bool {
         self.modules
             .rag
@@ -406,6 +407,7 @@ impl Config {
             .unwrap_or_else(|| default_pii_model_dir("pii-ner-multilingual"))
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_db_path(&self) -> String {
         self.modules
             .rag
@@ -414,6 +416,7 @@ impl Config {
             .unwrap_or_else(modules::default_rag_db_path)
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_reranker_model_path(&self) -> Option<String> {
         self.modules
             .rag
@@ -421,6 +424,7 @@ impl Config {
             .and_then(|r| r.reranker_model_path.clone())
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_reranker_tokenizer_path(&self) -> Option<String> {
         self.modules
             .rag
@@ -428,6 +432,7 @@ impl Config {
             .and_then(|r| r.reranker_tokenizer_path.clone())
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_query_cache_ttl_secs(&self) -> u64 {
         self.modules
             .rag
@@ -436,6 +441,7 @@ impl Config {
             .unwrap_or(300)
     }
 
+    #[cfg(feature = "rag")]
     pub fn rag_query_cache_max_entries(&self) -> usize {
         self.modules
             .rag
