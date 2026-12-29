@@ -109,7 +109,7 @@ onnx = [
     "navra-core/onnx", "navra-rag/onnx", "navra-model/onnx", "navra-model-server/onnx",
     "navra-safety-hooks/onnx",
     "konro-agent/onnx", "konro-flow/onnx", "navra-memory/onnx", "navra-mcp/onnx",
-    "navra-modal-vision/onnx?", "navra-modal-voice/onnx?", "navra-openapi/onnx",
+    "navra-modal-vision?/onnx", "navra-modal-voice?/onnx", "navra-openapi/onnx",
 ]
 ## Vision module. Behind a default-off feature per the konro #1
 ## Phase-2 posture ruling — same mechanics as voice: the crate
@@ -121,7 +121,7 @@ vision = ["dep:navra-modal-vision"]
 ## gated behind default-off features, crates stay members): the lean
 ## default build compiles the gateway exactly as if the crate were
 ## cut; `--features voice` restores the desktop integration one flag
-## away. The weak `navra-modal-voice/onnx?` keeps onnx propagation
+## away. The weak `navra-modal-voice?/onnx` keeps onnx propagation
 ## off unless voice is enabled.
 voice = ["dep:navra-modal-voice", "navra-modal-voice/audio"]
 cedar = ["navra-core/cedar"]
