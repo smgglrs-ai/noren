@@ -133,6 +133,10 @@ operations = ["read", "write", "list", "search", "store", "scan"]
 /// Initialize an MCP session, return the session ID.
 /// In stateless mode (2026-07-28 default), no session header is returned;
 /// a placeholder is used since stateless dispatch ignores it.
+// cfg: the only callers are the memory-feature tests below — ungated,
+// the default-feature compile sees these as dead code (the org#10
+// round's finding).
+#[cfg(feature = "memory")]
 async fn init_session(client: &reqwest::Client, url: &str) -> String {
     let resp = client
         .post(format!("{url}/mcp"))
@@ -158,6 +162,7 @@ async fn init_session(client: &reqwest::Client, url: &str) -> String {
 }
 
 /// Call an MCP tool, return the JSON-RPC response.
+#[cfg(feature = "memory")]
 async fn call_tool(
     client: &reqwest::Client,
     url: &str,
