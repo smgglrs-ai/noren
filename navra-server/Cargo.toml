@@ -56,7 +56,7 @@ navra-macros = { path = "../navra-macros" }
 navra-mcp = { path = "../navra-mcp", default-features = false }
 navra-protocol = { path = "../navra-protocol" }
 navra-rag = { path = "../navra-rag", default-features = false }
-navra-modal-vision = { path = "../navra-modal-vision", default-features = false }
+navra-modal-vision = { path = "../navra-modal-vision", default-features = false, optional = true }
 navra-modal-voice = { path = "../navra-modal-voice", default-features = false, optional = true }
 navra-openapi = { path = "../navra-openapi", default-features = false }
 navra-tui = { path = "../navra-tui" }
@@ -109,8 +109,13 @@ onnx = [
     "navra-core/onnx", "navra-rag/onnx", "navra-model/onnx", "navra-model-server/onnx",
     "navra-safety-hooks/onnx",
     "konro-agent/onnx", "konro-flow/onnx", "navra-memory/onnx", "navra-mcp/onnx",
-    "navra-modal-vision/onnx", "navra-modal-voice/onnx?", "navra-openapi/onnx",
+    "navra-modal-vision/onnx?", "navra-modal-voice/onnx?", "navra-openapi/onnx",
 ]
+## Vision module. Behind a default-off feature per the konro #1
+## Phase-2 posture ruling — same mechanics as voice: the crate
+## stays a member, the integration is one flag away, lean default
+## builds compile as if it were cut.
+vision = ["dep:navra-modal-vision"]
 ## Voice module device I/O (cpal/ALSA). Behind a default-off feature
 ## per the konro #1 Phase-2 posture ruling (cut-crate integrations
 ## gated behind default-off features, crates stay members): the lean

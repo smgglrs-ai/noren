@@ -21,7 +21,11 @@ pub struct ModulesConfig {
     #[cfg(feature = "voice")]
     #[serde(default)]
     pub voice: Option<VoiceModuleConfig>,
-    /// Vision/image analysis module.
+    /// Vision/image analysis module. Behind the default-off `vision`
+    /// feature per the konro #1 Phase-2 posture ruling; lean builds
+    /// ignore a `[modules.vision]` section exactly as if the crate
+    /// were cut.
+    #[cfg(feature = "vision")]
     #[serde(default)]
     pub vision: Option<VisionModuleConfig>,
     /// MCP server registry and discovery module.
@@ -115,6 +119,7 @@ pub struct GitModuleConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg(feature = "vision")]
 pub struct VisionModuleConfig {
     /// Enable the vision module. Default: true.
     #[serde(default = "super::default_true")]
@@ -124,6 +129,7 @@ pub struct VisionModuleConfig {
     pub model: String,
 }
 
+#[cfg(feature = "vision")]
 fn default_vision_model() -> String {
     "vision".to_string()
 }

@@ -319,6 +319,7 @@ impl Config {
             .unwrap_or(false)
     }
 
+    #[cfg(feature = "vision")]
     pub fn vision_enabled(&self) -> bool {
         self.modules
             .vision
