@@ -1,6 +1,6 @@
 id: NAVRA-176
 title: "Konro graduation step 3: the move + the shrink"
-status: in_progress  # the MOVE half landed 2026-12-28 (noren main @ 08df0532); the shrink half remains
+status: in_progress  # MOVE landed 2026-12-28; the shrink's S1-S6 landed 2026-12-29 (noren main @ 55f351f7) — S2-cognitive + S2-model-runtime/model-server deferred with recorded design questions; the pentest (S7) follows against the shrunk tree
 priority: high
 effort: dry-run done (2026-12-26); flip ~1d + shrink 2-4d
 depends_on: []
