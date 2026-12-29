@@ -88,7 +88,7 @@ jobs:
           cargo build -p navra-server --bin navra
           # Diagnostics for the spawn path (the harness joins current_exe's
           # grandparent with "navra"): prove where the bin landed.
-          echo "CARGO_MANIFEST_DIR=$CARGO_MANIFEST_DIR PWD=$PWD"
+          echo "PWD=$PWD"
           ls -la target/debug/navra || echo "target/debug/navra MISSING"
           find target -maxdepth 3 -name navra -type f 2>/dev/null | head -3
           file target/debug/navra 2>/dev/null || true
