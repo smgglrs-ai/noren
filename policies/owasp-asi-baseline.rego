@@ -4,13 +4,13 @@
 #
 #   [permissions.default]
 #   opa_policies = "policies/owasp-asi-baseline.rego"
-#   opa_package = "navra.authz"
+#   opa_package = "noren.authz"
 #
 # Semantics: Cedar uses default-deny with forbid-wins-over-permit.
 # This Rego policy mirrors that: `deny` is true when any forbid rule
 # matches OR when no allow rule matches (default-deny).
 
-package navra.authz
+package noren.authz
 
 import rego.v1
 
@@ -129,7 +129,7 @@ deny if {
 
 # Upstream tool calls (dispatched as "upstream_tool_call" under
 # cedar_action_version = 2, with input.tool_name carrying the concrete
-# tool). Permitted under trust-on-first-use, navra's upstream trust
+# tool). Permitted under trust-on-first-use, noren's upstream trust
 # model; the ASI01/ASI10 deny rules above still apply.
 allow if {
     input.action == "upstream_tool_call"
