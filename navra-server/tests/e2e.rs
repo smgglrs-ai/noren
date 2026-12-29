@@ -383,7 +383,7 @@ async fn v1_chat_completions_returns_openai_format() {
     let resp = client
         .post(format!("{url}/v1/chat/completions"))
         .json(&serde_json::json!({
-            "model": "qwen3:8b",
+            "model": "qwen",
             "messages": [{"role": "user", "content": "say hello in one word"}],
             "max_tokens": 5
         }))
