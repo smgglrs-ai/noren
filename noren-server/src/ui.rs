@@ -364,7 +364,7 @@ pub(crate) fn attach_ui_routes(
                             }
                         };
                         let sandbox = headers
-                            .get("x-noren-sandbox")
+                            .get("x-navra-sandbox")
                             .and_then(|v| v.to_str().ok());
                         match api.task_for(agent.did.as_deref(), sandbox) {
                             Ok(spec) => axum::Json(spec).into_response(),
@@ -3309,7 +3309,7 @@ mod tests {
             builder = builder.header("authorization", format!("Bearer {t}"));
         }
         if let Some(s) = sandbox {
-            builder = builder.header("x-noren-sandbox", s);
+            builder = builder.header("x-navra-sandbox", s);
         }
         let req = match body {
             Some(b) => builder
