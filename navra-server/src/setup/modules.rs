@@ -234,7 +234,9 @@ pub(crate) async fn wire_modules(
         }
     }
 
-    // --- Voice module ---
+    // --- Voice module (konro #1 Phase 2: behind the default-off
+    // `voice` feature — the cut-crate integration, one flag away) ---
+    #[cfg(feature = "voice")]
     if let Some(voice_cfg) = cfg.modules.voice.as_ref().filter(|_| cfg.voice_enabled()) {
         let asr = models.get(&voice_cfg.asr_model).cloned();
         let tts = models.get(&voice_cfg.tts_model).cloned();
@@ -274,7 +276,9 @@ pub(crate) async fn wire_modules(
         }
     }
 
-    // --- Vision module ---
+    // --- Vision module (konro #1 Phase 2: behind the default-off
+    // `vision` feature — the cut-crate integration, one flag away) ---
+    #[cfg(feature = "vision")]
     if let Some(vision_cfg) = cfg.modules.vision.as_ref().filter(|_| cfg.vision_enabled()) {
         if let Some(vision_model) = models.get(&vision_cfg.model).cloned() {
             let vision = navra_modal_vision::VisionModule::new(vision_model, perm_engine.clone());

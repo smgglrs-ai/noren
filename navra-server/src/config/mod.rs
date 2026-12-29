@@ -310,6 +310,7 @@ impl Config {
             .unwrap_or(false)
     }
 
+    #[cfg(feature = "voice")]
     pub fn voice_enabled(&self) -> bool {
         self.modules
             .voice
@@ -318,6 +319,7 @@ impl Config {
             .unwrap_or(false)
     }
 
+    #[cfg(feature = "vision")]
     pub fn vision_enabled(&self) -> bool {
         self.modules
             .vision
