@@ -111,6 +111,29 @@ enabled = true
 operations = ["read", "write", "list", "search", "store", "scan"]
 "#;
 
+/// Config for the chat-completions proxy test: the model's base_url
+/// points at an in-test mock upstream (konro #1 Phase 2, S4 — the test
+/// previously fell into the handler's undeclared default proxy to
+/// localhost:11434, passing only when a live model server happened to
+/// listen there).
+const CHAT_UPSTREAM_CONFIG: &str = r#"
+cognitive_core = "cognitive_core"
+
+[server]
+tcp = "127.0.0.1:{port}"
+
+[modules.file]
+enabled = false
+
+[models.qwen]
+task = "chat"
+model_name = "qwen3:8b"
+base_url = "http://127.0.0.1:{upstream_port}"
+
+[permissions.readonly]
+operations = ["read", "write", "list", "search", "store", "scan"]
+"#;
+
 /// Initialize an MCP session, return the session ID.
 /// In stateless mode (2026-07-28 default), no session header is returned;
 /// a placeholder is used since stateless dispatch ignores it.
@@ -325,7 +348,36 @@ async fn mcp_full_session_list_tools() {
 
 #[tokio::test]
 async fn v1_chat_completions_returns_openai_format() {
-    let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
+    // In-test mock upstream (S4): the v1 handler always proxies; a model
+    // entry with base_url routes the proxy deterministically instead of
+    // the localhost:11434 default the request used to fall into.
+    let mock = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream_port = mock.local_addr().unwrap().port();
+    let app = axum::Router::new().route(
+        "/v1/chat/completions",
+        axum::routing::post(
+            |axum::Json(body): axum::Json<serde_json::Value>| async move {
+                let served = body["model"].as_str().unwrap_or("unknown").to_string();
+                axum::Json(serde_json::json!({
+                    "id": "chatcmpl_mock",
+                    "object": "chat.completion",
+                    "model": served,
+                    "choices": [{
+                        "index": 0,
+                        "message": {"role": "assistant", "content": format!("served:{served}")},
+                        "finish_reason": "stop"
+                    }],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                }))
+            },
+        ),
+    );
+    tokio::spawn(async move {
+        let _ = axum::serve(mock, app).await;
+    });
+
+    let config = CHAT_UPSTREAM_CONFIG.replace("{upstream_port}", &upstream_port.to_string());
+    let (mut child, _port, url, _data_dir) = spawn_navra(&config).await;
     let client = reqwest::Client::new();
 
     let resp = client
@@ -468,6 +520,7 @@ async fn tool_call_recorded_in_blackbox() {
 
 // --- Memory Tool Tests ---
 
+#[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_store_and_query_roundtrip() {
     let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
@@ -538,6 +591,7 @@ async fn memory_store_and_query_roundtrip() {
     child.kill().await.ok();
 }
 
+#[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_store_query_forget_lifecycle() {
     let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
@@ -609,6 +663,7 @@ async fn memory_store_query_forget_lifecycle() {
     child.kill().await.ok();
 }
 
+#[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_query_with_kind_filter() {
     let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
@@ -697,6 +752,7 @@ async fn memory_forget_nonexistent_returns_error() {
     child.kill().await.ok();
 }
 
+#[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_tools_visible_in_tools_list() {
     let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
