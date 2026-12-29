@@ -3,4 +3,4 @@ source: noren-tui/src/widgets/header.rs
 assertion_line: 110
 expression: out
 ---
- noren v? |  disconnected
+ navra v? |  disconnected

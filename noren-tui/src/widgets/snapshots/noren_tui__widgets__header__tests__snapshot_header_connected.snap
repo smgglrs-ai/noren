@@ -3,4 +3,4 @@ source: noren-tui/src/widgets/header.rs
 assertion_line: 124
 expression: out
 ---
- noren v0.3.0 |  connected
+ navra v0.3.0 |  connected
