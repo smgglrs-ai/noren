@@ -1,5 +1,108 @@
 # noren status
 
+## 2026-12-29 — konro #1 Phase 2: the shrink lands (S1-S6, the feature-gate posture)
+
+Master-authorized per the 2026-12-29 owner decision recorded on
+konro #1 (the 2026-12-28 feature-gate posture ruling: cut-crate
+integrations behind default-off features, crates stay members,
+lean default builds compile the gateway exactly as if the crate
+were cut; the ui/react stubs remain deletions). Executed as
+per-crate rounds on fishtank per AGENTS.md rule 0; the round
+record with per-crate SHAs + the batteries: konro #1's checklist
+comments. This entry is the noren-side narrative.
+
+**The rounds (noren main `7facdc7d` → `d4bee66a`):**
+
+1. **The tag-pin repair + the model-hub v0.1.1 repoint**
+   (`a158a976`): org #4's rung-1 merge landed `openai-wire
+   tag = "v0.1.1"` — a tag that does not exist on the repo (only
+   v0.1.0; its own lock pins v0.1.0#4c90b50) — fresh resolution
+   failed with `failed to find tag v0.1.1` (CI passed on a stale
+   ~/.cargo/git cache; reproduced on a clean one). The repair
+   aligns the manifest with the existing tag + the frozen lock;
+   root-caused on org #4. The model-hub repoint (both consumers)
+   carries S1's OCI registry-2 manifest-template fixes
+   (model-hub @ v0.1.1, CI green there).
+
+2. **voice + vision + tui gates** (`20d4dd2b`, `1bd88923`):
+   default-off features; deps optional; the weak-dep onnx
+   propagation (`dep?/onnx` — the battery caught the
+   first-attempt syntax); config keys + structs + helpers
+   gated; `[modules.voice|vision]` sections are ignored in lean
+   builds exactly as the cut counterfactual; `navra tui` exists
+   only with `--features tui`. Battery: lean (174-crate check)
+   + both-ways compile; units 533→531 (the gated tui tests).
+
+3. **The ui/react deletions** (`1bd88923`): navra-ui (3,188
+   tracked files ~86 MB incl. committed node_modules) +
+   navra-react (57 files) — verified inert BEFORE deletion (no
+   Rust/workspace/CI/justfile/Dockerfile/build.rs references;
+   the served UI is the tracked navra-server/ui-dist assets,
+   untouched). org #10 R7's cheapest large win.
+
+4. **memory + rag gates** (`4f9cdb2c`→`98abf02a`): the deep
+   edge. `memory = []` (pure switch), `rag = ["dep:navra-rag"]`.
+   Gated: the memory_* knowledge tools + knowledge store +
+   session distillation (discovered DEAD — declared, never
+   called) + the chat agent's sqlite persistence (lean builds
+   get a lean ephemeral journal mirroring the consumed surface)
+   + the RAG wiring + rag_retriever + the `[modules.rag]` keys.
+   The chunk-store interlock resolved via a cfg'd ChunkStoreRef
+   alias; every feature combination compiles (lean / full /
+   memory-only / rag-only). **The recorded substrate deviation:**
+   navra-memory stays required — its AuditLog (flow audit, run
+   summaries, gpu samples) and SqliteSessionBackend (session
+   persistence) are load-bearing for KEPT surfaces; the audit
+   seam's rehoming is follow-up debt. The battery's compile
+   findings fixed en route (expression-position cfg, an ungated
+   inner handler, FilterContext's ungated sanitizer helpers,
+   lean dead-code falls).
+
+5. **S3 benchmarks** (`4e979a96`): memory_temporal/embedding_retrieval
+   behind required-features (cargo forbids optional dev-deps; the
+   targets skip without their feature). security_overhead keeps
+   the auth/model/core/safety-hooks coverage.
+
+6. **S4 the un-exclusion** (`7af2e6ea`→`55f351f7`): the Check
+   job's `--exclude navra-server` is GONE; the guarded runner
+   replaces it (serialized binaries, --test-threads=1, cleanup,
+   >10-process watchdog — `just test-server-guarded` ported to
+   CI). The exclusion hid TWO 11434-class flakes — fixed at the
+   root with in-test mock upstreams at BOTH the unit and e2e
+   levels; all e2e now network-free. The four memory e2e tests
+   cfg-gate with the memory feature. **The full serialized
+   battery: units 474/0, e2e 8/0, adversarial_eval 40/0,
+   ifc_benchmark_e2e 2/0, openshell_integration 7/0, and the
+   gated e2e (memory) 12/0.**
+
+7. **S5 the Kani drift gate** (`7af2e6ea`): stay-set 102 (the
+   plan's 106 corrected by org #6 — the model-hub's 4 harnesses
+   left with the crate), gated-set 32 (kv-cache 16 → tempura's
+   accounting at its landing; memory 5 + modal-voice 3 +
+   model-runtime 6 + rag 2). Bump ONLY with a recorded
+   justification on konro #1.
+
+8. **S6 the register pass** (`addd8f5d`): README's dependency
+   table drops the flip-moved crates; TESTING.md's Ollama
+   prerequisite section is empty by design (the 11434 history)
+   + the feature-gated-surfaces section with the deviations.
+
+**Deferred with reasons (fail-closed, per the design-review-first
+law):** S2-cognitive (persona substrate across 11 files —
+persona-gated dispatch is the security model; a lean persona-less
+gateway is an owner design question, recorded with a
+recommendation on konro #1); S2-model-runtime/model-server (the
+embedded-feature edges, same substrate class — agent spawning's
+model layer). S7 (the agentic pentest) is NOT this round per the
+ruling — it follows against the shrunk tree.
+
+**Known-red surfaces unchanged:** the navra-server image Trivy
+CVE class (every main push since 2026-12-25; noren #6/#9's), the
+zbus-6 migration (noren #9). The shrink does not touch them.
+
+Cross-refs: konro #1 (the round comments), noren #3 (the MOVE
+disposition), org #6 (model-hub extraction), org #10 (R7/V16/R5).
+
 ## 2026-12-29 — org #4 rung 1: navra-model-server ports onto openai-wire (strict typing lands)
 
 The staged, reviewed port patch (openai-wire commit `36cad5a`,
