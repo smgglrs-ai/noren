@@ -2623,19 +2623,31 @@ mod tests {
 
     #[tokio::test]
     async fn v1_chat_completions_returns_openai_format() {
-        let router = build_test_router();
+        // The v1 handler always proxies to an upstream (a model entry's
+        // base_url/port, else the localhost:11434 default — an undeclared
+        // external dependency this test used to lean on; it passed Dec 26
+        // only because a live model server happened to listen there). The
+        // fix per the flip record: wire the mock upstream the way its
+        // siblings do, on the stub model's base_url.
+        let mock_url = spawn_mock_upstream().await;
+        let mut cfg = test_config();
+        if let Some(stub) = cfg.models.get_mut("stub") {
+            stub.base_url = Some(mock_url);
+        }
+        let router = build_router_with_config(&cfg);
         let (status, json) = post_json(
             &router,
             "/v1/chat/completions",
             serde_json::json!({
-                "model": "qwen2.5:0.5b",
+                "model": "stub",
                 "messages": [{"role": "user", "content": "say hello in one word"}],
                 "max_tokens": 5
             }),
         )
         .await;
 
-        // Should return 200 with OpenAI format (even if model returns empty)
+        // Should return 200 with OpenAI format (the mock echoes the model
+        // name; the local StubBackend is bypassed — the v1 path is proxy-only)
         assert_eq!(status, StatusCode::OK);
         assert_eq!(json["object"], "chat.completion");
         assert!(json["choices"].is_array());
