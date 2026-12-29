@@ -35,14 +35,10 @@ async fn spawn_navra(config_toml: &str) -> (Child, u16, String, tempfile::TempDi
     let config = config_toml.replace("{port}", &port.to_string());
     std::fs::write(&config_path, &config).unwrap();
 
-    // Find the navra binary
-    let navra_bin = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("navra");
+    // The canonical binary path: cargo sets CARGO_BIN_EXE_<name> for
+    // integration tests of a package with that bin target (and builds it
+    // as a test dependency) — no current_exe join guesswork.
+    let navra_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_navra"));
 
     let data_dir = tempfile::tempdir().expect("failed to create temp data dir");
 
