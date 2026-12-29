@@ -9,16 +9,20 @@
 //! pipeline from navra-security. The filter profile is controlled
 //! by `[modules.memory] pii_filter` in config (default: "standard").
 
+#[cfg(feature = "memory")]
 use navra_core::protocol::ToolDefinition;
+use navra_core::safety::FilterContext;
 #[cfg(not(feature = "memory"))]
 use navra_core::safety::FilterPipeline;
 #[cfg(feature = "memory")]
 use navra_core::safety::{
-    ContextPoisoningFilter, FilterContext, FilterPipeline, PiiMetrics, TieredInjectionFilter,
+    ContextPoisoningFilter, FilterPipeline, PiiMetrics, TieredInjectionFilter,
 };
+#[cfg(feature = "memory")]
 use navra_protocol::compat::{CallToolResultExt, tool_input_schema};
 #[cfg(feature = "rag")]
 use navra_rag::ChunkStore;
+#[cfg(feature = "memory")]
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -86,6 +90,7 @@ fn entry_has_injection(entry: &navra_memory::MemoryEntry) -> bool {
 /// Sanitize content for storage by running it through the PII filter pipeline.
 ///
 /// Returns the original content if no pipeline is configured.
+#[cfg(feature = "memory")]
 pub async fn sanitize_for_storage(content: &str, sanitizer: &PiiSanitizer) -> String {
     let pipeline = match sanitizer {
         Some(p) => p,
@@ -464,6 +469,7 @@ pub async fn handle_memory_query_scoped(
     handle_memory_query_inner(args, ks, Some(ctx)).await
 }
 
+#[cfg(feature = "memory")]
 async fn handle_memory_query_inner(
     args: serde_json::Value,
     ks: std::sync::Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>,
@@ -635,7 +641,7 @@ pub async fn handle_memory_forget(
 
     match store.delete(id) {
         Ok(true) => {
-            let chunks_deleted = cascade_delete_source(&chunk_store, id);
+            let chunks_deleted = cascade_delete_chunks_by_source(&chunk_store, id);
             CallToolResult::text(
                 serde_json::json!({
                     "id": id,
@@ -818,7 +824,7 @@ pub async fn handle_memory_purge_pii(
         match action.as_str() {
             "delete" => {
                 let _ = store.delete(&entry.id);
-                chunks_deleted += cascade_delete_source(&chunk_store, &entry.id);
+                chunks_deleted += cascade_delete_chunks_by_source(&chunk_store, &entry.id);
             }
             "redact" => {
                 let redacted_title = sanitize_for_storage_sync(&entry.title, &sanitizer);
@@ -967,7 +973,7 @@ pub async fn handle_memory_forget_by_content(
     for entry in &entries {
         if let Ok(true) = store.delete(&entry.id) {
             deleted += 1;
-            chunks_deleted += cascade_delete_source(&chunk_store, &entry.id);
+            chunks_deleted += cascade_delete_chunks_by_source(&chunk_store, &entry.id);
         }
     }
 
@@ -976,7 +982,7 @@ pub async fn handle_memory_forget_by_content(
     // cascade is not session-scoped, so it only runs for elevated
     // (or unauthenticated internal) callers.
     if !scoped {
-        chunks_deleted += cascade_delete_content(&chunk_store, query);
+        chunks_deleted += cascade_delete_chunks_by_content(&chunk_store, query);
     }
 
     CallToolResult::text(
@@ -1038,6 +1044,7 @@ fn cascade_delete_source(chunk_store: &Option<Arc<ChunkStore>>, source_id: &str)
 ///
 /// Returns the number of chunks deleted, or 0 if no chunk store is available.
 #[cfg(feature = "rag")]
+#[cfg(feature = "rag")]
 fn cascade_delete_content(chunk_store: &Option<Arc<ChunkStore>>, query: &str) -> usize {
     if let Some(cs) = chunk_store {
         match cs.delete_by_content_match(query) {
@@ -1058,6 +1065,29 @@ fn cascade_delete_content(chunk_store: &Option<Arc<ChunkStore>>, query: &str) ->
 }
 
 // --- pii_report tool ---
+
+/// Feature-seam wrappers (konro #1 Phase 2): the cascade deletions
+/// exist only with the `rag` feature; without it they are no-ops —
+/// the cut-crate counterfactual (no chunk store to cascade into).
+#[cfg(feature = "rag")]
+fn cascade_delete_chunks_by_source(chunk_store: &ChunkStoreRef, source_id: &str) -> usize {
+    cascade_delete_source(chunk_store, source_id)
+}
+
+#[cfg(not(feature = "rag"))]
+fn cascade_delete_chunks_by_source(_chunk_store: &ChunkStoreRef, _source_id: &str) -> usize {
+    0
+}
+
+#[cfg(feature = "rag")]
+fn cascade_delete_chunks_by_content(chunk_store: &ChunkStoreRef, query: &str) -> usize {
+    cascade_delete_content(chunk_store, query)
+}
+
+#[cfg(not(feature = "rag"))]
+fn cascade_delete_chunks_by_content(_chunk_store: &ChunkStoreRef, _query: &str) -> usize {
+    0
+}
 
 #[cfg(feature = "memory")]
 pub fn pii_report_def() -> ToolDefinition {

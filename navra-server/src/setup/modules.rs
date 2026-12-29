@@ -32,6 +32,10 @@ pub(crate) async fn wire_modules(
     mut builder: navra_core::McpServerBuilder,
     cfg: &config::Config,
     models: &std::collections::HashMap<String, Arc<dyn navra_model::ModelBackend>>,
+    #[cfg_attr(
+        not(any(feature = "rag", feature = "voice", feature = "vision")),
+        allow(unused_variables)
+    )]
     perm_engine: &Arc<PermissionEngine>,
     metrics: &Arc<navra_core::metrics::Metrics>,
     credential_store: &Arc<navra_core::credentials::MappedCredentialStore>,

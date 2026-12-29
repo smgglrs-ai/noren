@@ -1508,14 +1508,16 @@ async fn serve_inner(
     };
 
     #[cfg(feature = "memory")]
-    builder = setup::tools::wire_memory_tools(
-        builder,
-        &cfg,
-        &knowledge_store,
-        &shared_chunk_store,
-        &pii_sanitizer,
-        &pii_metrics,
-    );
+    {
+        builder = setup::tools::wire_memory_tools(
+            builder,
+            &cfg,
+            &knowledge_store,
+            &shared_chunk_store,
+            &pii_sanitizer,
+            &pii_metrics,
+        );
+    }
 
     // --- Registry proxy tools ---
     builder = setup::tools::wire_registry_tools(builder, &cfg);
