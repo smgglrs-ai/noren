@@ -57,7 +57,7 @@ async fn spawn_navra(config_toml: &str) -> (Child, u16, String, tempfile::TempDi
         .env("ORT_PREFER_DYNAMIC_LINK", "1")
         .env("XDG_DATA_HOME", data_dir.path())
         .spawn()
-        .expect("failed to spawn navra");
+        .unwrap_or_else(|e| panic!("failed to spawn navra at {}: {e}", navra_bin.display()));
 
     // Drain stderr in background so the pipe buffer never blocks the child
     let stderr = child.stderr.take().unwrap();
