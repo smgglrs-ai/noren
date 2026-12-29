@@ -13,12 +13,20 @@ navra-model = { path = "../navra-model" }
 # Graduated to the konro repo (konro #1 step 3); rev frozen in Cargo.lock.
 konro-cognitive = { git = "https://github.com/smgglrs-ai/konro", branch = "main" }
 navra-responses = { path = "../navra-responses" }
+# konro #1 Phase 2 (S3): the memory/rag benches gate behind the same
+# default-off features as navra-server's integrations — the crates
+# stay members (dev-deps cannot be optional, but the bench TARGETS
+# skip without their feature), the benches skip when it is off.
 navra-memory = { path = "../navra-memory" }
 navra-rag = { path = "../navra-rag" }
 criterion = { version = "0.5", features = ["html_reports"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 tempfile = "3"
+
+[features]
+memory = []
+rag = []
 
 [[bench]]
 name = "security_overhead"
@@ -27,10 +35,12 @@ harness = false
 [[bench]]
 name = "memory_temporal"
 harness = false
+required-features = ["memory"]
 
 [[bench]]
 name = "embedding_retrieval"
 harness = false
+required-features = ["rag"]
 
 [lints]
 workspace = true
