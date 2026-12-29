@@ -37,7 +37,9 @@ pub(crate) async fn wire_modules(
         allow(unused_variables)
     )]
     perm_engine: &Arc<PermissionEngine>,
-    metrics: &Arc<navra_core::metrics::Metrics>,
+    #[cfg_attr(not(feature = "rag"), allow(unused_variables))] metrics: &Arc<
+        navra_core::metrics::Metrics,
+    >,
     credential_store: &Arc<navra_core::credentials::MappedCredentialStore>,
     endpoint_registry: &Arc<crate::policy_sync::ToolEndpointRegistry>,
     root_signer: &Arc<navra_core::identity::Ed25519Signer>,

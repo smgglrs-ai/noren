@@ -1506,6 +1506,11 @@ async fn serve_inner(
             }
         }
     };
+    // The lean counterfactual: no knowledge store (the memory-feature
+    // integration is one flag away); the extraction hook skips its
+    // Some-branch exactly as it does on an open failure.
+    #[cfg(not(feature = "memory"))]
+    let knowledge_store: Option<Arc<std::sync::Mutex<navra_memory::KnowledgeStore>>> = None;
 
     #[cfg(feature = "memory")]
     {

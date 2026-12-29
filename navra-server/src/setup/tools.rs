@@ -7,6 +7,7 @@
 use crate::config;
 use crate::exec_tools;
 use crate::flow_tools;
+#[cfg(feature = "memory")]
 use crate::memory_tools;
 use crate::registry_tools;
 use crate::team_tools;
