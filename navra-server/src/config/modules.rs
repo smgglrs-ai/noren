@@ -14,7 +14,11 @@ pub struct ModulesConfig {
     /// Retrieval-augmented generation module.
     #[serde(default)]
     pub rag: Option<RagModuleConfig>,
-    /// Voice I/O module (ASR + TTS).
+    /// Voice I/O module (ASR + TTS). Behind the default-off `voice`
+    /// feature per the konro #1 Phase-2 posture ruling; lean builds
+    /// ignore a `[modules.voice]` section exactly as if the crate
+    /// were cut.
+    #[cfg(feature = "voice")]
     #[serde(default)]
     pub voice: Option<VoiceModuleConfig>,
     /// Vision/image analysis module.
@@ -163,6 +167,7 @@ pub(super) fn default_rag_db_path() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg(feature = "voice")]
 pub struct VoiceModuleConfig {
     /// Enable the voice module. Default: true.
     #[serde(default = "super::default_true")]
@@ -187,22 +192,27 @@ pub struct VoiceModuleConfig {
     pub voice: Option<String>,
 }
 
+#[cfg(feature = "voice")]
 fn default_asr_model() -> String {
     "asr".to_string()
 }
 
+#[cfg(feature = "voice")]
 fn default_tts_model() -> String {
     "tts".to_string()
 }
 
+#[cfg(feature = "voice")]
 fn default_vad_threshold() -> f32 {
     0.01
 }
 
+#[cfg(feature = "voice")]
 fn default_max_record_secs() -> u64 {
     30
 }
 
+#[cfg(feature = "voice")]
 fn default_silence_timeout_ms() -> u64 {
     1500
 }
