@@ -1,7 +1,7 @@
 // OWASP Agentic Security Initiative (ASI) Top 10 — baseline Cedar policies.
 //
 // These policies implement default-deny with explicit permits for safe
-// operations. Load via config.toml (requires building navra with the
+// operations. Load via config.toml (requires building noren with the
 // `cedar` feature):
 //
 //   [permissions.default]
@@ -186,7 +186,7 @@ forbid(
 
 // Upstream tool calls (dispatched as Action::"upstream_tool_call"
 // under cedar_action_version = 2, with context.tool_name carrying the
-// concrete tool). Permitted under trust-on-first-use, navra's
+// concrete tool). Permitted under trust-on-first-use, noren's
 // upstream trust model; ASI01/ASI10 forbids above still apply.
 permit(
     principal,

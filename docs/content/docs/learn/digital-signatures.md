@@ -1,6 +1,6 @@
 +++
 title = "10. Digital Signatures"
-description = "Ed25519 explained without the math — how signing works, why agents need cryptographic identity, and why navra chose Ed25519 over RSA."
+description = "Ed25519 explained without the math — how signing works, why agents need cryptographic identity, and why noren chose Ed25519 over RSA."
 weight = 100
 template = "docs/page.html"
 
@@ -36,7 +36,7 @@ Change one byte of the message, and the signature won't match. Use a different p
 
 A digital signature scheme starts with key generation. You generate a **key pair**: one private key and one public key. They are mathematically linked — the public key is derived from the private key — but you cannot reverse the process. Knowing the public key tells you nothing about the private key.
 
-In navra, key generation looks like this:
+In noren, key generation looks like this:
 
 ```rust
 use ed25519_dalek::SigningKey;
@@ -57,7 +57,7 @@ let signer2 = Ed25519Signer::from_seed(&seed);
 assert_eq!(signer1.did(), signer2.did()); // same identity
 ```
 
-This determinism matters for persistence. navra stores the 32-byte seed (in a file with `0o600` permissions or in the OS keyring) and re-derives the full key pair on startup. The identity survives restarts.
+This determinism matters for persistence. noren stores the 32-byte seed (in a file with `0o600` permissions or in the OS keyring) and re-derives the full key pair on startup. The identity survives restarts.
 
 ## Sign and verify
 
@@ -90,9 +90,9 @@ assert!(!valid);
 
 Verification is a pure function. It doesn't need the private key. Anyone with the public key can verify. This is why the public key can be shared freely — it only enables checking, not forging.
 
-## navra's CapSigner trait
+## noren's CapSigner trait
 
-navra doesn't hardcode Ed25519 into every function that needs signing. Instead, it defines a trait:
+noren doesn't hardcode Ed25519 into every function that needs signing. Instead, it defines a trait:
 
 ```rust
 pub trait CapSigner: Send + Sync {
@@ -108,7 +108,7 @@ pub trait CapSigner: Send + Sync {
 
 This is algorithm agility, and Chapter 14 explains why it matters.
 
-## How navra uses signatures
+## How noren uses signatures
 
 When the gateway starts, it loads or generates an identity:
 
@@ -123,7 +123,7 @@ This signer is used for one critical purpose: **signing capability tokens**. Whe
 1. Builds a `CapabilityPayload` with permissions, expiry, and a random nonce.
 2. Serializes it to CBOR (compact binary format).
 3. Signs the CBOR bytes with the gateway's private key.
-4. Encodes the result as `navra_cap_v1.<cbor>.<signature>`.
+4. Encodes the result as `noren_cap_v1.<cbor>.<signature>`.
 
 When an agent later presents that token, the gateway:
 
@@ -138,13 +138,13 @@ If any step fails — wrong signature, expired token, revoked nonce — the requ
 
 Notice who holds the private key: the **gateway**, not the agents. The gateway signs tokens and verifies them. Agents never see the signing key — they only receive signed tokens and present them back.
 
-This means the gateway is the root of trust. If the gateway's private key is compromised, an attacker can forge tokens with arbitrary permissions. Every security property in navra ultimately depends on the gateway's key remaining secret.
+This means the gateway is the root of trust. If the gateway's private key is compromised, an attacker can forge tokens with arbitrary permissions. Every security property in noren ultimately depends on the gateway's key remaining secret.
 
 This is a deliberate design choice. In a system where agents are untrusted (they execute LLM-generated code, they process untrusted input, they might be prompt-injected), the signing authority must be separate from the agents. The gateway is a small, auditable, non-LLM process — exactly the kind of component you can harden and monitor.
 
 ## Why Ed25519
 
-navra uses Ed25519, an elliptic curve signature scheme designed by Daniel J. Bernstein. Here's why it wins over the alternatives:
+noren uses Ed25519, an elliptic curve signature scheme designed by Daniel J. Bernstein. Here's why it wins over the alternatives:
 
 **Compared to RSA:**
 
@@ -168,9 +168,9 @@ Some systems use shared secrets (like API keys) instead of signatures. The probl
 
 ## Where the private key lives
 
-The security of the entire system depends on the private key staying private. navra stores it in one of two places:
+The security of the entire system depends on the private key staying private. noren stores it in one of two places:
 
-**File storage** (server mode): The 32-byte seed is written to `~/.config/navra/identity.key` with permissions `0o600` (owner read/write only). On startup, navra reads this file and re-derives the full key pair.
+**File storage** (server mode): The 32-byte seed is written to `~/.config/navra/identity.key` with permissions `0o600` (owner read/write only). On startup, noren reads this file and re-derives the full key pair.
 
 **OS keyring** (desktop mode): On systems with a Secret Service implementation (GNOME Keyring, KWallet), the seed is stored in the user's encrypted keyring via the `keyring` crate. This provides hardware-backed protection on systems that support it.
 
@@ -196,13 +196,13 @@ pub fn load_or_create_file_identity(path: &Path) -> Result<Ed25519Signer, Identi
 }
 ```
 
-The first time the gateway starts, it generates a key pair and saves the seed. Every subsequent start loads the same seed and derives the same key pair — the same DID, the same identity. This is why navra's identity survives restarts without a registration server.
+The first time the gateway starts, it generates a key pair and saves the seed. Every subsequent start loads the same seed and derives the same key pair — the same DID, the same identity. This is why noren's identity survives restarts without a registration server.
 
 ## What signatures don't do
 
 Signatures prove authenticity and integrity. They do not provide:
 
-- **Confidentiality** — the signed data isn't encrypted. Anyone who intercepts the token can read its permissions. (This is fine for navra: tokens travel over local Unix domain sockets, not the internet.)
+- **Confidentiality** — the signed data isn't encrypted. Anyone who intercepts the token can read its permissions. (This is fine for noren: tokens travel over local Unix domain sockets, not the internet.)
 - **Authorization** — a valid signature proves the token came from the gateway, but the gateway still has to check whether the token grants the requested operation.
 - **Freshness** — a signature doesn't expire on its own. That's why capability tokens include an `exp` field, checked separately.
 

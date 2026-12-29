@@ -7,7 +7,7 @@ weight = 25
 toc = true
 +++
 
-Navra can pause tool calls that match configurable risk criteria and
+Noren can pause tool calls that match configurable risk criteria and
 wait for a human to approve or deny them before execution proceeds.
 This addresses OWASP ASI09 (Insufficient Human Oversight) and gives
 operators a practical kill switch for sensitive operations without
@@ -74,7 +74,7 @@ Server: "Approval required. Request ID: abc-123."
 Resolution via ANY channel:
   1. User clicks D-Bus notification "Approve" button  -- Desktop
   2. User clicks tray menu "Approve"                  -- System tray
-  3. CLI: navra approve abc-123                        -- Terminal
+  3. CLI: noren approve abc-123                        -- Terminal
 ```
 
 There is deliberately **no agent-callable approval tool**: an agent
@@ -84,7 +84,7 @@ entirely. Approvals are resolved only by out-of-band human channels
 
 ### Channel 1: D-Bus desktop notifications
 
-On desktop Linux, navra sends a notification via
+On desktop Linux, noren sends a notification via
 `org.freedesktop.Notifications` with **Approve** and **Deny** action
 buttons. Clicking a button resolves the request immediately. The
 notification uses urgency level 2 (critical) so it persists until
@@ -93,7 +93,7 @@ acted on.
 The notification body shows:
 
 ```
-navra: write approval
+noren: write approval
 Agent **claude** wants to **write**
 /home/user/doc.md
 ```
@@ -103,7 +103,7 @@ the request is denied automatically.
 
 ### Channel 2: System tray menu
 
-The navra system tray icon (via `ksni` / StatusNotifierItem) shows
+The noren system tray icon (via `ksni` / StatusNotifierItem) shows
 pending approvals as a submenu. Each entry displays which agent
 wants to perform which operation on which path, with **Approve** and
 **Deny** sub-items. The tray icon status changes to "needs
@@ -118,14 +118,14 @@ returns to its normal state.
 From any terminal (including over SSH):
 
 ```bash
-navra approve <request-id>
-navra deny <request-id>
+noren approve <request-id>
+noren deny <request-id>
 ```
 
 These commands call the authenticated admin endpoint
 `POST /api/approvals/{id}` on the running server. They require a
-bearer token: generate one with `navra token generate` and export it
-as `NAVRA_TOKEN` (or pass `--token` where supported). The server
+bearer token: generate one with `noren token generate` and export it
+as `NOREN_TOKEN` (or pass `--token` where supported). The server
 must be listening on TCP (`server.tcp` in config) for CLI approval
 to work. Requests without a valid token are rejected with 401 — an
 unauthenticated caller must never be able to resolve approvals.
@@ -173,7 +173,7 @@ happened.
 
 ## ApprovalGateHook
 
-The `ApprovalGateHook` in `navra-safety-hooks` provides an
+The `ApprovalGateHook` in `noren-safety-hooks` provides an
 alternative, hook-based approval gate that runs in the pre-tool-use
 pipeline. Unlike the permission-layer approval (which returns an
 error result), the hook returns `HookDecision::Pending(request_id)`,
@@ -225,7 +225,7 @@ applies the configured default:
 
 ## Headless and SSH mode
 
-When navra runs without a desktop session (headless server, SSH,
+When noren runs without a desktop session (headless server, SSH,
 containers), D-Bus notifications are unavailable. Configure the
 notification backend to `none`:
 
@@ -238,11 +238,11 @@ This selects the `NoopNotifier`, which logs approval requests to
 the tracing output instead of sending desktop notifications:
 
 ```
-INFO navra: Approval required (no notifier -- use CLI: navra approve <id>)
+INFO noren: Approval required (no notifier -- use CLI: noren approve <id>)
 ```
 
 In headless mode, approvals must be resolved via the CLI (with
-`NAVRA_TOKEN`) or by resuming the session over ACP. The system tray
+`NOREN_TOKEN`) or by resuming the session over ACP. The system tray
 is also unavailable (start the server with `--no-tray`).
 
 ## Configuration reference
@@ -345,11 +345,11 @@ approve = ["write"]
 Start the server with:
 
 ```bash
-navra serve --no-tray --config ~/.config/navra/config.toml
+noren serve --no-tray --config ~/.config/navra/config.toml
 ```
 
 Approve from another terminal:
 
 ```bash
-navra approve <request-id>
+noren approve <request-id>
 ```

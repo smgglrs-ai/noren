@@ -4,9 +4,9 @@ examples/*/target/
 *.db-journal
 *.db-wal
 *.sock
-navra-ui/node_modules/
-navra-ui/tsconfig.tsbuildinfo
-navra-server/ui-dist/
+noren-ui/node_modules/
+noren-ui/tsconfig.tsbuildinfo
+noren-server/ui-dist/
 
 # Claude Code
 .claude/worktrees/

@@ -7,7 +7,7 @@ weight = 35
 toc = true
 +++
 
-Navra filters every tool response (outbound) and write-path argument
+Noren filters every tool response (outbound) and write-path argument
 (inbound) through a content safety pipeline. The pipeline runs regex
 filters first, then optional ML classifiers, and applies an action
 (pass, redact, pseudonymize, or block) to any findings. This guide
@@ -234,7 +234,7 @@ threshold = 0.5
 **2. Download the model:**
 
 ```bash
-navra model pull guardian-hap
+noren model pull guardian-hap
 ```
 
 **3. Set the safety profile:**
@@ -272,7 +272,7 @@ programmatically.
 ## PII NER models
 
 For semantic PII detection beyond regex (e.g., "John Smith lives in
-Paris"), navra supports ONNX-based Named Entity Recognition models
+Paris"), noren supports ONNX-based Named Entity Recognition models
 (see [Named Entity Recognition](@/docs/learn/named-entity-recognition.md)
 for how NER complements regex). These require the `onnx` feature
 flag at build time.
@@ -281,10 +281,10 @@ flag at build time.
 
 ```bash
 # English-only (ProtectAI/bert-base-NER-onnx)
-navra pii download
+noren pii download
 
 # Multilingual (XLM-RoBERTa -- French, German, Spanish, Italian, etc.)
-navra pii download --multilingual
+noren pii download --multilingual
 ```
 
 Models are stored in:
@@ -306,7 +306,7 @@ pii_multilingual_model_path = "~/.local/share/navra/models/pii-ner-multilingual"
 ### Check model status
 
 ```bash
-navra pii status
+noren pii status
 ```
 
 ### Supported entity types
@@ -378,7 +378,7 @@ declassification from `Pii` to `Sensitive`.
 ## Storage filtering
 
 PII filtering is applied at multiple storage boundaries to prevent
-sensitive data from persisting in navra's data stores.
+sensitive data from persisting in noren's data stores.
 
 ### Memory module
 

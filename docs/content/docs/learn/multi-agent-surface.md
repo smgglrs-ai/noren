@@ -111,7 +111,7 @@ This is the privilege escalation pattern: an agent with limited direct access ga
 
 Multi-agent systems often share context between agents. This takes several forms:
 
-**Message passing.** Agents send structured messages to each other. navra-flow provides mailbox-based messaging between agents, with messages flowing through the gateway.
+**Message passing.** Agents send structured messages to each other. noren-flow provides mailbox-based messaging between agents, with messages flowing through the gateway.
 
 **Shared memory.** A blackboard or shared store where agents publish and read data. One agent writes a finding; another reads it and acts on it.
 
@@ -159,9 +159,9 @@ Here's a concrete multi-agent scenario and the attack surface at each step:
 
 Seven steps, seven injection opportunities. The attacker only needs one to succeed.
 
-## navra's attenuated tokens
+## noren's attenuated tokens
 
-navra addresses the multi-agent surface with *attenuated capability tokens*. The key property is monotonic restriction: a parent agent can only issue tokens to child agents that are *equal to or narrower than* its own.
+noren addresses the multi-agent surface with *attenuated capability tokens*. The key property is monotonic restriction: a parent agent can only issue tokens to child agents that are *equal to or narrower than* its own.
 
 ```
 Leader token:
@@ -193,13 +193,13 @@ Each level of delegation narrows the scope. The code agent can't access files ou
 - Call `git_commit` (tool not in its token)
 - Create its own sub-agents with broader access (attenuation is monotonic)
 
-The injection still happens at the model layer. The model might try to write files or read secrets. But every tool call goes through navra, and navra checks the token. The blast radius is bounded by the token scope.
+The injection still happens at the model layer. The model might try to write files or read secrets. But every tool call goes through noren, and noren checks the token. The blast radius is bounded by the token scope.
 
 ## Information flow control
 
 Attenuated tokens limit what each agent can *do*. Information flow control (IFC) limits where data can *go*.
 
-navra's IFC system uses taint labels. When an agent reads a file marked as containing PII, the data is labeled `Pii`. This label propagates: any output derived from PII-tainted input is also tainted. Tainted data cannot flow to destinations with lower clearance.
+noren's IFC system uses taint labels. When an agent reads a file marked as containing PII, the data is labeled `Pii`. This label propagates: any output derived from PII-tainted input is also tainted. Tainted data cannot flow to destinations with lower clearance.
 
 In a multi-agent context, this means:
 

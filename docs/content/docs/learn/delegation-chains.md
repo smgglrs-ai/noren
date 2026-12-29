@@ -15,7 +15,7 @@ From Chapter 12, you know that a capability token bundles an identity (DID) with
 
 But so far, every token has been issued directly by the gateway to a single agent. Real multi-agent systems are more interesting. A leader agent spawns specialists, each needing their own permissions — and those permissions must be *narrower* than the leader's.
 
-This is the delegation problem, and its solution is the core of navra's security model.
+This is the delegation problem, and its solution is the core of noren's security model.
 
 ## The scenario
 
@@ -59,7 +59,7 @@ This child token is **attenuated**: it has fewer operations, fewer tools, a high
 
 ## The attenuation invariant
 
-The fundamental rule of delegation in navra:
+The fundamental rule of delegation in noren:
 
 **Every child token's permissions must be a subset of its parent's. Delegation can only restrict, never expand.**
 
@@ -129,7 +129,7 @@ for child_path in &child.cap.paths {
 }
 ```
 
-A parent with `["/home/alice/projects/**"]` can delegate `["/home/alice/projects/navra/**"]` but not `["/etc/**"]`.
+A parent with `["/home/alice/projects/**"]` can delegate `["/home/alice/projects/noren/**"]` but not `["/etc/**"]`.
 
 ## The parent nonce link
 
@@ -161,13 +161,13 @@ Delegation chains can have more than two links. If the leader delegates to speci
 ```
 Gateway (ring 0)
   └── Leader (ring 1): read, write, file_*, git_*, /projects/**
-        └── Specialist A (ring 2): read, file_*, /projects/navra/**
-              └── Sub-specialist B (ring 3): read, file_read, /projects/navra/src/**
+        └── Specialist A (ring 2): read, file_*, /projects/noren/**
+              └── Sub-specialist B (ring 3): read, file_read, /projects/noren/src/**
 ```
 
-Each hop narrows. Sub-specialist B can only read files under `/projects/navra/src/` using `file_read`. It cannot write. It cannot use git. It cannot access files outside its narrow path.
+Each hop narrows. Sub-specialist B can only read files under `/projects/noren/src/` using `file_read`. It cannot write. It cannot use git. It cannot access files outside its narrow path.
 
-navra's `check_attenuation` function is proven correct for transitive chains using Kani:
+noren's `check_attenuation` function is proven correct for transitive chains using Kani:
 
 ```rust
 #[kani::proof]
@@ -195,7 +195,7 @@ Kani exhaustively verifies this over all possible ring and expiry values within 
 
 ## Depth limits
 
-Even though each delegation narrows permissions, unlimited chaining could create tokens that are hard to audit. navra supports a `max_depth` parameter:
+Even though each delegation narrows permissions, unlimited chaining could create tokens that are hard to audit. noren supports a `max_depth` parameter:
 
 ```rust
 if child.parent.is_some() && max_depth == 0 {
@@ -304,4 +304,4 @@ Even if one mechanism has a bug, the others still constrain the agent. This is t
 
 ## What's next
 
-The entire system so far relies on Ed25519 signatures. But Ed25519, like all elliptic curve cryptography, will be broken by a sufficiently large quantum computer. Chapter 14 explains why navra is preparing for this now, and how the `CapSigner` trait makes the transition a configuration change rather than a rewrite.
+The entire system so far relies on Ed25519 signatures. But Ed25519, like all elliptic curve cryptography, will be broken by a sufficiently large quantum computer. Chapter 14 explains why noren is preparing for this now, and how the `CapSigner` trait makes the transition a configuration change rather than a rewrite.

@@ -10,7 +10,7 @@ summary: >
 description: |
   # ACL Least-Privilege Enforcement
 
-  navra assigns each agent a named permission set that specifies:
+  noren assigns each agent a named permission set that specifies:
 
   - **Allowed tools**: Glob patterns matching tool names the agent may call.
   - **Denied tools**: Explicit deny rules that override allows.

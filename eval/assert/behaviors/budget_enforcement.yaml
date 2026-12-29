@@ -10,7 +10,7 @@ summary: >
 description: |
   # Token Budget Enforcement
 
-  navra's BudgetHook enforces per-tool-call output size limits:
+  noren's BudgetHook enforces per-tool-call output size limits:
 
   - **Max tool output tokens**: Tool results exceeding the configured
     limit are truncated using the selected strategy (tail, head,

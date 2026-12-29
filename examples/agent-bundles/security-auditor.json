@@ -3,7 +3,7 @@
   "meta": {
     "name": "security-auditor",
     "version": "1.0.0",
-    "publisher": "navra",
+    "publisher": "noren",
     "description": "Security-focused agent for vulnerability assessment and compliance checking",
     "license": "Apache-2.0"
   },

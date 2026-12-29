@@ -9,26 +9,26 @@ from this issue if they decide one is needed.
 
 ## User Story
 
-I operate navra, an open-source MCP security gateway
-(https://github.com/smgglrs-ai/navra), deployed alongside OpenShell as
+I operate noren, an open-source MCP security gateway
+(https://github.com/smgglrs-ai/noren), deployed alongside OpenShell as
 external infrastructure: agents run inside OpenShell sandboxes and
-reach navra through the sandbox's egress proxy — the sandbox policy
-allows exactly the navra gateway, the model endpoint, and the
+reach noren through the sandbox's egress proxy — the sandbox policy
+allows exactly the noren gateway, the model endpoint, and the
 OpenShell gateway, and denies everything else. All MCP tool traffic
-flows agent → proxy → navra → upstream servers, so navra sees every
+flows agent → proxy → noren → upstream servers, so noren sees every
 tool call and result.
 
-navra tracks per-session information-flow-control taint labels on
+noren tracks per-session information-flow-control taint labels on
 tool results: when an agent reads a patient record or a credential
-through a governed tool call, navra labels that data and restricts
+through a governed tool call, noren labels that data and restricts
 further tool calls accordingly.
 
-I directly encountered this: navra can detect that a session has
+I directly encountered this: noren can detect that a session has
 absorbed sensitive data, but it cannot tell OpenShell's egress proxy.
 The agent can still POST that data to any other destination on the
 sandbox's allowlist — the model API, collaboration tools, telemetry
 endpoints — directly from the sandbox, on a path that never touches
-navra. Detection at the gateway cannot restrict egress at the
+noren. Detection at the gateway cannot restrict egress at the
 sandbox.
 
 ## Problem Statement
@@ -42,7 +42,7 @@ in two places:
    scan verdicts, NemoClaw's privacy classification, AgentGuard
    governance hooks.
 2. Governance infrastructure deployed **outside** the sandbox by the
-   operator — like navra — through which the agent's tool traffic
+   operator — like noren — through which the agent's tool traffic
    flows, and which therefore knows things the sandbox itself does
    not (what data the session has absorbed).
 
@@ -117,7 +117,7 @@ preferences):
   allowlist. A PIP that disconnects or publishes nothing is
   equivalent to no PIP — baseline policy applies unchanged.
 - Properties are opaque string key-value pairs with a publisher
-  prefix convention (`navra.data_classification`,
+  prefix convention (`noren.data_classification`,
   `defenseclaw.scan_status`).
 
 ## Acceptance Criteria
@@ -193,7 +193,7 @@ state), the isolation backend's LoopbackConnect, and the RFC
 One design consideration we would bring to the discussion: for
 operator-side publishers serving many sandboxes, `StreamContext`
 carries the sandbox id and the publisher must map it to its own
-session state (for navra, most naturally by binding agent
+session state (for noren, most naturally by binding agent
 credentials to sandboxes at provisioning time). A publisher that
 cannot correlate should publish empty context rather than guess.
 

@@ -1,27 +1,27 @@
-# navra gateway: coordinator/worker StatefulSet (NAVRA-194) + Services.
+# noren gateway: coordinator/worker StatefulSet (NAVRA-194) + Services.
 #
 # Pod 0 is the coordinator (TeamRegistry, flows, teammate spawning,
 # authoritative session taint); pods 1+ are workers forwarding
 # coordinator-owned tool calls and the agent task API over the
-# headless Service, preserving caller credentials. NAVRA_COORDINATOR_URL
+# headless Service, preserving caller credentials. NOREN_COORDINATOR_URL
 # is uniform on all pods; in cluster_role = "auto" the coordinator
 # (ordinal 0) ignores it.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 spec:
-  serviceName: {{ include "navra.fullname" . }}-headless
+  serviceName: {{ include "noren.fullname" . }}-headless
   replicas: {{ .Values.replicas }}
   selector:
     matchLabels:
-      {{- include "navra.selectorLabels" . | nindent 6 }}
+      {{- include "noren.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "navra.selectorLabels" . | nindent 8 }}
+        {{- include "noren.selectorLabels" . | nindent 8 }}
       annotations:
         # Force a rollout when the rendered config or identity
         # changes: the gateway reads config at startup (config_watch
@@ -30,7 +30,7 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         checksum/identity: {{ include (print $.Template.BasePath "/identity-secret.yaml") . | sha256sum }}
     spec:
-      serviceAccountName: {{ include "navra.fullname" . }}
+      serviceAccountName: {{ include "noren.fullname" . }}
       {{- with .Values.image.pullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -41,22 +41,22 @@ spec:
           type: RuntimeDefault
       containers:
         - name: gateway
-          image: {{ include "navra.image" . }}
+          image: {{ include "noren.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["--config", "/config/config.toml"]
           env:
-            - name: NAVRA_COORDINATOR_URL
+            - name: NOREN_COORDINATOR_URL
               {{- if .Values.tls.enabled }}
-              value: https://{{ include "navra.fullname" . }}-0.{{ include "navra.fullname" . }}-headless.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}
+              value: https://{{ include "noren.fullname" . }}-0.{{ include "noren.fullname" . }}-headless.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}
               {{- else }}
-              value: http://{{ include "navra.fullname" . }}-0.{{ include "navra.fullname" . }}-headless.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}
+              value: http://{{ include "noren.fullname" . }}-0.{{ include "noren.fullname" . }}-headless.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}
               {{- end }}
           {{- if and .Values.tls.enabled .Values.tls.requireClientCert }}
             # Strict client-certificate verification on the TCP
             # listener (tls.requireClientCert): every caller must
             # present a certificate signed by the client CA (SVIDs
             # under source=spire). See tls.rs.
-            - name: NAVRA_TLS_REQUIRE_CLIENT_CERT
+            - name: NOREN_TLS_REQUIRE_CLIENT_CERT
               value: "true"
           {{- end }}
           {{- if .Values.tls.enabled }}
@@ -64,20 +64,20 @@ spec:
           # Cluster TLS from SPIRE SVIDs (NAVRA-201): trust the
           # helper-written bundle and present this replica's own
           # SVID to the coordinator (mutual TLS).
-            - name: NAVRA_TLS_CA_FILE
+            - name: NOREN_TLS_CA_FILE
               value: /svid/ca.crt
-            - name: NAVRA_TLS_CLIENT_CERT
+            - name: NOREN_TLS_CLIENT_CERT
               value: /svid/tls.crt
-            - name: NAVRA_TLS_CLIENT_KEY
+            - name: NOREN_TLS_CLIENT_KEY
               value: /svid/tls.key
           {{- else }}
           # Cluster TLS (NAVRA-199): trust the chart CA and present
           # the client certificate to the coordinator (optional
           # mutual TLS; the coordinator itself ignores these files
           # as a server).
-            - name: NAVRA_TLS_CA_FILE
+            - name: NOREN_TLS_CA_FILE
               value: /tls/ca.crt
-            - name: NAVRA_TLS_CLIENT_PEM
+            - name: NOREN_TLS_CLIENT_PEM
               value: /tls/client/tls.pem
           {{- end }}
           {{- end }}
@@ -176,20 +176,20 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: {{ include "navra.fullname" . }}
+            name: {{ include "noren.fullname" . }}
         - name: identity
           secret:
-            secretName: {{ if .Values.identity.create }}{{ include "navra.fullname" . }}-identity{{ else }}{{ .Values.identity.existingSecret }}{{ end }}
+            secretName: {{ if .Values.identity.create }}{{ include "noren.fullname" . }}-identity{{ else }}{{ .Values.identity.existingSecret }}{{ end }}
         {{- if and .Values.tls.enabled (eq .Values.tls.source "internal") }}
         - name: tls-server
           secret:
-            secretName: {{ include "navra.fullname" . }}-tls-server
+            secretName: {{ include "noren.fullname" . }}-tls-server
         - name: tls-client
           secret:
-            secretName: {{ include "navra.fullname" . }}-tls-client
+            secretName: {{ include "noren.fullname" . }}-tls-client
         - name: tls-ca
           secret:
-            secretName: {{ include "navra.fullname" . }}-tls-ca
+            secretName: {{ include "noren.fullname" . }}-tls-ca
         {{- end }}
         {{- if and .Values.tls.enabled (eq .Values.tls.source "spire") }}
         # SPIFFE Workload API socket (CSI) shared with the helper
@@ -202,7 +202,7 @@ spec:
           emptyDir: {}
         - name: spiffe-helper-config
           configMap:
-            name: {{ include "navra.fullname" . }}-spiffe-helper
+            name: {{ include "noren.fullname" . }}-spiffe-helper
         {{- end }}
         - name: tmp
           emptyDir: {}
@@ -210,7 +210,7 @@ spec:
     - metadata:
         name: data
         labels:
-          {{- include "navra.selectorLabels" . | nindent 10 }}
+          {{- include "noren.selectorLabels" . | nindent 10 }}
       spec:
         accessModes: ["ReadWriteOnce"]
         {{- with .Values.storage.className }}
@@ -227,15 +227,15 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 spec:
   selector:
-    {{- include "navra.selectorLabels" . | nindent 4 }}
+    {{- include "noren.selectorLabels" . | nindent 4 }}
   ports:
     - name: mcp
-      port: {{ include "navra.gatewayPort" . }}
+      port: {{ include "noren.gatewayPort" . }}
       targetPort: mcp
 ---
 # Headless Service: stable per-pod DNS for the coordinator URL
@@ -243,14 +243,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "navra.fullname" . }}-headless
+  name: {{ include "noren.fullname" . }}-headless
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 spec:
   clusterIP: None
   selector:
-    {{- include "navra.selectorLabels" . | nindent 4 }}
+    {{- include "noren.selectorLabels" . | nindent 4 }}
   ports:
     - name: mcp
-      port: {{ include "navra.gatewayPort" . }}
+      port: {{ include "noren.gatewayPort" . }}
       targetPort: mcp

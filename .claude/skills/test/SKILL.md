@@ -1,6 +1,6 @@
 ---
 name: test
-description: Run navra tests with just (serialized server tests, ORT auto-bundled)
+description: Run noren tests with just (serialized server tests, ORT auto-bundled)
 ---
 
 Run tests using `just` commands (preferred) or `cargo test` directly.
@@ -28,7 +28,7 @@ just test
 E2e tests (require Ollama running):
 
 ```bash
-cargo test -p navra-server --test e2e
+cargo test -p noren-server --test e2e
 ```
 
 ## Notes

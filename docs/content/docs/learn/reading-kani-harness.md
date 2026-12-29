@@ -1,6 +1,6 @@
 +++
 title = "21. Reading a Kani Harness"
-description = "A line-by-line walkthrough of a real navra proof: the capability attenuation harness that proves child tokens can never escalate privileges beyond their parent."
+description = "A line-by-line walkthrough of a real noren proof: the capability attenuation harness that proves child tokens can never escalate privileges beyond their parent."
 weight = 210
 template = "docs/page.html"
 
@@ -15,7 +15,7 @@ You know what Kani does at a high level: it takes Rust code, converts it to bool
 
 ## The property we want to prove
 
-navra uses capability tokens for agent authentication. A parent agent can delegate a capability token to a child agent. The child token must never have more privileges than the parent. Specifically:
+noren uses capability tokens for agent authentication. A parent agent can delegate a capability token to a child agent. The child token must never have more privileges than the parent. Specifically:
 
 - The child's *ring* (privilege level, 0 = highest) must be the same as or higher (less privileged) than the parent's ring.
 - The child's *expiry* must be the same as or earlier than the parent's expiry.
@@ -24,7 +24,7 @@ If either rule is violated, `check_attenuation` must reject the delegation. This
 
 ## The function under verification
 
-Here is the core function (simplified from `navra-auth/src/auth/capability.rs`):
+Here is the core function (simplified from `noren-auth/src/auth/capability.rs`):
 
 ```rust
 pub fn check_attenuation(
@@ -67,7 +67,7 @@ Let's walk through each line.
 
 **`let parent_ring: u8 = kani::any();`** declares a symbolic variable. This is not a random value -- it represents *all possible* `u8` values simultaneously. The solver will consider every value from 0 to 255.
 
-**`kani::assume(parent_ring <= 3);`** constrains the symbolic variable. navra uses rings 0, 1, 2, and 3. Values above 3 are not valid rings, so we exclude them. This is not cheating -- it is specifying the domain. The proof covers all valid inputs.
+**`kani::assume(parent_ring <= 3);`** constrains the symbolic variable. noren uses rings 0, 1, 2, and 3. Values above 3 are not valid rings, so we exclude them. This is not cheating -- it is specifying the domain. The proof covers all valid inputs.
 
 **`let result = check_attenuation(parent_ring, child_ring, 1000, 1000);`** calls the function with symbolic rings and fixed expiry values. We fix the expiry at 1000 for both because this harness only tests the ring property. A separate harness tests expiry.
 
@@ -157,7 +157,7 @@ This tells you exactly which input violates the property. You can reproduce it a
 
 ## The pattern
 
-Most Kani harnesses in navra follow the same pattern:
+Most Kani harnesses in noren follow the same pattern:
 
 1. Declare symbolic inputs with `kani::any()`.
 2. Constrain them to the valid domain with `kani::assume()`.

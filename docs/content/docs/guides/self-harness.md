@@ -28,16 +28,16 @@ previously-successful trace to be meaningful.
 
 ```bash
 # Analyze all recent flows (auto-discovers from event log)
-navra self-harness
+noren self-harness
 
 # Analyze specific flows
-navra self-harness --flow review-pipeline-001 --flow audit-sweep-042
+noren self-harness --flow review-pipeline-001 --flow audit-sweep-042
 
 # JSON output for scripting
-navra self-harness --json
+noren self-harness --json
 
 # Tune thresholds
-navra self-harness --retry-threshold 5 --slow-tool-ms 20000
+noren self-harness --retry-threshold 5 --slow-tool-ms 20000
 ```
 
 The command reads the flow event log at
@@ -199,12 +199,12 @@ Thresholds are tunable via CLI flags or the `MiningConfig` struct:
 
 ## Programmatic use
 
-The self-harness engine is a library in `navra-flow`. Use it directly
+The self-harness engine is a library in `noren-flow`. Use it directly
 for custom pipelines or integration into CI:
 
 ```rust,no_run
-use navra_flow::event_log::EventLog;
-use navra_flow::self_harness::{MiningConfig, run_self_harness};
+use noren_flow::event_log::EventLog;
+use noren_flow::self_harness::{MiningConfig, run_self_harness};
 
 let log = EventLog::open(Path::new("/path/to/flow_events.db")).unwrap();
 let report = run_self_harness(&log, &["flow-001", "flow-002"], &MiningConfig::default());
@@ -223,7 +223,7 @@ makes it the ideal vantage point for weakness mining -- no
 instrumentation of individual agents is needed.
 
 The original paper uses a stronger model as the weakness miner
-(teacher-student pattern). In navra, the mining is purely
+(teacher-student pattern). In noren, the mining is purely
 algorithmic (pattern matching on event traces), making it fast,
 deterministic, and model-independent. A future extension could use
 an LLM to generate more sophisticated proposals from the weakness

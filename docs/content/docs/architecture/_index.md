@@ -31,19 +31,19 @@ if it requires intelligence, it's userland.**
 
 | Concern | Layer | Crate | Why |
 |---------|-------|-------|-----|
-| Token verification | Kernel | navra-auth | Must not be bypassable |
-| Tool permission check | Kernel | navra-auth | Agent cannot grant itself access |
-| Credential injection | Kernel | navra-auth | Agent must never see raw secrets |
-| Content safety filtering | Kernel | navra-safety | Mandatory access control |
-| IFC taint tracking | Kernel | navra-safety | Bell-LaPadula enforcement |
-| Rate limiting | Kernel | navra-core | Agent cannot increase its quota |
-| Audit blackbox | Kernel | navra-core | Append-only, hash-chained |
-| Persona selection | Userland | navra-cognitive | Policy, not mechanism |
-| Task decomposition | Userland | navra-agent | Requires LLM reasoning |
-| Flow orchestration | Userland | navra-flow | DAG execution, not security |
+| Token verification | Kernel | noren-auth | Must not be bypassable |
+| Tool permission check | Kernel | noren-auth | Agent cannot grant itself access |
+| Credential injection | Kernel | noren-auth | Agent must never see raw secrets |
+| Content safety filtering | Kernel | noren-safety | Mandatory access control |
+| IFC taint tracking | Kernel | noren-safety | Bell-LaPadula enforcement |
+| Rate limiting | Kernel | noren-core | Agent cannot increase its quota |
+| Audit blackbox | Kernel | noren-core | Append-only, hash-chained |
+| Persona selection | Userland | noren-cognitive | Policy, not mechanism |
+| Task decomposition | Userland | noren-agent | Requires LLM reasoning |
+| Flow orchestration | Userland | noren-flow | DAG execution, not security |
 
 The crate dependency graph enforces this boundary at compile time.
-Userland crates depend on `navra-core` (which re-exports the kernel's
+Userland crates depend on `noren-core` (which re-exports the kernel's
 public API) but cannot access kernel internals marked `pub(crate)`.
 
 ## Module System
@@ -63,15 +63,15 @@ There is no `call()` method — each tool is returned as a `(definition, handler
 pair, and the server dispatches directly to the handler closure.
 
 Modules can run:
-- **In-process** — compiled into the navra binary, zero-overhead
+- **In-process** — compiled into the noren binary, zero-overhead
 - **Out-of-process** — standalone MCP servers connected via upstream config
 
 The kernel enforces security identically in both modes.
 
 ## MCP Transport
 
-navra uses the [rmcp SDK](https://github.com/modelcontextprotocol/rust-sdk)
-for MCP protocol handling. The `NavraHandler` implements rmcp's
+noren uses the [rmcp SDK](https://github.com/modelcontextprotocol/rust-sdk)
+for MCP protocol handling. The `NorenHandler` implements rmcp's
 `ServerHandler` trait, wrapping the security pipeline around standard
 MCP operations. Three transports are supported:
 

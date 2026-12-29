@@ -9,11 +9,11 @@ toc = true
 +++
 
 Triggers start flows automatically in response to external events.
-Instead of running `navra flow run` manually, you configure triggers
+Instead of running `noren flow run` manually, you configure triggers
 that fire when a webhook arrives, a cron schedule ticks, or a file
 changes on disk.
 
-All three trigger types share the same lifecycle: navra reads the
+All three trigger types share the same lifecycle: noren reads the
 `[[triggers]]` array from your config, starts background tasks for
 each entry, and dispatches matching events to the named flow via the
 same `handle_flow_start` path used by the CLI.
@@ -53,7 +53,7 @@ step) are logged as errors at startup and the trigger is skipped.
 
 ### Webhook
 
-Registers an HTTP POST endpoint on the navra server. External
+Registers an HTTP POST endpoint on the noren server. External
 services (GitHub, GitLab, CI systems) send a POST request to fire
 the associated flow.
 
@@ -110,7 +110,7 @@ with an error log and does not retry.
 
 ## Configuration
 
-Triggers are defined as a `[[triggers]]` array in your navra
+Triggers are defined as a `[[triggers]]` array in your noren
 config file. Each entry must have a `type` field (`webhook`,
 `cron`, or `file_watch`) and a `flow_name` that references a flow
 discoverable from your `flow_dirs`.
@@ -158,8 +158,8 @@ format details.
 ### Starting the trigger engine
 
 ```bash
-navra flow trigger start
-navra flow trigger start --config /path/to/config.toml
+noren flow trigger start
+noren flow trigger start --config /path/to/config.toml
 ```
 
 This loads all `[[triggers]]` entries from the config, starts
@@ -170,8 +170,8 @@ the process is stopped.
 ### Listing configured triggers
 
 ```bash
-navra flow trigger list
-navra flow trigger list --config /path/to/config.toml
+noren flow trigger list
+noren flow trigger list --config /path/to/config.toml
 ```
 
 Displays all triggers from the config and agent instances, showing
@@ -181,14 +181,14 @@ the type, schedule or path, and target flow for each.
 
 ### Webhook HMAC verification
 
-When a webhook trigger has a `secret` field, navra verifies every
+When a webhook trigger has a `secret` field, noren verifies every
 incoming request using HMAC-SHA256. The request must include a
 signature header:
 
-- `x-signature-256: sha256=<hex>` (navra native)
+- `x-signature-256: sha256=<hex>` (noren native)
 - `x-hub-signature-256: sha256=<hex>` (GitHub-compatible)
 
-navra computes `HMAC-SHA256(secret, request_body)` and compares it
+noren computes `HMAC-SHA256(secret, request_body)` and compares it
 against the header value using constant-time comparison. Requests
 with a missing or invalid signature receive a `401 Unauthorized`
 response.
@@ -202,10 +202,10 @@ accepted.
 2. In your GitHub repository, go to Settings > Webhooks > Add
    webhook.
 3. Set the Payload URL to
-   `http://your-navra-host:9315/hook/deploy`.
+   `http://your-noren-host:9315/hook/deploy`.
 4. Set the Content type to `application/json`.
 5. Paste the same secret string into the Secret field.
-6. GitHub sends an `x-hub-signature-256` header that navra
+6. GitHub sends an `x-hub-signature-256` header that noren
    verifies automatically.
 
 **Without a secret**, the endpoint is open to any POST request.
@@ -222,15 +222,15 @@ Consider the following when configuring watched paths:
 - The glob pattern filters by filename only, not by path. A
   pattern of `*.pdf` matches PDFs in any subdirectory.
 - The watched directory must exist when the trigger starts.
-  navra does not create directories or retry on missing paths.
-- File watch triggers run with the navra process's filesystem
-  permissions. They do not bypass navra's permission system --
+  noren does not create directories or retry on missing paths.
+- File watch triggers run with the noren process's filesystem
+  permissions. They do not bypass noren's permission system --
   the flow itself is still subject to the agent's permission set.
 
 ## How triggers connect to flows
 
 When a trigger fires, it calls the same `handle_flow_start`
-function used by `navra flow run`. The trigger passes:
+function used by `noren flow run`. The trigger passes:
 
 - `flow_name`: the configured flow name
 - `prompt`: a description of the trigger event (e.g.,

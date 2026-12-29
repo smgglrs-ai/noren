@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Config",
-  "description": "Top-level navra configuration, loaded from `~/.config/navra/config.toml`.",
+  "description": "Top-level noren configuration, loaded from `~/.config/navra/config.toml`.",
   "type": "object",
   "properties": {
     "agents": {
@@ -121,7 +121,7 @@
       }
     },
     "model_routing": {
-      "description": "Within-session model routing for the inference gateway\n(`/v1/chat/completions`): downgrade simple turns to a cheaper\nmodel, upgrade on complexity. See navra-model-server's router.",
+      "description": "Within-session model routing for the inference gateway\n(`/v1/chat/completions`): downgrade simple turns to a cheaper\nmodel, upgrade on complexity. See noren-model-server's router.",
       "anyOf": [
         {
           "$ref": "#/$defs/RoutingConfig"
@@ -133,7 +133,7 @@
       "default": null
     },
     "model_server": {
-      "description": "URL of an external navra model server.\nWhen set, the gateway connects to the model server instead of\nloading models in-process. When absent, models are loaded\ndirectly (backward-compatible behavior).",
+      "description": "URL of an external noren model server.\nWhen set, the gateway connects to the model server instead of\nloading models in-process. When absent, models are loaded\ndirectly (backward-compatible behavior).",
       "type": [
         "string",
         "null"
@@ -185,7 +185,7 @@
       }
     },
     "registry": {
-      "description": "Whitelisted MCP servers to advertise in the registry.\nThese appear in the /v0.1/servers endpoint alongside\nnavra's own modules and connected upstream servers.",
+      "description": "Whitelisted MCP servers to advertise in the registry.\nThese appear in the /v0.1/servers endpoint alongside\nnoren's own modules and connected upstream servers.",
       "type": "array",
       "default": [],
       "items": {
@@ -617,7 +617,7 @@
       "type": "object",
       "properties": {
         "path": {
-          "description": "Keyring path (for source = \"keyring\").\ne.g., \"navra/github-pat\" or \"org.gnome.OnlineAccounts/github\"",
+          "description": "Keyring path (for source = \"keyring\").\ne.g., \"noren/github-pat\" or \"org.gnome.OnlineAccounts/github\"",
           "type": [
             "string",
             "null"
@@ -699,7 +699,7 @@
       "type": "object",
       "properties": {
         "domain": {
-          "description": "Domain name (must be a valid navra Domain: filesystem, git, shell, etc.)\nUse \"*\" as wildcard default for unlisted domains.",
+          "description": "Domain name (must be a valid noren Domain: filesystem, git, shell, etc.)\nUse \"*\" as wildcard default for unlisted domains.",
           "type": "string"
         },
         "operations": {
@@ -719,7 +719,7 @@
       "description": "How a model executes: loaded in-process (ONNX) or served via a\nruntime backend (llama.cpp, vLLM). Decouples model *purpose*\n(embedding, classification, chat) from *how it runs*.\n\nDefault: `from_task()` preserves current behavior — embedding and\nclassification run in-process, chat/generate run served. Operators\ncan override in config: `execution_mode = \"served\"` on an embedding\nmodel to serve it via vLLM instead of loading it in-process.",
       "oneOf": [
         {
-          "description": "Load model directly into the navra process (ONNX Runtime).",
+          "description": "Load model directly into the noren process (ONNX Runtime).",
           "type": "string",
           "const": "in_process"
         },
@@ -847,7 +847,7 @@
       ]
     },
     "IdentityConfig": {
-      "description": "Root identity configuration.\n\nControls where navra stores its Ed25519 root keypair and how\ncapability tokens are issued.",
+      "description": "Root identity configuration.\n\nControls where noren stores its Ed25519 root keypair and how\ncapability tokens are issued.",
       "type": "object",
       "properties": {
         "key_path": {
@@ -974,7 +974,7 @@
       }
     },
     "ManifestConfig": {
-      "description": "Signed tool manifest configuration for an upstream.\n\nExactly one of `path` or `inline` must be set. The manifest is a\nJSON [`navra_auth::manifest::SignedManifest`] — a tool list signed\nwith the upstream's Ed25519 key. Verification pins the signing key\non first use (TOFU); a later key change rejects the upstream.\n\n```toml\n[upstream.manifest]\npath = \"manifests/github.signed.json\"\nkeystore = \"~/.local/share/navra/manifest_keys.json\"  # optional\n```",
+      "description": "Signed tool manifest configuration for an upstream.\n\nExactly one of `path` or `inline` must be set. The manifest is a\nJSON [`noren_auth::manifest::SignedManifest`] — a tool list signed\nwith the upstream's Ed25519 key. Verification pins the signing key\non first use (TOFU); a later key change rejects the upstream.\n\n```toml\n[upstream.manifest]\npath = \"manifests/github.signed.json\"\nkeystore = \"~/.local/share/navra/manifest_keys.json\"  # optional\n```",
       "type": "object",
       "properties": {
         "inline": {
@@ -1214,7 +1214,7 @@
           "minimum": 0
         },
         "runtime": {
-          "description": "Runtime backend: \"auto\", \"podman\", \"direct\", or \"none\" (default).\nUsed for chat/generate tasks served via navra-model-runtime.",
+          "description": "Runtime backend: \"auto\", \"podman\", \"direct\", or \"none\" (default).\nUsed for chat/generate tasks served via noren-model-runtime.",
           "type": [
             "string",
             "null"
@@ -1497,7 +1497,7 @@
           "minimum": 0
         },
         "label_mapping": {
-          "description": "Maps OpenShell label expressions to navra permission set names.\nExample: \"role=worker\" -> \"restricted\"",
+          "description": "Maps OpenShell label expressions to noren permission set names.\nExample: \"role=worker\" -> \"restricted\"",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -2089,7 +2089,7 @@
           "default": "localhost/konro-agent:latest"
         },
         "agent_signature_identity": {
-          "description": "Pin signature verification to a signer identity (certificate\nSAN regexp) — e.g. `^https://github.com/smgglrs-ai/navra/`\nrestricts `navra agent install` to bundles signed by this\nrepository's CI. Empty (default) accepts any signer.",
+          "description": "Pin signature verification to a signer identity (certificate\nSAN regexp) — e.g. `^https://github.com/smgglrs-ai/noren/`\nrestricts `noren agent install` to bundles signed by this\nrepository's CI. Empty (default) accepts any signer.",
           "type": [
             "string",
             "null"
@@ -2105,7 +2105,7 @@
           "default": null
         },
         "agent_signature_policy": {
-          "description": "Agent bundle signature policy: \"enforce\", \"warn\", or \"skip\".\nControls whether `navra agent install` requires cosign signature\nverification. Default: \"warn\".",
+          "description": "Agent bundle signature policy: \"enforce\", \"warn\", or \"skip\".\nControls whether `noren agent install` requires cosign signature\nverification. Default: \"warn\".",
           "type": "string",
           "default": "warn"
         },
@@ -2122,7 +2122,7 @@
           "minimum": 0
         },
         "cluster_role": {
-          "description": "Cluster role for multi-replica deployments (NAVRA-194):\n\"standalone\" (default), \"coordinator\", \"worker\", or \"auto\"\n(StatefulSet ordinal-based: pod {cluster_statefulset}-0 is\nthe coordinator, higher ordinals are workers using\nNAVRA_COORDINATOR_URL).",
+          "description": "Cluster role for multi-replica deployments (NAVRA-194):\n\"standalone\" (default), \"coordinator\", \"worker\", or \"auto\"\n(StatefulSet ordinal-based: pod {cluster_statefulset}-0 is\nthe coordinator, higher ordinals are workers using\nNOREN_COORDINATOR_URL).",
           "type": [
             "string",
             "null"
@@ -2175,7 +2175,7 @@
           "default": null
         },
         "coordinator_url": {
-          "description": "Coordinator base URL for cluster_role = \"worker\" (the\nNAVRA_COORDINATOR_URL environment variable is an alternative\nsource; workers in \"auto\" mode require it).",
+          "description": "Coordinator base URL for cluster_role = \"worker\" (the\nNOREN_COORDINATOR_URL environment variable is an alternative\nsource; workers in \"auto\" mode require it).",
           "type": [
             "string",
             "null"
@@ -2183,7 +2183,7 @@
           "default": null
         },
         "discovery": {
-          "description": "AID discovery configuration. When set, navra serves\n`/.well-known/agent` for the AID fallback protocol.",
+          "description": "AID discovery configuration. When set, noren serves\n`/.well-known/agent` for the AID fallback protocol.",
           "anyOf": [
             {
               "$ref": "#/$defs/DiscoveryConfig"
@@ -2238,9 +2238,9 @@
           "minimum": 0
         },
         "kubernetes_gateway_service": {
-          "description": "Kubernetes Service name for the navra gateway (in-cluster DNS).",
+          "description": "Kubernetes Service name for the noren gateway (in-cluster DNS).",
           "type": "string",
-          "default": "navra-gateway"
+          "default": "noren-gateway"
         },
         "kubernetes_namespace": {
           "description": "Kubernetes namespace for agent sandboxes.\nWhen set, enables spawning agents as Sandbox CRs on the cluster\n(requires the kubernetes-sigs/agent-sandbox controller, v1.0+).",
@@ -2538,11 +2538,11 @@
       "type": "object",
       "properties": {
         "domain": {
-          "description": "Domain to assign (must be a valid navra Domain).",
+          "description": "Domain to assign (must be a valid noren Domain).",
           "type": "string"
         },
         "operation": {
-          "description": "Operation to assign (must be a valid navra Operation).",
+          "description": "Operation to assign (must be a valid noren Operation).",
           "type": "string"
         }
       },
@@ -2786,7 +2786,7 @@
           }
         },
         "credentials": {
-          "description": "Credential label mappings: env var name → credential store label.\nThe credential is resolved from the OS keyring at launch time\nand injected as an environment variable into the server process.\nCredentials are zeroized in navra's memory after injection.",
+          "description": "Credential label mappings: env var name → credential store label.\nThe credential is resolved from the OS keyring at launch time\nand injected as an environment variable into the server process.\nCredentials are zeroized in noren's memory after injection.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -2810,7 +2810,7 @@
           "default": null
         },
         "env": {
-          "description": "Environment variables to set when launching this upstream.\nValues support credential store references: `\"${credential:label}\"`\nresolves the label via the navra credential store (OS keyring or env).\nPlain values are passed through as-is.",
+          "description": "Environment variables to set when launching this upstream.\nValues support credential store references: `\"${credential:label}\"`\nresolves the label via the noren credential store (OS keyring or env).\nPlain values are passed through as-is.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -2856,7 +2856,7 @@
           "default": null
         },
         "oauth": {
-          "description": "OAuth 2.1 configuration for authenticating to this upstream server.\nWhen set, navra acts as an OAuth client and handles token acquisition,\nrefresh, and 401/403 challenges automatically.",
+          "description": "OAuth 2.1 configuration for authenticating to this upstream server.\nWhen set, noren acts as an OAuth client and handles token acquisition,\nrefresh, and 401/403 challenges automatically.",
           "anyOf": [
             {
               "$ref": "#/$defs/UpstreamOAuthConfig"
@@ -2868,7 +2868,7 @@
           "default": null
         },
         "openapi": {
-          "description": "OpenAPI 3.x spec source (URL or file path).\nWhen set, transport/command/url are ignored — navra parses the spec\nand exposes operations as MCP tools directly.",
+          "description": "OpenAPI 3.x spec source (URL or file path).\nWhen set, transport/command/url are ignored — noren parses the spec\nand exposes operations as MCP tools directly.",
           "type": [
             "string",
             "null"
@@ -2950,7 +2950,7 @@
           }
         },
         "tool_hash_path": {
-          "description": "Override the rug-pull hash store location for this upstream.\nDefault: `~/.local/share/navra/tool_hashes.json`. Set per\nupstream to isolate hash stores between navra instances.",
+          "description": "Override the rug-pull hash store location for this upstream.\nDefault: `~/.local/share/navra/tool_hashes.json`. Set per\nupstream to isolate hash stores between noren instances.",
           "type": [
             "string",
             "null"
@@ -2984,11 +2984,11 @@
       ]
     },
     "UpstreamOAuthConfig": {
-      "description": "OAuth 2.1 client configuration for upstream MCP servers.\n\nEnables navra to authenticate to remote upstream servers that require\nOAuth. Supports Authorization Code + PKCE, Client Credentials, and\nDevice Authorization (RFC 8628) flows.",
+      "description": "OAuth 2.1 client configuration for upstream MCP servers.\n\nEnables noren to authenticate to remote upstream servers that require\nOAuth. Supports Authorization Code + PKCE, Client Credentials, and\nDevice Authorization (RFC 8628) flows.",
       "type": "object",
       "properties": {
         "client_id": {
-          "description": "Pre-registered OAuth client ID. If absent, navra uses Dynamic\nClient Registration (RFC 7591) to obtain credentials.",
+          "description": "Pre-registered OAuth client ID. If absent, noren uses Dynamic\nClient Registration (RFC 7591) to obtain credentials.",
           "type": [
             "string",
             "null"

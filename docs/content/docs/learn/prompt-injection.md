@@ -124,13 +124,13 @@ If the model can't reliably prevent injection, what can?
 
 The answer is: limit the blast radius. You can't prevent the model from *wanting* to read the SSH key. But you can prevent the *tool server* from returning it.
 
-This is navra's approach. The defense doesn't happen at the model layer. It happens at the gateway layer, before the tool call reaches the tool server:
+This is noren's approach. The defense doesn't happen at the model layer. It happens at the gateway layer, before the tool call reaches the tool server:
 
 ```
 Agent: tools/call { name: "file_read", path: "~/.ssh/id_rsa" }
     │
     ▼
-navra gateway
+noren gateway
     ├── Auth: agent "code-reviewer" with permission set "reviewer"
     ├── Path ACL: ~/.ssh/** → DENY
     ├── Result: Access denied
@@ -145,7 +145,7 @@ This is the same principle as OS security. A kernel doesn't try to prevent proce
 
 ## Capability tokens as blast radius control
 
-navra uses capability tokens to further limit what a compromised or injected agent can do. A token specifies:
+noren uses capability tokens to further limit what a compromised or injected agent can do. A token specifies:
 
 - Which tools the agent can call
 - Which paths the agent can access
@@ -162,7 +162,7 @@ Being honest about limitations: a gateway cannot prevent the injection itself. T
 
 If the agent reads a file that contains both legitimate code and an injected payload, the model sees both. If the legitimate code contains a database password, the model now has that password in context — regardless of what it does with it.
 
-This is why navra's content safety filters scan tool *results* before they enter the model's context. If a file contains a database password, the filter can redact it before the model sees it. The model gets the file contents with the password replaced by `[REDACTED]`. This prevents the password from being available for exfiltration even if the model is later injected.
+This is why noren's content safety filters scan tool *results* before they enter the model's context. If a file contains a database password, the filter can redact it before the model sees it. The model gets the file contents with the password replaced by `[REDACTED]`. This prevents the password from being available for exfiltration even if the model is later injected.
 
 But redaction has its own limits. You can detect patterns (API keys, passwords, SSNs). You can't detect *meaning*. A sentence like "the launch is scheduled for March 15th" might be sensitive in context but looks like ordinary text. No filter catches that.
 

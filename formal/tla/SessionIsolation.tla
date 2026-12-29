@@ -5,7 +5,7 @@
    Also models expiration races: a session cannot be expired while a
    tool call is in flight, preventing stale/missing label reads.
 
-   Maps to navra-core/src/session.rs (InMemorySessionBackend). *)
+   Maps to noren-core/src/session.rs (InMemorySessionBackend). *)
 
 EXTENDS Integers, FiniteSets, TLC
 

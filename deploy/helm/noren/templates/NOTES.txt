@@ -1,12 +1,12 @@
-navra gateway {{ .Chart.AppVersion }} deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+noren gateway {{ .Chart.AppVersion }} deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
 
 {{- if .Values.tls.enabled }}
 
 UPGRADE NOTE (chart 0.2.0 — breaking): TLS is now ON by default and
 the gateway Service presents port 443 (was 80 without TLS). Clients
 must switch to https and trust this chart's CA:
-  kubectl -n {{ .Release.Namespace }} get secret {{ include "navra.fullname" . }}-tls-ca \
-    -o jsonpath='{.data.ca\.crt}' | base64 -d > navra-ca.crt
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "noren.fullname" . }}-tls-ca \
+    -o jsonpath='{.data.ca\.crt}' | base64 -d > noren-ca.crt
 Point clients at https://...:443 (or set gatewayPort to keep the old
 port) with the CA above in their trust store, or set tls.enabled=false
 to restore plaintext (not recommended).
@@ -16,9 +16,9 @@ TLS lifecycle:
     certificates, so they do not follow later fullname/namespace
     changes. Rotation procedure (also for SAN changes):
       kubectl -n {{ .Release.Namespace }} delete secret \
-        {{ include "navra.fullname" . }}-tls-ca \
-        {{ include "navra.fullname" . }}-tls-server \
-        {{ include "navra.fullname" . }}-tls-client
+        {{ include "noren.fullname" . }}-tls-ca \
+        {{ include "noren.fullname" . }}-tls-server \
+        {{ include "noren.fullname" . }}-tls-client
       helm upgrade {{ .Release.Name }} <chart>   # re-issues all three
   - The server and client certificates expire after 825 days (the
     CA lasts 3650). Before that cliff, rotate with the same
@@ -26,32 +26,32 @@ TLS lifecycle:
   - If only SOME of the three TLS secrets exist (partial set, e.g.
     one was deleted), the chart regenerates ALL of them from a new
     CA on the next upgrade (marked with the annotation
-    navra.io/tls-rotated-from-partial-set).
+    noren.io/tls-rotated-from-partial-set).
 {{- end }}
 
 {{- if .Values.identity.create }}
 
 Identity rename note: the root identity Secret is named after this
-release ({{ include "navra.fullname" . }}-identity). Renaming the
+release ({{ include "noren.fullname" . }}-identity). Renaming the
 release installs a FRESH identity seed — old delegated tokens stop
-verifying, and the previous release's {{ "<old-release>" }}-navra-identity
+verifying, and the previous release's {{ "<old-release>" }}-noren-identity
 Secret is orphaned. Delete it (it still holds a live root key):
-  kubectl -n {{ .Release.Namespace }} delete secret <old-release>-navra-identity
+  kubectl -n {{ .Release.Namespace }} delete secret <old-release>-noren-identity
 {{- end }}
 
 {{- if gt (int .Values.replicas) 1 }}
 
 Multi-replica topology ({{ .Values.replicas }} pods):
-  - {{ include "navra.fullname" . }}-0 is the coordinator (team/flow state, spawning)
-  - {{ include "navra.fullname" . }}-1+ are workers (forward coordinator-owned calls)
+  - {{ include "noren.fullname" . }}-0 is the coordinator (team/flow state, spawning)
+  - {{ include "noren.fullname" . }}-1+ are workers (forward coordinator-owned calls)
 {{- end }}
 {{- if .Values.warmPool.enabled }}
 
-Warm pool: {{ include "navra.warmPoolName" . }} ({{ .Values.warmPool.replicas }} pre-warmed agent Sandboxes)
+Warm pool: {{ include "noren.warmPoolName" . }} ({{ .Values.warmPool.replicas }} pre-warmed agent Sandboxes)
 {{- end }}
 
 Connect:
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "navra.fullname" . }} 9315:{{ include "navra.gatewayPort" . }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "noren.fullname" . }} 9315:{{ include "noren.gatewayPort" . }}
   # MCP endpoint: {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}://localhost:9315/mcp
   # Model proxy:   {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}://localhost:9315/v1/chat/completions
 
@@ -61,8 +61,8 @@ Verify teammate spawning end-to-end:
     --token <agent-token-from-extraConfig>
 {{- if gt (int .Values.replicas) 1 }}
   # Two-replica scenario (create on the coordinator, work on a worker):
-  kubectl -n {{ .Release.Namespace }} port-forward pod/{{ include "navra.fullname" . }}-0 19315:9315 &
-  kubectl -n {{ .Release.Namespace }} port-forward pod/{{ include "navra.fullname" . }}-1 19316:9315 &
+  kubectl -n {{ .Release.Namespace }} port-forward pod/{{ include "noren.fullname" . }}-0 19315:9315 &
+  kubectl -n {{ .Release.Namespace }} port-forward pod/{{ include "noren.fullname" . }}-1 19316:9315 &
   python3 examples/kubernetes/e2e-driver.py \
     --endpoint {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}://localhost:19315/mcp \
     --second-endpoint {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}://localhost:19316/mcp \

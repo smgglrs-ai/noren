@@ -1,11 +1,11 @@
 # Ecosystem positioning
 
-navra is a *Claw — a self-hosted AI agent gateway in the same
+noren is a *Claw — a self-hosted AI agent gateway in the same
 category as OpenClaw, NemoClaw, and IronClaw. It differentiates on
 security depth (gateway-enforced IFC, deny-wins ACLs, in-process ML
-safety) and orchestration (navra-flow DAG + mesh + mandates).
+safety) and orchestration (noren-flow DAG + mesh + mandates).
 
-navra is domain-agnostic, not developer-only. Developer agents
+noren is domain-agnostic, not developer-only. Developer agents
 (Claude Code, Goose) are one client type. Domain apps (lawyer
 assistants, ops dashboards) connect as MCP clients and expose their
 data as MCP servers — the bidirectional MCP pattern. See Phase 15
@@ -14,7 +14,7 @@ for the web UI that serves non-developer users directly.
 ```
 Developer agents ──┐              ┌── downstream MCP servers
   Claude Code      │              │
-  Goose            ├── MCP/SSE ──> navra ──┼── built-in modules
+  Goose            ├── MCP/SSE ──> noren ──┼── built-in modules
   Zed/JetBrains    │              │          └── local ONNX models
 Domain apps      ──┘              │
   Lawyer app (↔ bidirectional)    └── domain MCP servers
@@ -24,28 +24,28 @@ Domain apps      ──┘              │
 
 ### *Claw landscape (May 2026 analysis)
 
-navra sits in the OpenClaw ecosystem — same architectural category
+noren sits in the OpenClaw ecosystem — same architectural category
 (self-hosted MCP gateway), different depth. Key comparisons:
 
 - **OpenClaw**: Largest ecosystem (370k stars), messaging channels,
   ClawHub marketplace. Weak security (9 CVEs in 4 days, 12% malware
   rate on ClawHub, 135k exposed instances). Node.js.
 - **NemoClaw** (NVIDIA): OpenClaw + OpenShell sandbox + YAML policies.
-  Wrapper, not purpose-built. Closest to navra's security model
+  Wrapper, not purpose-built. Closest to noren's security model
   but bolted-on rather than native.
 - **IronClaw** (NEAR AI): Rust, TEEs, WebAssembly tool sandboxes,
-  zero-trust capabilities. Independently validates navra's design
+  zero-trust capabilities. Independently validates noren's design
   choices. No orchestration.
 - **SemaClaw** (Midea AI): DAG orchestration, PermissionBridge,
-  three-tier context. Closest to navra-flow. Node.js. No gateway
+  three-tier context. Closest to noren-flow. Node.js. No gateway
   security model.
 - **Kaiden** (Red Hat/Podman Desktop): Workspace + sandbox management
   for AI coding agents. Complementary layer — Kaiden manages where
-  agents run, navra manages what they can access.
+  agents run, noren manages what they can access.
 
-What navra has that no *Claw has: IFC as first-class primitive,
+What noren has that no *Claw has: IFC as first-class primitive,
 in-process ML safety filters, integrated multi-agent orchestration,
-cognitive layer, Rust coherent system. What *Claws have that navra
+cognitive layer, Rust coherent system. What *Claws have that noren
 is building: web UI (Phase 15), marketplace/registry (planned).
 
 ### Microsoft AGT relationship (May 2026 analysis)
@@ -57,13 +57,13 @@ is building: web UI (Phase 15), marketplace/registry (planned).
 - Framework-agnostic: hooks into LangChain, CrewAI, Google ADK,
   Microsoft Agent Framework
 - **Architecture difference**: AGT is a library (agent embeds it) vs
-  navra is a gateway (agent cannot bypass it). Different trust
-  models — AGT trusts the agent runtime, navra does not.
+  noren is a gateway (agent cannot bypass it). Different trust
+  models — AGT trusts the agent runtime, noren does not.
 - POSIX-inspired capability-based access controls (what agents *can*
-  do), vs navra's deny-wins ACLs + IFC (what agents *must not* do
+  do), vs noren's deny-wins ACLs + IFC (what agents *must not* do
   + information flow tracking)
 - **AGT lacks**: IFC/taint tracking, statistical guardrails, budget
-  hooks, in-process ML safety, orchestration. These remain navra
+  hooks, in-process ML safety, orchestration. These remain noren
   differentiators.
 - **AGT has**: Better framework integration story (works with any
   framework via callbacks/decorators), wider language coverage
@@ -80,7 +80,7 @@ leakage, exfiltration URLs), YAML policy model (default_action: deny),
 DID-based identity, and fail-closed defaults. Broader AGT base includes
 execution rings (4 privilege levels), trust decay (0-1000 score),
 Ed25519 plugin signing, saga orchestration, circuit breakers, and
-kill switches. **Gap closed**: navra now has `ToolScanner` (8 threat
+kill switches. **Gap closed**: noren now has `ToolScanner` (8 threat
 categories matching AGT's) and `SupplyChainGuardHook` (argument
 scanning for download-and-execute, reverse shells, env hijacking).
 
@@ -110,13 +110,13 @@ The v2.0 taxonomy adds 7 new failure modes for agentic systems:
 6. MCP / Plugin Abuse (tool description poisoning)
 7. Capability / Architecture Disclosure (NAVRA-074)
 
-HitL bypass was the most consistently exploited failure mode. navra's
+HitL bypass was the most consistently exploited failure mode. noren's
 deterministic HitL invocation (not probabilistic) aligns with the
 recommended mitigation. Session Context Contamination (#5) is precisely
-what IFC taint tracking addresses — navra's gateway-level enforcement
+what IFC taint tracking addresses — noren's gateway-level enforcement
 prevents contaminated context from propagating across tool chains.
 
-navra coverage: IFC addresses #2/#3/#5, deny-wins ACLs address #3,
+noren coverage: IFC addresses #2/#3/#5, deny-wins ACLs address #3,
 safety hooks address #6, NAVRA-074 addresses #7. Supply chain
 scanning (#1) closed: `ToolScanner` (8 threat categories) +
 `SupplyChainGuardHook` (argument scanning).
@@ -125,14 +125,14 @@ Reference: https://www.microsoft.com/en-us/security/blog/2026/06/04/updating-tax
 
 ### Distroless deployment model (June 2026)
 
-navra agents in distroless containers (gcr.io/distroless/static:nonroot)
+noren agents in distroless containers (gcr.io/distroless/static:nonroot)
 with no shell, no coreutils, no Python — the model's ONLY interface
 to the outside world is MCP tool calls. Every call passes through
-navra's permission/IFC/safety pipeline. This is security by construction:
+noren's permission/IFC/safety pipeline. This is security by construction:
 code execution is impossible, not just restricted.
 
 Filesystem access via rust-mcp-filesystem (upstream MCP server, Rust AI
-Stack). Consistent with prefer-existing-MCPs decision — navra doesn't
+Stack). Consistent with prefer-existing-MCPs decision — noren doesn't
 reimplement filesystem tools, it routes through a purpose-built MCP
 server with directory sandboxing and symlink prevention.
 
@@ -149,12 +149,12 @@ Hyperlight is a natural addition as an OpenShell compute driver —
 Reference: https://github.com/rust-mcp-stack/rust-mcp-filesystem,
 https://github.com/hyperlight-dev/hyperlight
 
-### Microsoft ACP validates navra policy model (June 2026)
+### Microsoft ACP validates noren policy model (June 2026)
 
 Microsoft Power Platform's Advanced Connector Policies (GA June 2026)
 govern MCP servers as connectors with allowlist-based, action-level
 granularity. Default-deny posture. Single policy per environment.
-Validates navra's per-project permission model and the
+Validates noren's per-project permission model and the
 mcp-google-workspace TOML policy pattern.
 
 Reference: https://www.microsoft.com/en-us/power-platform/blog/2026/06/04/advanced-connector-policies-are-generally-available/
@@ -164,7 +164,7 @@ Reference: https://www.microsoft.com/en-us/power-platform/blog/2026/06/04/advanc
 The MCP gateway space exploded: 97M monthly SDK downloads, 30 CVEs
 in 60 days, 88% of orgs reporting agent security incidents.
 
-| Gateway | Threat | Key Feature | navra Advantage |
+| Gateway | Threat | Key Feature | noren Advantage |
 |---------|--------|-------------|-------------------|
 | IBM ContextForge | HIGH | Cedar RBAC, A2A, 40+ plugins, 3500+ stars | IFC, in-process ML safety |
 | Envoy AI Gateway | MEDIUM | MCPRoute v1beta1, tool multiplexing + regex filtering, 97 contributors | Gateway-enforced IFC, orchestration |
@@ -174,7 +174,7 @@ in 60 days, 88% of orgs reporting agent security incidents.
 | Lasso Security | LOW | Prompt injection detection, reputation scoring | ML safety depth, IFC |
 | Docker MCP Gateway | LOW | Container isolation, Scout scanning | No RBAC, no audit — dev tool only |
 
-navra unique position: **IFC + in-process ML safety + flow
+noren unique position: **IFC + in-process ML safety + flow
 orchestration + OpenShell integration**. No single competitor
 covers all four.
 
@@ -184,7 +184,7 @@ and AI bill-of-materials generator. Architecture: Python operator
 CLI + Go gateway sidecar + OpenClaw TypeScript plugin. Apache 2.0.
 Enforces block/allow lists that revoke sandbox permissions, quarantine
 files, and remove MCP server endpoints from network allow-lists in
-under 2 seconds with no restart. Directly overlaps with navra's
+under 2 seconds with no restart. Directly overlaps with noren's
 security scanning capabilities.
 
 **Updated 2026-06-13**: Envoy AI Gateway MCPRoute graduated to
@@ -194,7 +194,7 @@ tool filtering via exact match or regex, and merging of streaming
 notifications from multiple servers into a unified SSE stream.
 Claims full June 2025 MCP spec compliance but server-to-client
 features (Sampling, elicitation) are unverified. 97 contributors.
-Commoditizes the basic MCP proxy layer — navra differentiates on
+Commoditizes the basic MCP proxy layer — noren differentiates on
 security depth, not proxy features.
 
 Critical gap from ClawPatrol: cognitive file integrity monitoring
@@ -214,7 +214,7 @@ command execution. 14+ CVEs assigned:
 - Cursor, VS Code, Claude Code, Gemini-CLI also affected
 
 Anthropic acknowledges the behavior as by-design (STDIO is inherently
-trust-the-caller). navra mitigates this by: (1) upstream MCP server
+trust-the-caller). noren mitigates this by: (1) upstream MCP server
 spawn parameters are config-defined, never user-influenced;
 (2) upstream tool ACL (NAVRA-077) filters what tools are exposed;
 (3) distroless deployment (NAVRA-075) eliminates STDIO entirely
@@ -231,11 +231,11 @@ is the first peer-reviewed, production-validated MCP security system:
 - Regex-based prevention layer: 97.2% precision, found 206 credential
   exposures across 26 categories
 
-Architecture is analogous to navra's layered approach: regex-based
-prevention (≈ navra safety hooks) + LLM-based detection (≈ navra
-ML safety models). Key difference: ADR operates per-host, navra
+Architecture is analogous to noren's layered approach: regex-based
+prevention (≈ noren safety hooks) + LLM-based detection (≈ noren
+ML safety models). Key difference: ADR operates per-host, noren
 operates per-gateway. ADR-Bench is a strong candidate benchmark
-for navra's security evaluation (NAVRA-079).
+for noren's security evaluation (NAVRA-079).
 
 Reference: https://arxiv.org/abs/2605.17380
 
@@ -245,24 +245,24 @@ comparison, Composio gateway ranking, OX Security STDIO disclosure.
 ### IFC competitive landscape (May 2026 tech watch)
 
 Three IFC-for-agents systems emerged as direct competitors to
-navra-security's IFC module:
+noren-security's IFC module:
 
-| System | Approach | F1 | Advantage | Gap vs navra |
+| System | Approach | F1 | Advantage | Gap vs noren |
 |--------|----------|-----|-----------|----------------|
 | FIDES (Microsoft Research) | Planner-level lattice IFC | 0.522 | Formal info-hiding primitives | Gateway-level > planner-level (can't be bypassed) |
 | MVAR | Dual-lattice + crypto provenance | N/A (100% on 50-vector) | Execution firewall paradigm | Broader defense-in-depth stack |
 | NeuroTaint | Semantic + causal + persistent | 0.928 | Semantic taint tracking | Inline label tracking is faster |
-| **navra** | **Gateway-level 2×4 product lattice** | **1.000** | **Per-value IFC + statistical guardrails** | **No semantic/causal tracking** |
+| **noren** | **Gateway-level 2×4 product lattice** | **1.000** | **Per-value IFC + statistical guardrails** | **No semantic/causal tracking** |
 
 Key insights:
 - Pure label-only IFC is insufficient (FIDES F1=0.522)
-- navra achieves F1=1.000 on a 261-vector corpus (61 attacks from
-  navra + MVAR corpora, 200 benign operations, 0 FP, 0 FN). See
+- noren achieves F1=1.000 on a 261-vector corpus (61 attacks from
+  noren + MVAR corpora, 200 benign operations, 0 FP, 0 FN). See
   `docs/evaluations/ifc-benchmark.md` for methodology and caveats
 - The perfect score reflects deterministic gateway-level enforcement:
   the IFC pipeline is a reference monitor, not a statistical classifier.
   It either blocks or allows — no model accuracy involved
-- navra must layer offline semantic audit (NeuroTaint-style) on
+- noren must layer offline semantic audit (NeuroTaint-style) on
   top of inline label tracking for defense-in-depth
 - Gateway-level enforcement remains architecturally superior — none
   of the competitors can enforce at the transport layer
@@ -274,21 +274,21 @@ mvar), NeuroTaint (arXiv:2604.23374).
 ### Goose relationship (April 2026 analysis)
 
 - Goose: Rust agent runtime (~v1.30, Apache-2.0, AAIF/Linux Foundation)
-- Different layer: Goose = end-user agent, navra = security gateway
+- Different layer: Goose = end-user agent, noren = security gateway
 - Goose has NO auth tokens, NO ACLs, NO IFC, NO content filtering
 - Goose connects to MCP servers directly (no proxy/filter)
 - Contribution targets: MCP interceptor pattern (SEP-1763),
   Linux extension sandboxing, safety hook pipeline, ACL engine
-- ACP adoption gives navra agents IDE integration for free
+- ACP adoption gives noren agents IDE integration for free
 
 ### ZeroClaw (April 2026 analysis)
 
 - ZeroClaw: Rust agent runtime (<5MB memory, <10ms startup, 8.8MB binary)
 - Trait-based architecture, TOML config, 3-tier autonomy
-  (ReadOnly/Supervised/Full) — similar permission model to navra
+  (ReadOnly/Supervised/Full) — similar permission model to noren
 - 70+ tools, 25+ messaging channels, hardware peripheral traits
   (ESP32/Arduino/RPi) — targets embedded/IoT
-- Key difference: flat agent runtime vs navra's security gateway
+- Key difference: flat agent runtime vs noren's security gateway
 - Potential collaboration: transport adapters, tool interface traits
 - Watch for convergence — similar Rust + trait patterns, different layers
 - Migrating OpenClaw users (positions as next-gen replacement)
@@ -297,12 +297,12 @@ mvar), NeuroTaint (arXiv:2604.23374).
 
 - SemaClaw: Open-source two-layer agent framework (arXiv 2604.11548)
 - sema-code-core (Node.js agent runtime) + SemaClaw (application harness)
-- Closest architectural parallel to navra-* crate family
+- Closest architectural parallel to noren-* crate family
 - Same problems: permissions, DAG orchestration, memory with hybrid
   retrieval, structured context injection, persona identity
 - Key differences (our advantages):
   - **Layer**: SemaClaw is a harness (wraps one framework).
-    navra is a gateway (secures any framework that speaks MCP).
+    noren is a gateway (secures any framework that speaks MCP).
   - **Security depth**: Their PermissionBridge is binary
     (internal=allow, external=approve). Our IFC propagates taint
     labels through tool chains; deny-wins ACLs are more granular.
@@ -323,7 +323,7 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - No security enforcement whatsoever — their "tool gateway" is an
   API aggregator, not a security layer
 - Validates our architecture: their Worker/Leader = our DAG
-  orchestrator/specialists, their tool gateway = navra (minus security)
+  orchestrator/specialists, their tool gateway = noren (minus security)
 - Human PR review as bottleneck supports cross-validation (Phase 5g)
 
 ### AWS Agent Registry (April 2026 analysis)
@@ -331,7 +331,7 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - Centralized agent/tool/MCP server catalog in Amazon Bedrock AgentCore
 - MCP + A2A native, hybrid keyword+semantic search, governance workflow
 - The registry itself is an MCP server (queryable by Kiro, Claude Code)
-- Governance layer (who owns what, is it approved) complements navra's
+- Governance layer (who owns what, is it approved) complements noren's
   runtime security layer (what can it access, is the content safe)
 - Non-English semantic search fails 33% of tests — test our local
   embeddings for multilingual quality
@@ -350,10 +350,10 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - **Critical**: OpenAI explicitly states "the tunnel secures the
   network path, but it does nothing about a malicious or manipulated
   tool call." Transport-only, NOT a gateway.
-- **Impact on navra**: Massively validates MCP gateway demand. Every
-  OpenAI MCP integration is a potential navra customer — they need
+- **Impact on noren**: Massively validates MCP gateway demand. Every
+  OpenAI MCP integration is a potential noren customer — they need
   policy enforcement, IFC, audit logging. OpenAI solves connectivity,
-  navra solves security. Complementary, not competitive (today).
+  noren solves security. Complementary, not competitive (today).
 - **Watch**: If OpenAI adds policy/governance to the tunnel, it
   becomes a direct gateway competitor.
 
@@ -362,7 +362,7 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - OpenClaw security situation has WORSENED since May 2026 analysis:
   543 CVEs (up from ~512), 17,500+ exposed instances (up from 135k
   was the previously reported number — deep research verified 17.5k).
-- Reinforces navra's security-first positioning.
+- Reinforces noren's security-first positioning.
 
 ### Harbor Framework (July 2026 analysis)
 
@@ -371,8 +371,8 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - Terminal-Bench (v1-v3) benchmarks LLM/agent performance on complex
   terminal tasks. Includes terminal-bench-science for scientific
   workflows. 141 open issues, 21 releases, active development.
-- Complementary to navra: could benchmark agents connecting through
-  navra, but occupies a completely different category.
+- Complementary to noren: could benchmark agents connecting through
+  noren, but occupies a completely different category.
 
 ### Claude Tag / OpenTag (July 2026 analysis)
 
@@ -384,7 +384,7 @@ mvar), NeuroTaint (arXiv:2604.23374).
 - **OpenTag** (CopilotKit, MIT, 482 stars, 22 commits): Open-source
   Claude Tag alternative built on AG-UI protocol. Very early stage.
   Also an MCP consumer, not a gateway.
-- Both are ORTHOGONAL to navra — they connect through MCP gateways,
+- Both are ORTHOGONAL to noren — they connect through MCP gateways,
   they don't compete with them.
 
 ### IETF Agent Identity Standards (July 2026 analysis)
@@ -398,17 +398,17 @@ mvar), NeuroTaint (arXiv:2604.23374).
   models. Huawei authors. Security section is "TODO".
 - **DNS-AID** (draft-mozleywilliams-dnsop-dnsaid-02): Agent discovery
   via SVCB records. Explicitly delegates trust to external policy
-  systems — perfect navra integration point.
+  systems — perfect noren integration point.
 - **ANS** (LF, draft-narajala-courtney-ansv2): Referenced by DNS-AID
   for cross-domain search. Go reference implementation exists but
   architecture details unverified.
 - **ARD** (v0.9, May 28 2026): Pre-invocation discovery spec from
   Microsoft, Google, HF, NVIDIA+. ai-catalog.json manifests +
   federated registry search. Protocol-agnostic, Apache 2.0.
-- **CRITICAL for navra**: DID:key is on a different identity plane
+- **CRITICAL for noren**: DID:key is on a different identity plane
   than the IETF standards track. Need WIMSE/SPIFFE alongside DID:key
   (see NAVRA-172). DNS-AID + ARD are discovery-only and explicitly
-  delegate trust decisions — navra is the natural "policy system."
+  delegate trust decisions — noren is the natural "policy system."
 
 ### Self-Improving Gateway (July 2026 — unique differentiator)
 

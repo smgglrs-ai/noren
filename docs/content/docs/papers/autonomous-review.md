@@ -381,7 +381,7 @@ cycle's verified fixes.
 ### 8.1 Hardcoded vs. Dynamic Persona Selection
 
 We ran both `comprehensive-review.yaml` (hardcoded) and
-`review.yaml` (dynamic) on the navra codebase (23 crates,
+`review.yaml` (dynamic) on the noren codebase (23 crates,
 ~150K LoC Rust).
 
 | Metric | Hardcoded | Dynamic |
@@ -400,7 +400,7 @@ concentrating on dimensions the scout identified as relevant.
 ### 8.2 Domain Adaptation — Cross-Language Evaluation
 
 The same `review.yaml` template was applied to three external
-open-source projects and navra itself, across four languages, with
+open-source projects and noren itself, across four languages, with
 zero template modification:
 
 | Project | Language | Files | Tasks | Completed | Time | Tokens | Tool calls |
@@ -408,7 +408,7 @@ zero template modification:
 | go-chi/chi | Go | 115 | 9 | 9 (0 failed) | 1388s | 895K | 135 |
 | colinhacks/zod | TypeScript | 595 | 14 | 14 (0 failed) | 2940s | 2.5M | 1263 |
 | tiangolo/fastapi | Python | 3142 | 13 | 13 (0 failed) | 2519s | 1.9M | 517 |
-| smgglrs-ai/navra | Rust | 710 (src) | 16 | 16 (0 failed) | 3001s | 3.2M | 656 |
+| smgglrs-ai/noren | Rust | 710 (src) | 16 | 16 (0 failed) | 3001s | 3.2M | 656 |
 
 All runs used Qwen 3.6 35B-A3B (Q8, local) as the sole model
 via `--model qwen3.6:35b-a3b`. The planner adapted specialist
@@ -416,12 +416,12 @@ selection to each project's domain automatically: 5 personas for
 chi (principal_engineer, security_sentinel, software_developer,
 tech_writer, assessor), 5 for zod with TypeScript-specific
 correctness tasks, 5 for fastapi with Python security focus,
-and 6 for navra including protocol and safety specialists.
+and 6 for noren including protocol and safety specialists.
 
 ### 8.3 Self-Evaluation
 
-navra reviewed its own codebase through its own gateway — the
-review flow ran as agents connected to navra, subject to the same
+noren reviewed its own codebase through its own gateway — the
+review flow ran as agents connected to noren, subject to the same
 IFC, ACLs, and safety filters they were auditing. The planner
 assigned 12 specialist tasks across architecture, security, code
 quality, flow engine, protocol, safety pipeline, memory, UI,
@@ -443,7 +443,7 @@ Qwen 3.6 35B-A3B Q8) in 3001 seconds (50 minutes), consuming
 3.2M tokens across 656 tool calls with 16 specialist tasks.
 All 6 findings were addressed in the same session that
 identified them, closing the self-improvement loop: the review
-flow found gaps in navra's test suite, and the fixes were
+flow found gaps in noren's test suite, and the fixes were
 implemented and verified (63 workspace test suites + 285 server
 tests, 0 failures).
 
@@ -471,7 +471,7 @@ makeFail benchmark returning wrong status, and cached() dead code.
 **fastapi (Python)** — 13 tasks completed with findings across
 architecture, security, documentation, testing, and CI/CD.
 
-**navra (Rust)** — 16 tasks completed with security-focused
+**noren (Rust)** — 16 tasks completed with security-focused
 analysis identifying 6 actionable test coverage gaps.
 
 ### 8.5 Model-Card-Driven Selection
@@ -535,7 +535,7 @@ Five engineering improvements were required during evaluation:
    flow engine now rewires the verifier to depend on all
    dynamically injected tasks.
 
-5. **File tree capping.** For large projects (navra: 15K+ files),
+5. **File tree capping.** For large projects (noren: 15K+ files),
    the injected file tree overflowed Ollama's request body limit.
    Capping at 200 entries with depth-limited traversal resolved
    this without losing coverage (agents use list_directory for
@@ -559,7 +559,7 @@ second attempt.
 
 ### 8.9 Self-Improvement Convergence
 
-6 improvement cycles on the navra codebase:
+6 improvement cycles on the noren codebase:
 
 | Cycle | Issues found | Fixed | Verified | Token cost |
 |---|---|---|---|---|
@@ -585,10 +585,10 @@ VRAM) with no cloud API calls:
 | chi | Qwen 3.6 35B-A3B | 1388s | 895K | 6 confirmed |
 | zod | Qwen 3.6 35B-A3B | 2940s | 2.5M | 18 confirmed |
 | fastapi | Qwen 3.6 35B-A3B | 2519s | 1.9M | 13 tasks completed |
-| navra | Qwen 3.6 35B-A3B | 3001s | 3.2M | 6 actionable gaps |
+| noren | Qwen 3.6 35B-A3B | 3001s | 3.2M | 6 actionable gaps |
 | chi (cloud) | Claude Opus + Sonnet | 1413s | 1.4M | 9 confirmed |
 
-Gateway: navra with IFC, ACLs, and safety filters active.
+Gateway: noren with IFC, ACLs, and safety filters active.
 Upstream tools: `@modelcontextprotocol/server-filesystem`.
 
 ---

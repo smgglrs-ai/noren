@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-You know that MCP uses JSON-RPC 2.0 as its wire format, and that navra handles requests from three different transports through a single code path. Now we look at what's inside those requests: the three primitives that define what an MCP server can offer.
+You know that MCP uses JSON-RPC 2.0 as its wire format, and that noren handles requests from three different transports through a single code path. Now we look at what's inside those requests: the three primitives that define what an MCP server can offer.
 
 ## The three primitives
 
@@ -205,7 +205,7 @@ The agent can inject these messages into its conversation context, effectively a
 
 Of the three primitives, tools are where almost all security enforcement happens. Tools execute code, modify files, send network requests. Resources are read-only, so the risk is data exfiltration rather than system modification. Prompts are informational -- they can influence the agent's behavior but don't directly interact with the system.
 
-navra's security pipeline -- ACL checks, IFC enforcement, content filtering, blackbox recording -- is concentrated on `tools/call`. When you hear "the chokepoint," that's where it is. Resources and prompts pass through lighter checks (disclosure filtering, content scanning on responses), but the full enforcement pipeline runs on every tool call.
+noren's security pipeline -- ACL checks, IFC enforcement, content filtering, blackbox recording -- is concentrated on `tools/call`. When you hear "the chokepoint," that's where it is. Resources and prompts pass through lighter checks (disclosure filtering, content scanning on responses), but the full enforcement pipeline runs on every tool call.
 
 This makes sense when you think about what agents actually do. An agent that reads a file might leak data, but an agent that writes a file can destroy data. An agent that reads a database is concerning, but an agent that drops a table is catastrophic. The enforcement is proportional to the risk.
 
@@ -227,4 +227,4 @@ If a primitive is absent from `capabilities`, the server doesn't support it. The
 
 ## What's next
 
-Every tool call enters navra through a single function. In the next chapter, we look at that function -- the chokepoint -- and trace the full pipeline from request to response.
+Every tool call enters noren through a single function. In the next chapter, we look at that function -- the chokepoint -- and trace the full pipeline from request to response.

@@ -1,8 +1,8 @@
-# navra — Design Document
+# noren — Design Document
 
 ## Overview
 
-**navra** is a secure MCP (Model Context Protocol) gateway designed to
+**noren** is a secure MCP (Model Context Protocol) gateway designed to
 run as a user-level systemd unit on Linux desktops. It aggregates
 multiple MCP servers — both built-in modules and upstream external
 servers — behind a unified security layer with authentication, path
@@ -12,90 +12,90 @@ system.
 
 Built-in **modules** contribute tools and prompts directly. External
 **upstream** MCP servers (e.g., cognitive personas, or
-specialized tool servers) are proxied through navra, which applies the
+specialized tool servers) are proxied through noren, which applies the
 same auth, permissions, and safety policies to all traffic regardless
 of origin.
 
 ## Crate Structure
 
-25-crate workspace (23 navra-* + konro-adapters + benchmarks).
+25-crate workspace (23 noren-* + konro-adapters + benchmarks).
 
 | Crate | Category | Role |
 |---|---|---|
-| `navra-protocol` | Infrastructure | MCP/A2A/JSON-RPC types, IFC labels, upstream config |
-| `navra-model` | Infrastructure | Model backend trait + ONNX/OpenAI/Anthropic/OGX/CLI implementations |
+| `noren-protocol` | Infrastructure | MCP/A2A/JSON-RPC types, IFC labels, upstream config |
+| `noren-model` | Infrastructure | Model backend trait + ONNX/OpenAI/Anthropic/OGX/CLI implementations |
 | `model-hub` (git dep) | Infrastructure | Pull/cache models from OCI, HuggingFace, Ollama registries — graduated to [smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub) (org #6, 2026-12-28) |
-| `navra-model-runtime` | Infrastructure | Serve models with pluggable isolation (embedded, direct, Podman, OpenShell, Kubernetes) |
-| `navra-model-server` | Infrastructure | Standalone multi-model HTTP inference gateway (OpenAI-compatible API) |
-| `navra-responses` | Infrastructure | Open Responses API types (spec-compliant, no client, no runtime) |
-| `navra-auth` | Infrastructure | Auth, permissions, identity, IFC, upstream tool scanning (no ML deps) |
-| `navra-safety` | Infrastructure | ML safety filters (NER, PII), regex patterns, pseudonymization |
-| `navra-safety-hooks` | Infrastructure | Hook pipeline (20+ hook types), integrity monitoring, bridges navra-safety to workspace |
+| `noren-model-runtime` | Infrastructure | Serve models with pluggable isolation (embedded, direct, Podman, OpenShell, Kubernetes) |
+| `noren-model-server` | Infrastructure | Standalone multi-model HTTP inference gateway (OpenAI-compatible API) |
+| `noren-responses` | Infrastructure | Open Responses API types (spec-compliant, no client, no runtime) |
+| `noren-auth` | Infrastructure | Auth, permissions, identity, IFC, upstream tool scanning (no ML deps) |
+| `noren-safety` | Infrastructure | ML safety filters (NER, PII), regex patterns, pseudonymization |
+| `noren-safety-hooks` | Infrastructure | Hook pipeline (20+ hook types), integrity monitoring, bridges noren-safety to workspace |
 
-| `navra-mcp` | Infrastructure | Lightweight Module trait, handler type aliases, MCP re-exports |
-| `navra-openapi` | Infrastructure | OpenAPI/Swagger-to-MCP bridge with OAuth support |
-| `navra-cognitive` | Cognitive | Persona/directive/heuristic YAML loader + prompt weaver |
-| `navra-memory` | Persistence | Working memory (conversation turns) + knowledge store (FTS5) |
-| `navra-agent` | Client | Agent builder, MCP client, ReAct tool-use loop, deterministic replay, standalone binary (`Dockerfile.agent`) |
-| `navra-flow` | Orchestration | Multi-agent flows: handoff routing, DAG execution, mesh communication (mailbox, blackboard, back-edges), mandate validation, hop limits, provenance tracking |
-| `navra-kv-cache` | Dev tooling | KV cache quantization (WHT rotation, PolarQuant, QJL residual, bit packing) |
-| `navra-core` | Infrastructure | Server, module trait, session, transport, Prometheus metrics, OTel traces, re-exports |
-| `navra-rag` | Context enrichment | Hybrid FTS5+vector search (RRF fusion), breadcrumb chunking, cross-encoder reranking (batched), confidence gating |
-| `navra-modal-voice` | Modality | Speech I/O (ASR + TTS via ONNX models) |
-| `navra-modal-vision` | Modality | Image/screen understanding (GPU tier) |
-| `navra-macros` | Dev tooling | `#[tool]` proc macro for generating tool definitions from functions |
-| `navra-server` | Binary | CLI, config, module wiring, systemd, tray, Prometheus /metrics (binary: `navra`) |
-| `navra-tui` | Binary | Interactive terminal dashboard (agents, audit, flows, models, safety widgets) |
-| `konro-adapters` | Harness | konro's agent-runtime adapters: `LeaseProvider` (lab file-lock + k8s SandboxClaim), `Board` (gh-issues), personas as navra-auth capability sets. Graduates to the konro repo (konro #1); depends only on navra-auth + navra-protocol |
+| `noren-mcp` | Infrastructure | Lightweight Module trait, handler type aliases, MCP re-exports |
+| `noren-openapi` | Infrastructure | OpenAPI/Swagger-to-MCP bridge with OAuth support |
+| `noren-cognitive` | Cognitive | Persona/directive/heuristic YAML loader + prompt weaver |
+| `noren-memory` | Persistence | Working memory (conversation turns) + knowledge store (FTS5) |
+| `noren-agent` | Client | Agent builder, MCP client, ReAct tool-use loop, deterministic replay, standalone binary (`Dockerfile.agent`) |
+| `noren-flow` | Orchestration | Multi-agent flows: handoff routing, DAG execution, mesh communication (mailbox, blackboard, back-edges), mandate validation, hop limits, provenance tracking |
+| `noren-kv-cache` | Dev tooling | KV cache quantization (WHT rotation, PolarQuant, QJL residual, bit packing) |
+| `noren-core` | Infrastructure | Server, module trait, session, transport, Prometheus metrics, OTel traces, re-exports |
+| `noren-rag` | Context enrichment | Hybrid FTS5+vector search (RRF fusion), breadcrumb chunking, cross-encoder reranking (batched), confidence gating |
+| `noren-modal-voice` | Modality | Speech I/O (ASR + TTS via ONNX models) |
+| `noren-modal-vision` | Modality | Image/screen understanding (GPU tier) |
+| `noren-macros` | Dev tooling | `#[tool]` proc macro for generating tool definitions from functions |
+| `noren-server` | Binary | CLI, config, module wiring, systemd, tray, Prometheus /metrics (binary: `noren`) |
+| `noren-tui` | Binary | Interactive terminal dashboard (agents, audit, flows, models, safety widgets) |
+| `konro-adapters` | Harness | konro's agent-runtime adapters: `LeaseProvider` (lab file-lock + k8s SandboxClaim), `Board` (gh-issues), personas as noren-auth capability sets. Graduates to the konro repo (konro #1); depends only on noren-auth + noren-protocol |
 | `benchmarks` | Dev tooling | Criterion performance benchmarks |
 
 ### UI Surfaces
 
-navra exposes two admin interfaces for different deployment contexts:
+noren exposes two admin interfaces for different deployment contexts:
 
-- **navra-ui** (`navra-ui/`) — React admin console served by navra-server.
+- **noren-ui** (`noren-ui/`) — React admin console served by noren-server.
   Targets headless server and SSH deployments where no desktop app is present.
   Operators use it to manage agents, flows, permissions, audit trails, and safety
-  configuration over a browser connection to a remote navra daemon.
+  configuration over a browser connection to a remote noren daemon.
 - **ai-workbench Governance screen** (`github.com/fabiendupont/ai-workbench`) —
   Svelte 5 screen embedded in the ai-workbench Electron desktop app. Targets
   desktop developers building and deploying local AI models who want governance
-  alongside their model lifecycle tooling. Connects to the same navra REST API.
+  alongside their model lifecycle tooling. Connects to the same noren REST API.
 
-These are complementary, not duplicates: navra-ui is for remote operators;
+These are complementary, not duplicates: noren-ui is for remote operators;
 ai-workbench Governance is for local desktop developers.
 
 ### Dependency layering
 
 ```
-navra-protocol          (no navra deps)
-model-hub               (git dep — no navra deps)
-navra-model-runtime     (no navra deps)
-navra-responses         (no navra deps)
-navra-cognitive         (no navra deps)
-navra-macros            (no navra deps, proc-macro)
+noren-protocol          (no noren deps)
+model-hub               (git dep — no noren deps)
+noren-model-runtime     (no noren deps)
+noren-responses         (no noren deps)
+noren-cognitive         (no noren deps)
+noren-macros            (no noren deps, proc-macro)
     ↓
-navra-model             (responses)
+noren-model             (responses)
     ↓
-navra-auth              (protocol, NO ML deps)
+noren-auth              (protocol, NO ML deps)
     ↓
-navra-safety            (auth + protocol + model, HAS ort/tokenizers)
-navra-safety-hooks      (safety + auth, hook pipeline, NO direct ML deps)
+noren-safety            (auth + protocol + model, HAS ort/tokenizers)
+noren-safety-hooks      (safety + auth, hook pipeline, NO direct ML deps)
 
-navra-mcp               (protocol + auth + model + safety, Module trait)
+noren-mcp               (protocol + auth + model + safety, Module trait)
     ↓
-navra-core              (protocol + model + auth + safety-hooks + mcp)
-navra-openapi           (protocol + auth, OpenAPI bridge)
+noren-core              (protocol + model + auth + safety-hooks + mcp)
+noren-openapi           (protocol + auth, OpenAPI bridge)
     ↓
-navra-memory            (core + model, opt: rag)
-navra-agent             (protocol + model + auth + safety + cognitive)
-navra-rag               (core)
-navra-modal-*           (core or core + auth)
+noren-memory            (core + model, opt: rag)
+noren-agent             (protocol + model + auth + safety + cognitive)
+noren-rag               (core)
+noren-modal-*           (core or core + auth)
     ↓
-navra-flow              (agent + cognitive + protocol + model + auth + safety)
+noren-flow              (agent + cognitive + protocol + model + auth + safety)
     ↓
-navra-model-server      (model + model-hub + model-runtime)
-navra-server            (all + hub + runtime + model-server)
+noren-model-server      (model + model-hub + model-runtime)
+noren-server            (all + hub + runtime + model-server)
 ```
 
 ## Architecture
@@ -107,7 +107,7 @@ navra-server            (all + hub + runtime + model-server)
                              │ MCP Streamable HTTP + SSE
                              │ (Unix socket or TCP)
 ┌────────────────────────────▼─────────────────────────────────────────┐
-│                         navra-server (gateway)                      │
+│                         noren-server (gateway)                      │
 │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────────────────┐  │
 │  │ System Tray │  │    Config    │  │      Module Loader          │  │
 │  │   (ksni)    │  │    (TOML)    │  │ Upstream MCP servers         │  │
@@ -116,7 +116,7 @@ navra-server            (all + hub + runtime + model-server)
 │  └──────┬──────┘  └──────────────┘  └──────────────┬──────────────┘  │
 │         │                                          │                 │
 │  ┌──────▼──────────────────────────────────────────▼──────────────┐  │
-│  │                       navra-core                              │  │
+│  │                       noren-core                              │  │
 │  │  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐   │  │
 │  │  │ JSON-RPC   │ │ MCP Proto  │ │ Streamable │ │   Auth     │   │  │
 │  │  │ 2.0        │ │ 2026-07-28 │ │ HTTP + SSE │ │ (BLAKE3)   │   │  │
@@ -166,15 +166,15 @@ agent sandboxes.
 
 ```
 ┌──────────────────────────────────────────────────┐
-│              Host (navra-server)                │
-│  - Orchestrates flows via navra-flow            │
+│              Host (noren-server)                │
+│  - Orchestrates flows via noren-flow            │
 │  - Spawns containers via Podman                   │
 │  - GPU semaphore (max_parallel)                   │
 └──────────┬──────────────┬────────────────────────┘
            │              │
     ┌──────▼──────┐  ┌────▼──────────────────┐
     │ Model Server│  │ Agent Container (N)    │
-    │ (1 per GPU) │  │ navra-agent binary   │
+    │ (1 per GPU) │  │ noren-agent binary   │
     │ llama-server│  │ No GPU access          │
     │ --device    │  │ Reads tools via MCP    │
     │ nvidia.com/ │  │ Reads model via        │
@@ -184,25 +184,25 @@ agent sandboxes.
 
 - **Model server** (1 container): runs `llama-server` with GPU
   passthrough (`--device nvidia.com/gpu=all`). Shared by all agents.
-- **Agent sandboxes** (N containers): run `navra-agent` binary.
+- **Agent sandboxes** (N containers): run `noren-agent` binary.
   No GPU access. Connect to the model server for inference and to
-  the navra gateway for MCP tools.
+  the noren gateway for MCP tools.
 
-### navra-agent Binary
+### noren-agent Binary
 
-Standalone binary at `navra-agent/src/bin/agent.rs`. Configured
+Standalone binary at `noren-agent/src/bin/agent.rs`. Configured
 entirely via environment variables:
 
 | Variable | Required | Description |
 |---|---|---|
 | `NAVRA_ENDPOINT` | yes | Gateway MCP URL |
-| `NAVRA_TOKEN` | no | Scoped capability token |
-| `NAVRA_MODEL_ENDPOINT` | yes | Model server OpenAI-compat URL |
-| `NAVRA_MODEL_NAME` | yes | Model name |
-| `NAVRA_PERSONA` | no | Persona name |
-| `NAVRA_TASK` | yes | Prompt/mandate to execute |
-| `NAVRA_MAX_ITERATIONS` | no | Iteration cap (default 30) |
-| `NAVRA_COGNITIVE_CORE` | no | Path to cognitive_core directory |
+| `NOREN_TOKEN` | no | Scoped capability token |
+| `NOREN_MODEL_ENDPOINT` | yes | Model server OpenAI-compat URL |
+| `NOREN_MODEL_NAME` | yes | Model name |
+| `NOREN_PERSONA` | no | Persona name |
+| `NOREN_TASK` | yes | Prompt/mandate to execute |
+| `NOREN_MAX_ITERATIONS` | no | Iteration cap (default 30) |
+| `NOREN_COGNITIVE_CORE` | no | Path to cognitive_core directory |
 
 Output: JSON with `output`, `iterations`, `tokens_in`, `tokens_out`.
 
@@ -215,7 +215,7 @@ Output: JSON with `output`, `iterations`, `tokens_in`, `tokens_out`.
 - **Runtime stage**: `registry.fedoraproject.org/fedora-minimal:latest`,
   copies binary + ONNX shared libraries. Runs as UID 1001.
 
-Build: `podman build -f Dockerfile.agent -t navra-agent:latest .`
+Build: `podman build -f Dockerfile.agent -t noren-agent:latest .`
 
 ### Network
 
@@ -231,7 +231,7 @@ all agents, preventing GPU memory exhaustion with large models.
 ### Fallback
 
 When Podman is unavailable, agents run in-process within the
-navra-server. The same `Agent` SDK is used in both paths.
+noren-server. The same `Agent` SDK is used in both paths.
 
 ### Configuration
 
@@ -240,7 +240,7 @@ navra-server. The same `Agent` SDK is used in both paths.
 containerized = true
 max_parallel = 2
 model_server_image = "docker.io/vllm/vllm-openai:latest"
-agent_image = "navra-agent:latest"
+agent_image = "noren-agent:latest"
 ```
 
 ## Module System
@@ -265,7 +265,7 @@ Compile-time composition — modules are wired in `main.rs`:
 
 ```rust
 McpServer::builder()
-    .name("navra")
+    .name("noren")
     .module(FileModule::new(perm_engine, index, approvals, notifier))
     .module(GitModule::new(perm_engine, approvals, notifier))
     .authenticator(token_auth)
@@ -285,7 +285,7 @@ Modules are enabled/disabled in config:
 ```toml
 [modules.file]
 enabled = true
-db = "$XDG_DATA_HOME/navra/index.db"
+db = "$XDG_DATA_HOME/noren/index.db"
 
 [modules.git]
 enabled = true
@@ -294,7 +294,7 @@ enabled = true
 ### Adding a Module
 
 1. Create crate implementing `Module` → provides `(ToolDefinition, ToolHandler)` pairs
-2. Add dependency in `navra-server/Cargo.toml`
+2. Add dependency in `noren-server/Cargo.toml`
 3. Add config struct in `config.rs`
 4. Add `if cfg.xxx_enabled() { builder = builder.module(xxx); }` in `main.rs`
 
@@ -358,7 +358,7 @@ Sessions are created on `initialize` and tracked via UUID:
 
 ### ACP v0.2.0 Transport
 
-navra exposes an ACP-compliant REST API at `/acp/*` alongside
+noren exposes an ACP-compliant REST API at `/acp/*` alongside
 MCP. ACP enables agent discovery and orchestration from IDEs
 (Zed, JetBrains) and agent platforms (BeeAI).
 
@@ -369,7 +369,7 @@ not at the agent layer. Agents don't need to be trusted.
 
 The `RunDispatcher` trait makes execution pluggable:
 - `ToolDispatcher` (default): parses tool calls from message text
-- `AgentDispatcher` (navra-server): ReAct loop via `run_tool_loop`
+- `AgentDispatcher` (noren-server): ReAct loop via `run_tool_loop`
 
 Runs support `sync`, `async`, and `stream` (SSE) modes. The
 `Awaiting` state integrates with the hook pipeline's `ApprovalGateHook`
@@ -380,7 +380,7 @@ via `GET /acp/agents`. See `docs/acp.md` for full reference.
 
 ### OpenAI-Compatible Model Proxy
 
-navra exposes an OpenAI-compatible endpoint at `/v1/chat/completions`
+noren exposes an OpenAI-compatible endpoint at `/v1/chat/completions`
 that proxies to the upstream model server (Ollama by default). All
 agent model calls route through this endpoint so every interaction
 passes through the gateway's security stack:
@@ -392,7 +392,7 @@ passes through the gateway's security stack:
   model, truncated response, and duration.
 - **Persona injection** — `X-Persona` header or `persona:` prefix in
   the first system message triggers cognitive persona assembly.
-- **Prometheus metrics** — `navra_model_proxy_requests_total` counter.
+- **Prometheus metrics** — `noren_model_proxy_requests_total` counter.
 
 The proxy forwards raw OpenAI JSON to the upstream, preserving
 `tool_calls`, `tool_choice`, and the requested model name. This means
@@ -411,7 +411,7 @@ Agent (in container or in-process)
     │
     │ POST /v1/chat/completions (OpenAI format)
     ▼
-navra gateway (:9315)
+noren gateway (:9315)
     ├── Auth (Bearer token / capability token)
     ├── Safety filter: inbound messages
     ├── Persona injection (optional)
@@ -422,7 +422,7 @@ Ollama (:11434)
     │
     │ Response
     ▼
-navra gateway
+noren gateway
     ├── Safety filter: outbound response
     ├── Blackbox audit record
     ├── Prometheus counter
@@ -465,7 +465,7 @@ token_hash = "20a8c34a..."  # BLAKE3 hex hash
 permissions = "developer"
 ```
 
-Generate tokens via CLI: `navra token generate --name N --perms P`
+Generate tokens via CLI: `noren token generate --name N --perms P`
 
 ### 2. Path ACLs (deny-wins)
 
@@ -641,9 +641,9 @@ Server: "Approval required. Request ID: abc-123."
 Resolution via ANY channel:
   1. User clicks D-Bus notification "Approve" button  ← Desktop
   2. User clicks tray menu Approve                    ← Tray icon
-  3. CLI: navra approve abc-123                        ← Terminal
+  3. CLI: noren approve abc-123                        ← Terminal
      (authenticated POST /api/approvals/{id}, bearer
-      token from NAVRA_TOKEN)
+      token from NOREN_TOKEN)
 
 Agent: file_write(path, content)  # retry
 Server: "Written 42 bytes to /path"  # grant consumed
@@ -749,7 +749,7 @@ Then `check_perm()`:
 
 ### Document Indexing (SQLite FTS5)
 
-Single database at `$XDG_DATA_HOME/navra/index.db`:
+Single database at `$XDG_DATA_HOME/noren/index.db`:
 
 ```sql
 CREATE TABLE documents (...);
@@ -807,10 +807,10 @@ character-level tokenization otherwise.
 ### Model Management CLI
 
 ```
-navra model available              Show supported models
-navra model pull guardian-hap       Download safety classifier
-navra model pull granite-embed      Download embedding model
-navra model list                    Show installed models with sizes
+noren model available              Show supported models
+noren model pull guardian-hap       Download safety classifier
+noren model pull granite-embed      Download embedding model
+noren model list                    Show installed models with sizes
 ```
 
 Models are downloaded from HuggingFace to
@@ -872,7 +872,7 @@ connection strings, Slack webhooks.
    - Multilingual XLM-RoBERTa model for non-English PII
    - Detects names, addresses, organizations, and other entities
      that regex cannot catch
-   - Download via: `navra pii download [protectai|xlm-roberta]`
+   - Download via: `noren pii download [protectai|xlm-roberta]`
 
 3. **File path detection**:
    - `PathPiiFilter` detects PII in file paths (e.g., usernames
@@ -966,8 +966,8 @@ so downstream decisions account for prior PII exposure.
 **PII model management CLI**:
 
 ```
-navra pii download protectai     Download English NER model
-navra pii download xlm-roberta   Download multilingual NER model
+noren pii download protectai     Download English NER model
+noren pii download xlm-roberta   Download multilingual NER model
 ```
 
 Models are downloaded to `~/.local/share/navra/models/pii-*/`.
@@ -1098,8 +1098,8 @@ subprocess), `HttpTransportFactory`, `SseTransportFactory`.
 
 ```toml
 [[upstream]]
-name = "navra"
-command = ["poetry", "run", "python", "-m", "navra.memory.mcp_server"]
+name = "noren"
+command = ["poetry", "run", "python", "-m", "noren.memory.mcp_server"]
 retry_base_delay_ms = 1000
 retry_max_delay_ms = 30000
 retry_budget_secs = 600
@@ -1223,7 +1223,7 @@ Run `generate_checksums()` after any YAML modification.
 
 ### MAC + DAC: OpenShell Integration
 
-When navra runs inside an OpenShell sandbox, the security model
+When noren runs inside an OpenShell sandbox, the security model
 extends from application-layer DAC to a combined MAC + DAC defense
 in depth architecture. Neither layer alone is sufficient.
 
@@ -1232,23 +1232,23 @@ in depth architecture. Neither layer alone is sufficient.
 | Layer | Type | Mechanism | Prevents |
 |-------|------|-----------|----------|
 | OpenShell | MAC (Mandatory) | Network namespace, HTTP CONNECT proxy, OPA policies, Landlock, seccomp | Network exfiltration, lateral movement between sandboxes, filesystem escape, raw socket creation |
-| navra | DAC (Discretionary) | Capability tokens, deny-wins ACLs, IFC taint propagation, safety filters, hooks | Unauthorized tool calls, path traversal, data leak via tool results, PII exposure, privilege escalation within the application |
+| noren | DAC (Discretionary) | Capability tokens, deny-wins ACLs, IFC taint propagation, safety filters, hooks | Unauthorized tool calls, path traversal, data leak via tool results, PII exposure, privilege escalation within the application |
 
 **Why both are necessary:**
 
-- **OpenShell without navra**: The agent can reach navra over
+- **OpenShell without noren**: The agent can reach noren over
   the network, but without ACLs it could call any tool, read any
   path, and ignore IFC labels. A compromised agent process has
   unrestricted tool access.
 
-- **navra without OpenShell**: The agent respects navra's ACLs
+- **noren without OpenShell**: The agent respects noren's ACLs
   at the application layer, but a compromised agent process can
-  bypass navra entirely: open raw sockets, exfiltrate data to the
+  bypass noren entirely: open raw sockets, exfiltrate data to the
   internet, read arbitrary files via the OS, or tamper with other
   processes.
 
 - **Both together**: OpenShell prevents reaching anything except
-  navra and the model. navra prevents doing anything except
+  noren and the model. noren prevents doing anything except
   what the capability token allows. Compromise of either layer alone
   is insufficient for a full breach.
 
@@ -1257,11 +1257,11 @@ in depth architecture. Neither layer alone is sufficient.
 | OS Concept | Traditional OS | Agent Platform |
 |------------|---------------|----------------|
 | Hardware | CPU rings, MMU, I/O ports | OpenShell sandbox (namespace, Landlock, seccomp) |
-| Kernel | Syscall interface, process isolation | navra gateway (tool access, session isolation, IFC) |
+| Kernel | Syscall interface, process isolation | noren gateway (tool access, session isolation, IFC) |
 | Userland | Applications using syscalls | MCP servers + agents using tool calls |
 
 This maps MAC (SELinux/AppArmor) to OpenShell's mandatory network
-isolation, and DAC (Unix permissions) to navra's capability-scoped
+isolation, and DAC (Unix permissions) to noren's capability-scoped
 ACLs. The combination is the same defense-in-depth pattern used in
 production operating systems.
 
@@ -1278,7 +1278,7 @@ sandbox delegation, gRPC module architecture, gap roadmap).
 with `0600` permissions, meaning only the owning user can connect.
 No network exposure, no port to scan. When managed by systemd socket
 activation, the socket unit enforces `SocketMode=0600` independently
-of the navra process.
+of the noren process.
 
 **TCP listener** (optional): Binds to `127.0.0.1` only. Connections
 from other machines are refused at the kernel level. This transport
@@ -1304,8 +1304,8 @@ url = "https://mcp.internal.corp.com/mcp"
 
 [upstream.tls]
 ca_cert = "/etc/pki/tls/certs/corp-ca.pem"
-client_cert = "/etc/pki/tls/certs/navra-client.pem"
-client_key = "/etc/pki/tls/private/navra-client.key"
+client_cert = "/etc/pki/tls/certs/noren-client.pem"
+client_key = "/etc/pki/tls/private/noren-client.key"
 # danger_skip_verify = true  # development only
 ```
 
@@ -1313,33 +1313,33 @@ client_key = "/etc/pki/tls/private/navra-client.key"
 
 Default path: `~/.config/navra/config.toml`
 
-See [Configuration Reference](https://navra.smgglrs.ai/docs/configuration/)
+See [Configuration Reference](https://noren.smgglrs.ai/docs/configuration/)
 for the full config spec, or `examples/config.toml` for a commented example.
 
 ## CLI
 
 ```
-navra mcp serve [--config path] [--no-tray]  Start the server
-navra token generate --name N --perms P   Generate agent token (prints BLAKE3 hash)
-navra token list                          List registered agents from config
-navra approve <request-id>                Approve a pending request (via server)
-navra deny <request-id>                   Deny a pending request (via server)
-navra status                              Query running server status
-navra install                             Install systemd user units
-navra uninstall                           Uninstall systemd user units
-navra model available                     Show supported models for download
-navra model pull <name>                   Download model from HuggingFace
-navra model list                          Show installed models
+noren mcp serve [--config path] [--no-tray]  Start the server
+noren token generate --name N --perms P   Generate agent token (prints BLAKE3 hash)
+noren token list                          List registered agents from config
+noren approve <request-id>                Approve a pending request (via server)
+noren deny <request-id>                   Deny a pending request (via server)
+noren status                              Query running server status
+noren install                             Install systemd user units
+noren uninstall                           Uninstall systemd user units
+noren model available                     Show supported models for download
+noren model pull <name>                   Download model from HuggingFace
+noren model list                          Show installed models
 ```
 
 ## Gateway Architecture
 
 ### Design Rationale
 
-navra is an **MCP gateway** that aggregates upstream MCP servers:
+noren is an **MCP gateway** that aggregates upstream MCP servers:
 
 - **Domain separation**: Each upstream server owns its domain logic.
-  navra stays domain-agnostic.
+  noren stays domain-agnostic.
 - **Unified security**: Auth, ACLs, per-tool rules, content safety,
   and approval workflows apply uniformly to all traffic.
 - **Model agnosticism**: Any MCP client can consume the aggregated
@@ -1377,21 +1377,21 @@ retry and reconnection (see Resilient Transports section).
 
 ## Systemd Integration
 
-Install via `navra install`, uninstall via `navra uninstall`.
+Install via `noren install`, uninstall via `noren uninstall`.
 
-Service unit (`~/.config/systemd/user/navra.service`):
+Service unit (`~/.config/systemd/user/noren.service`):
 
 ```ini
 [Unit]
-Description=navra — Composable MCP Server
+Description=noren — Composable MCP Server
 After=default.target
 
 [Service]
 Type=simple
-ExecStart=%h/.cargo/bin/navra mcp serve --no-tray
+ExecStart=%h/.cargo/bin/noren mcp serve --no-tray
 Restart=on-failure
 RestartSec=5
-RuntimeDirectory=navra
+RuntimeDirectory=noren
 ReadWritePaths=%h/.local/share/navra %h/.config/navra
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -1401,11 +1401,11 @@ ProtectHome=read-only
 WantedBy=default.target
 ```
 
-Socket unit (`~/.config/systemd/user/navra.socket`):
+Socket unit (`~/.config/systemd/user/noren.socket`):
 
 ```ini
 [Unit]
-Description=navra — MCP Server Socket
+Description=noren — MCP Server Socket
 
 [Socket]
 ListenStream=%t/navra/navra.sock
@@ -1433,27 +1433,27 @@ watch = ["~/Documents", "~/Notes"]
 ## Agent SDK Design Notes
 
 Design inputs from landscape research (April 2026) for the
-future `navra-agent` crate.
+future `noren-agent` crate.
 
 ### Coding Agent Components (Raschka)
 
 Six core components identified for effective agent harnesses:
 
 1. **Live repository context** — Collect workspace metadata upfront
-   (git status, project structure, conventions). navra already provides
+   (git status, project structure, conventions). noren already provides
    this via upstream MCP servers for git and file tools.
 2. **Prompt cache separation** — Separate stable content (tool
    descriptions, system prompt) from dynamic state (conversation
    history). Enables prompt cache reuse across turns.
 3. **Structured tool access with validation** — Model output →
    validation → optional approval → execution → bounded result.
-   Maps to navra's permission engine + hook pipeline.
+   Maps to noren's permission engine + hook pipeline.
 4. **Context bloat minimization** — Clip verbose outputs, compress
-   older history more aggressively than recent events. navra-agent
+   older history more aggressively than recent events. noren-agent
    should implement transcript reduction.
 5. **Dual-layer session memory** — Full transcript (for audit/resume)
    + distilled working memory (for task continuity). Maps to
-   navra-core session management.
+   noren-core session management.
 6. **Bounded subagent delegation** — Child agents inherit sufficient
    context but operate within tighter constraints. Depth limits,
    read-only modes, explicit task boundaries.
@@ -1467,18 +1467,18 @@ AG-UI's event streaming and interrupt patterns are relevant for
 the hook pipeline:
 
 - **Tool-level approval**: `approval_mode="always_require"` pauses
-  workflow, emits interrupt event for human review. Maps to navra's
+  workflow, emits interrupt event for human review. Maps to noren's
   existing approval system.
 - **Information request interrupts**: Agents can pause and ask
   users for input via `HandoffAgentUserRequest`. Could extend
-  navra's hook pipeline to support agent-initiated prompts.
+  noren's hook pipeline to support agent-initiated prompts.
 - **Resume mechanism**: `resume.interrupts` carries interrupt ID +
   response payload. The approval store already supports grant
   caching; extend to support arbitrary interrupt/resume.
 
 ### Flow Communication Primitives
 
-navra-flow provides three execution modes (handoff flows, DAG
+noren-flow provides three execution modes (handoff flows, DAG
 execution, iterative analysis) and three IFC-gated communication
 primitives for mesh topologies:
 
@@ -1505,7 +1505,7 @@ pattern: URI-addressed models, GPU auto-detection, rootless Podman
 with `--network=none`. Our `model-hub` (graduated to its own repo,
 [smgglrs-ai/model-hub](https://github.com/smgglrs-ai/model-hub), org
 #6) and
-`navra-model-runtime` reimplement this in Rust with the same URI
+`noren-model-runtime` reimplement this in Rust with the same URI
 scheme (`ollama://`, `hf://`, `oci://`) for compatibility.
 
 ## Future Work
@@ -1515,7 +1515,7 @@ scheme (`ollama://`, `hf://`, `oci://`) for compatibility.
   semantic similarity (embedding model infrastructure is ready)
 - **Content extraction** — PDF, HTML, CSV pipeline
 - **GLM-OCR integration** — 0.9B OCR model for document ingestion
-  via managed runtime, feeding structured markdown into navra-rag
+  via managed runtime, feeding structured markdown into noren-rag
 
 ### Platform
 - **Gnome Keyring** — Token storage via `org.freedesktop.secrets`

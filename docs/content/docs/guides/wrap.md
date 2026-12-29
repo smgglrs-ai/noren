@@ -1,5 +1,5 @@
 +++
-title = "Quick Start with navra wrap"
+title = "Quick Start with noren wrap"
 description = "Wrap any MCP server with a secure gateway in one command."
 weight = 5
 template = "docs/page.html"
@@ -8,18 +8,18 @@ template = "docs/page.html"
 toc = true
 +++
 
-`navra wrap` is the fastest path from an unprotected MCP server to a
+`noren wrap` is the fastest path from an unprotected MCP server to a
 fully secured gateway. One command, no config file, instant safety
-filters. Use it when you want to try navra with an existing MCP server
+filters. Use it when you want to try noren with an existing MCP server
 or iterate quickly during development.
 
 ## What it does
 
-`navra wrap` takes any stdio-based MCP server command, generates a
+`noren wrap` takes any stdio-based MCP server command, generates a
 one-shot config with authentication, safety filtering, and egress
-controls, then starts a navra gateway in front of it. The gateway
+controls, then starts a noren gateway in front of it. The gateway
 listens on HTTP and proxies MCP requests to the upstream server
-through navra's full security pipeline: information flow control,
+through noren's full security pipeline: information flow control,
 content scanning, PII detection, and audit logging.
 
 When the process exits, everything stops. No files are written to
@@ -29,17 +29,17 @@ session.
 ## Basic usage
 
 ```bash
-navra wrap -- npx -y @modelcontextprotocol/server-github
+noren wrap -- npx -y @modelcontextprotocol/server-github
 ```
 
 Everything after `--` is the command to start the upstream MCP server.
-navra spawns it as a child process, connects over stdio, and exposes
+noren spawns it as a child process, connects over stdio, and exposes
 the wrapped tools on `http://127.0.0.1:9315/mcp`.
 
 The output includes a generated bearer token:
 
 ```
-navra wrap: starting secured proxy for 'server-github'
+noren wrap: starting secured proxy for 'server-github'
 
   Upstream:  npx -y @modelcontextprotocol/server-github
   Gateway:   http://127.0.0.1:9315/mcp
@@ -53,7 +53,7 @@ Use with any MCP client:
 ```
 
 Point your MCP client at the gateway endpoint and pass the token as a
-bearer credential. All calls flow through navra's safety checks before
+bearer credential. All calls flow through noren's safety checks before
 reaching the upstream server.
 
 ## Flags
@@ -63,7 +63,7 @@ reaching the upstream server.
 Listen address for the gateway. Default: `127.0.0.1:9315`.
 
 ```bash
-navra wrap --bind 0.0.0.0:8080 -- ./my-server
+noren wrap --bind 0.0.0.0:8080 -- ./my-server
 ```
 
 ### --safety
@@ -78,17 +78,17 @@ Safety profile applied to all tool calls. Default: `standard`.
 | `none` | No content scanning at all; IFC labels and audit logging still apply |
 
 ```bash
-navra wrap --safety secrets-only -- npx -y @modelcontextprotocol/server-filesystem /tmp
+noren wrap --safety secrets-only -- npx -y @modelcontextprotocol/server-filesystem /tmp
 ```
 
 ### --name
 
-Override the upstream server name. By default navra derives it from
+Override the upstream server name. By default noren derives it from
 the command binary (e.g., `server-github` from the npx package name).
 The name appears in audit logs and policy suggestions.
 
 ```bash
-navra wrap --name my-github -- npx -y @modelcontextprotocol/server-github
+noren wrap --name my-github -- npx -y @modelcontextprotocol/server-github
 ```
 
 ### --no-tray
@@ -97,7 +97,7 @@ Disable the system tray icon. Useful for headless environments or when
 running inside a terminal multiplexer.
 
 ```bash
-navra wrap --no-tray -- ./my-server
+noren wrap --no-tray -- ./my-server
 ```
 
 ### --discover
@@ -108,13 +108,13 @@ suggested `config.toml` policy -- then exits. Does not start a
 gateway.
 
 ```bash
-navra wrap --discover -- npx -y @modelcontextprotocol/server-github
+noren wrap --discover -- npx -y @modelcontextprotocol/server-github
 ```
 
 Output includes:
 
 - **Tool inventory** with read/write classification based on MCP
-  annotations (`readOnlyHint`, `destructiveHint`) and navra's
+  annotations (`readOnlyHint`, `destructiveHint`) and noren's
   heuristic fallback
 - **Prompts and resources** exposed by the server
 - **Network requirements**: domains extracted from the known-server
@@ -134,7 +134,7 @@ provides authentication and audit logging, but no content is scanned
 or blocked. Intended for fast iteration during development only.
 
 ```bash
-navra wrap --allow-all -- ./my-server
+noren wrap --allow-all -- ./my-server
 ```
 
 A warning is printed when this flag is active.
@@ -150,10 +150,10 @@ are supported:
 | `podman` | Run in a rootless Podman container |
 
 ```bash
-navra wrap --sandbox podman -- python my_server.py
+noren wrap --sandbox podman -- python my_server.py
 ```
 
-When sandboxing is active, navra also enables egress filtering by
+When sandboxing is active, noren also enables egress filtering by
 default: all outbound network access from the upstream is denied
 unless explicitly allowed via `--allow-domain`.
 
@@ -161,17 +161,17 @@ unless explicitly allowed via `--allow-domain`.
 
 Permit the sandboxed upstream to reach specific external domains. Can
 be repeated. Domains are merged with any auto-discovered domains from
-navra's known-server registry.
+noren's known-server registry.
 
 ```bash
-navra wrap --sandbox podman \
+noren wrap --sandbox podman \
   --allow-domain api.github.com \
   --allow-domain github.com \
   -- npx -y @modelcontextprotocol/server-github
 ```
 
 For well-known servers (GitHub, GitLab, Slack, Jira, Google Workspace,
-Notion, Linear), navra auto-discovers the required domains. You only
+Notion, Linear), noren auto-discovers the required domains. You only
 need `--allow-domain` for custom endpoints or servers not in the
 registry.
 
@@ -182,17 +182,17 @@ The recommended workflow for onboarding a new MCP server:
 1. **Discover** what the server exposes:
 
    ```bash
-   navra wrap --discover -- npx -y @modelcontextprotocol/server-github
+   noren wrap --discover -- npx -y @modelcontextprotocol/server-github
    ```
 
 2. **Review** the output -- check which tools are classified as write
    operations, whether the server needs network access, and whether
    any tools accept arbitrary URLs.
 
-3. **Test** with `navra wrap` to verify the integration works:
+3. **Test** with `noren wrap` to verify the integration works:
 
    ```bash
-   navra wrap -- npx -y @modelcontextprotocol/server-github
+   noren wrap -- npx -y @modelcontextprotocol/server-github
    ```
 
 4. **Promote** to a permanent config by copying the suggested policy
@@ -207,27 +207,27 @@ The recommended workflow for onboarding a new MCP server:
 export GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...
 
 # Start the secured gateway
-navra wrap -- npx -y @modelcontextprotocol/server-github
+noren wrap -- npx -y @modelcontextprotocol/server-github
 ```
 
-navra auto-detects that this is the GitHub server and applies
+noren auto-detects that this is the GitHub server and applies
 appropriate defaults. In sandboxed mode, it auto-allows
 `api.github.com`, `github.com`, and `*.githubusercontent.com`.
 
 ### Wrapping a Python MCP server
 
 ```bash
-navra wrap --name code-analyzer -- python3 ./analyze_server.py
+noren wrap --name code-analyzer -- python3 ./analyze_server.py
 ```
 
-For custom servers without a known-server entry, navra derives the
+For custom servers without a known-server entry, noren derives the
 name from the binary (`python3`) unless you override it with `--name`.
 Use `--discover` first to see what the server exposes.
 
 ### Wrapping with sandboxing
 
 ```bash
-navra wrap \
+noren wrap \
   --sandbox podman \
   --allow-domain api.linear.app \
   --safety block \
@@ -243,7 +243,7 @@ This runs the Linear MCP server in a Podman container with:
 ### Read-only quick test
 
 ```bash
-navra wrap --safety none --no-tray -- npx -y @modelcontextprotocol/server-filesystem /home/user/docs
+noren wrap --safety none --no-tray -- npx -y @modelcontextprotocol/server-filesystem /home/user/docs
 ```
 
 Minimal overhead for a quick smoke test of a local filesystem server.
@@ -254,15 +254,15 @@ active.
 
 | Scenario | Use |
 |---|---|
-| Trying a new MCP server for the first time | `navra wrap` |
-| Development and local iteration | `navra wrap` |
-| Quick demo or proof of concept | `navra wrap` |
+| Trying a new MCP server for the first time | `noren wrap` |
+| Development and local iteration | `noren wrap` |
+| Quick demo or proof of concept | `noren wrap` |
 | Production deployment with multiple upstreams | `config.toml` |
 | Fine-grained per-agent permissions | `config.toml` |
 | Custom tool overrides or approval workflows | `config.toml` |
 | systemd service with persistent config | `config.toml` |
 
-`navra wrap` generates the same internal config structure that
+`noren wrap` generates the same internal config structure that
 `config.toml` uses. The `--discover` flag outputs the exact TOML
 blocks you need when you are ready to move to a permanent
 configuration.

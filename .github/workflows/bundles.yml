@@ -56,7 +56,7 @@ jobs:
               bundle = json.load(f)
           assert bundle["schema_version"] == 1, "schema_version must be 1"
           assert bundle["meta"]["name"] == name, "meta.name must match the file name"
-          assert bundle["meta"]["publisher"] == "navra", "publisher must be noren"
+          assert bundle["meta"]["publisher"] == "noren", "publisher must be noren"
           assert bundle["persona"]["system_prompt"], "persona.system_prompt required"
           # Read-only posture: destructive tools denied.
           rules = {r["tool"]: r["policy"] for r in bundle["permissions"]["tool_rules"]}

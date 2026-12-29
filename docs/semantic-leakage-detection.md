@@ -90,9 +90,9 @@ If leakage is detected:
    subsequent writes
 4. Operator is notified via D-Bus/webhook
 
-Same pattern as navra's cognitive file integrity monitor
+Same pattern as noren's cognitive file integrity monitor
 (background task, 60s interval, non-blocking). Unlike
-NeuroTaint which runs post-hoc, navra's L3 continuous mode
+NeuroTaint which runs post-hoc, noren's L3 continuous mode
 can intervene mid-session by escalating the taint level.
 
 ### What L3 catches that L2 cannot
@@ -157,25 +157,25 @@ Standard: L1 + L2 + L3 continuous.
 ### Comparison to NeuroTaint
 
 NeuroTaint (arXiv:2604.23374) achieves F1=0.928 on semantic
-taint detection using offline causal influence analysis. navra's
+taint detection using offline causal influence analysis. noren's
 L3 out-of-band mode provides similar post-hoc analysis using
 the existing blackbox transcript. The key differences:
 
 - NeuroTaint analyzes token-level causal influence (requires
-  model internals). navra analyzes tool-call-level transcripts
+  model internals). noren analyzes tool-call-level transcripts
   (no model access needed).
-- NeuroTaint runs post-hoc only. navra's L3 inline mode
+- NeuroTaint runs post-hoc only. noren's L3 inline mode
   provides real-time blocking on high-risk writes.
-- NeuroTaint operates on a single agent. navra's blackbox
-  covers multi-agent flows via navra-flow.
+- NeuroTaint operates on a single agent. noren's blackbox
+  covers multi-agent flows via noren-flow.
 
-## Policy learning from denials (`navra policy suggest`)
+## Policy learning from denials (`noren policy suggest`)
 
 SELinux's `audit2allow` solved the cold-start problem: instead
 of writing policies from scratch, operators deploy in permissive
 mode, collect denials, and generate allow rules from them.
 
-navra's blackbox records every denial with full context:
+noren's blackbox records every denial with full context:
 ```sql
 SELECT agent_permissions, tool_name, tool_args, outcome, ifc_label
 FROM blackbox_entries
@@ -183,7 +183,7 @@ WHERE outcome LIKE 'denied_%'
 ORDER BY timestamp_ms DESC
 ```
 
-`navra policy suggest` reads these denials and generates:
+`noren policy suggest` reads these denials and generates:
 
 **Cedar rules:**
 ```cedar
@@ -233,7 +233,7 @@ This closes the feedback loop: denials → suggestions → review
 No published system combines real-time similarity detection (L2)
 with selective LLM-based semantic analysis (L3) at the gateway
 layer. NeuroTaint is offline-only. FIDES and CaMeL don't address
-information leakage through LLM reasoning at all. navra provides
+information leakage through LLM reasoning at all. noren provides
 a configurable three-tier defense:
 
 1. L1: deterministic (Kani-proved IFC)

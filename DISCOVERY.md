@@ -1,7 +1,7 @@
-# Agent & Tool Discovery — Landscape and Implications for navra
+# Agent & Tool Discovery — Landscape and Implications for noren
 
 Research captured April 2026. This document surveys the emerging
-discovery mechanisms for AI agents and tools, and outlines how navra
+discovery mechanisms for AI agents and tools, and outlines how noren
 could participate in (and benefit from) this layer.
 
 ## The Problem
@@ -145,7 +145,7 @@ Custom SvcParamKeys (experimental, numeric form until IANA registration):
 
 **mDNS/DNS-SD** — DNS-AID integrates with RFC 6763 for local network
 discovery. Agents publish SVCB records under `_agents.local` and peers
-discover them via multicast DNS, which directly supports navra's
+discover them via multicast DNS, which directly supports noren's
 desktop-first model.
 
 **Security** — public zones MUST use DNSSEC with a complete chain of
@@ -170,7 +170,7 @@ AID is the simplest and most deployable of the three — a single TXT
 record, no SVCB infrastructure required. DNS-AID is the richest,
 offering per-agent granularity, capability descriptors, and mDNS
 support, but requires SVCB-capable DNS infrastructure and DNSSEC.
-For navra, both are relevant: AID for quick bootstrap, DNS-AID for
+For noren, both are relevant: AID for quick bootstrap, DNS-AID for
 enterprise and local-network scenarios.
 
 ## Layer 2: Agent Discovery — "What can it do as a peer?"
@@ -308,7 +308,7 @@ Anthropic, AWS, Microsoft, and OpenAI shared key updates:
   authentication improvements.
 - **Gateway validation**: "Gateways, registries, sandboxing,
   interceptors must evolve alongside the protocol" (David Soria Para,
-  Anthropic). This directly validates navra's gateway architecture.
+  Anthropic). This directly validates noren's gateway architecture.
 - **MCP should stay narrow**: Nick Cooper (OpenAI): "MCP should stay
   narrow — connecting AI to data sources. Identity, observability,
   and governance should come in as other projects" under AAIF.
@@ -322,14 +322,14 @@ Anthropic, AWS, Microsoft, and OpenAI shared key updates:
   just another developer. Quality differs vastly between careful
   designs and naive API wrappers.
 
-## Implications for navra
+## Implications for noren
 
-navra sits at the intersection of these layers — it is both an MCP
+noren sits at the intersection of these layers — it is both an MCP
 server (exposing tools to agents) and an MCP client (aggregating
 upstream servers). This makes it a natural point for discovery
 integration on both sides.
 
-### Downstream: Make navra Discoverable
+### Downstream: Make noren Discoverable
 
 1. **MCP Server Card** — Serve `/.well-known/mcp.json` on the HTTP
    transport, advertising the aggregated tool set, auth requirements,
@@ -337,11 +337,11 @@ integration on both sides.
    full handshake.
 
 2. **AID DNS record** — Publish an `_agent` TXT record pointing to
-   the navra endpoint with `p=mcp`. For local-only deployments, the
+   the noren endpoint with `p=mcp`. For local-only deployments, the
    `.well-known/agent` JSON fallback works over the Unix socket or
    localhost TCP.
 
-3. **A2A Agent Card** — If navra evolves toward A2A support, serve
+3. **A2A Agent Card** — If noren evolves toward A2A support, serve
    `/.well-known/agent-card.json` describing the combined capabilities
    of all upstream servers as skills.
 
@@ -362,16 +362,16 @@ Discovery mechanisms could supplement this:
    token) and DNS-AID (via native RFC 6763 integration with SVCB
    records under `_agents.local`) support this. DNS-AID's approach
    carries richer metadata (capability descriptors, protocol versions)
-   in the SVCB SvcParamKeys. This is particularly relevant for navra's
+   in the SVCB SvcParamKeys. This is particularly relevant for noren's
    desktop-first deployment model.
 
 ### Security Considerations
 
-- **AID PKA** aligns with navra's security posture — Ed25519 endpoint
+- **AID PKA** aligns with noren's security posture — Ed25519 endpoint
   proof ensures discovered endpoints are legitimate.
 - **Signed A2A Agent Cards** provide cryptographic identity verification
   for agent-to-agent scenarios.
-- **MCP Server Cards** are static metadata and do not bypass navra's
+- **MCP Server Cards** are static metadata and do not bypass noren's
   auth/ACL/safety layers — they describe capabilities, not grant access.
 - Auto-discovered upstream servers should still be subject to the same
   per-tool rules, path ACLs, and content safety filters as manually

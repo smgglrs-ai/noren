@@ -5,9 +5,9 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["agents.x-k8s.io"]
     resources: ["sandboxes"]
@@ -30,8 +30,8 @@ rules:
     resources: ["secrets"]
     verbs: ["get", "patch"]
     resourceNames:
-      - {{ include "navra.warmPoolName" . }}-bootstrap-token
-      - {{ if .Values.identity.create }}{{ include "navra.fullname" . }}-identity{{ else }}{{ .Values.identity.existingSecret }}{{ end }}
+      - {{ include "noren.warmPoolName" . }}-bootstrap-token
+      - {{ if .Values.identity.create }}{{ include "noren.fullname" . }}-identity{{ else }}{{ .Values.identity.existingSecret }}{{ end }}
   # Backing Pods of teammate Sandboxes: status polling and logs.
   - apiGroups: [""]
     resources: ["pods"]
@@ -47,14 +47,14 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 subjects:
   - kind: ServiceAccount
-    name: {{ include "navra.fullname" . }}
+    name: {{ include "noren.fullname" . }}
     namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   apiGroup: rbac.authorization.k8s.io

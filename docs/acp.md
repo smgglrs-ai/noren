@@ -1,13 +1,13 @@
 # ACP v0.2.0 — Agent Communication Protocol
 
-navra implements the [ACP v0.2.0](https://agentcommunicationprotocol.dev)
-specification as a RESTful transport under `/acp/`. ACP enables navra
+noren implements the [ACP v0.2.0](https://agentcommunicationprotocol.dev)
+specification as a RESTful transport under `/acp/`. ACP enables noren
 agents to be discovered and orchestrated by any ACP-compatible client
 (Zed, JetBrains, BeeAI, custom tooling).
 
-## What Makes navra's ACP Different
+## What Makes noren's ACP Different
 
-Every ACP endpoint inherits navra's full security stack transparently:
+Every ACP endpoint inherits noren's full security stack transparently:
 
 - **IFC taint tracking** — every tool result carries a `DataLabel`.
   Session taint only rises (lattice join). Once a session touches
@@ -64,7 +64,7 @@ curl -X POST http://localhost:9315/acp/runs \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "agent_name": "navra",
+    "agent_name": "noren",
     "input": [{
       "role": "user",
       "parts": [{"content_type": "text/plain", "content": "/tool ping {}"}]
@@ -99,8 +99,8 @@ acknowledgements.
 
 ### Agent-Driven Runs
 
-When a chat/generate model is configured, navra uses the ReAct
-tool-use loop (`navra-agent`) instead of manual tool call parsing.
+When a chat/generate model is configured, noren uses the ReAct
+tool-use loop (`noren-agent`) instead of manual tool call parsing.
 The model decides which tools to call, processes results, and
 synthesizes a final response. This activates automatically — no
 configuration change needed.
@@ -193,12 +193,12 @@ This produces two ACP agents: `security-audit-scan` and
 
 ```json
 {
-  "name": "navra",
-  "description": "navra gateway agent (v0.6.0)",
+  "name": "noren",
+  "description": "noren gateway agent (v0.6.0)",
   "input_content_types": ["text/plain", "application/json"],
   "output_content_types": ["text/plain", "application/json"],
   "metadata": {
-    "framework": "navra",
+    "framework": "noren",
     "programming_language": "Rust",
     "capabilities": [
       {"name": "file_read", "description": "Read a file"},
@@ -218,7 +218,7 @@ and `avg_run_time_seconds` are computed from actual completed runs.
 ## Sessions
 
 Every run gets a session ID (auto-generated if not provided in the
-request). Sessions persist in navra's session store and accumulate
+request). Sessions persist in noren's session store and accumulate
 IFC taint across runs.
 
 ```bash
@@ -249,7 +249,7 @@ ACP Client (Zed, JetBrains, BeeAI, curl)
     |
     | REST + SSE
     v
-/acp/* endpoints (navra-core/src/transport/acp.rs)
+/acp/* endpoints (noren-core/src/transport/acp.rs)
     |
     |-- RunDispatcher trait (pluggable execution)
     |   |-- ToolDispatcher: parse tool calls from text
@@ -258,7 +258,7 @@ ACP Client (Zed, JetBrains, BeeAI, curl)
     |-- RunStore: in-memory run + event + session tracking
     |
     v
-McpServer (navra-core)
+McpServer (noren-core)
     |-- Auth (BLAKE3 tokens, capability delegation)
     |-- Permission engine (deny-wins ACLs, tool rules)
     |-- Hook pipeline (safety, approval, sandbox)
@@ -270,16 +270,16 @@ McpServer (navra-core)
 ## Code Layout
 
 ```
-navra-core/src/acp/
+noren-core/src/acp/
 ├── mod.rs       — re-exports (RunDispatcher, ToolDispatcher)
 ├── types.rs     — ACP v0.2.0 data types
 ├── store.rs     — RunStore + RunMetrics
 ├── agents.rs    — AgentManifest builder + flow mapping
 └── dispatch.rs  — Run execution + RunDispatcher trait
 
-navra-core/src/transport/acp.rs  — Axum REST router (9 endpoints)
-navra-server/src/acp_agent.rs    — AgentDispatcher (ReAct loop)
-navra-server/src/direct_transport.rs — In-process MCP transport
+noren-core/src/transport/acp.rs  — Axum REST router (9 endpoints)
+noren-server/src/acp_agent.rs    — AgentDispatcher (ReAct loop)
+noren-server/src/direct_transport.rs — In-process MCP transport
 ```
 
 ## Spec Compliance

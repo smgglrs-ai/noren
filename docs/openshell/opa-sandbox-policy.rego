@@ -1,17 +1,17 @@
 # OPA policy for OpenShell sandbox network proxy.
 #
 # Applied by the OpenShell supervisor's HTTP CONNECT proxy to enforce
-# network isolation for navra-managed agent sandboxes. Each sandbox
+# network isolation for noren-managed agent sandboxes. Each sandbox
 # runs in a network namespace where all outbound connections are
 # tunneled through the proxy and evaluated against this policy.
 #
 # Default: deny all traffic. Only three destinations are allowed:
-#   1. The navra gateway (MCP tool access + A2A teammate mesh +
+#   1. The noren gateway (MCP tool access + A2A teammate mesh +
 #      unified inference proxy at /v1/chat/completions)
 #   2. The model endpoint (LLM inference — only needed if the agent
-#      calls the model directly; when inference routes through navra
-#      via inference.local → navra → model, this rule is redundant
-#      since navra runs outside the sandbox and contacts the model
+#      calls the model directly; when inference routes through noren
+#      via inference.local → noren → model, this rule is redundant
+#      since noren runs outside the sandbox and contacts the model
 #      on its own network)
 #   3. The OpenShell gateway (control plane, credential delivery)
 #
@@ -19,8 +19,8 @@
 # between sandboxes, no direct access to host services.
 #
 # Unified inference routing: when OpenShell's inference.local
-# backend is set to navra's /v1/chat/completions endpoint, all
-# model requests flow through Rule 1 (navra gateway). navra
+# backend is set to noren's /v1/chat/completions endpoint, all
+# model requests flow through Rule 1 (noren gateway). noren
 # applies safety filters, ACLs, and audit logging before
 # forwarding to the actual model backend. This eliminates the
 # need for separate model endpoint credentials inside the sandbox.
@@ -29,8 +29,8 @@
 # `data.config.*` (injected by the supervisor at sandbox creation):
 #
 #   {
-#     "navra_host": "10.0.0.2",
-#     "navra_port": 9315,
+#     "noren_host": "10.0.0.2",
+#     "noren_port": 9315,
 #     "model_host": "10.0.0.3",
 #     "model_port": 8080,
 #     "gateway_host": "10.0.0.1",
@@ -58,19 +58,19 @@ import rego.v1
 # means blocked traffic, not open traffic.
 default allow := false
 
-# Rule 1: Allow connections to the navra gateway.
+# Rule 1: Allow connections to the noren gateway.
 #
-# The agent process connects to navra over MCP (Streamable HTTP)
+# The agent process connects to noren over MCP (Streamable HTTP)
 # for tool calls, and over A2A (HTTP) for teammate communication.
 # This is the only way the agent can interact with tools and data.
 allow if {
-    input.destination.host == data.config.navra_host
-    input.destination.port == data.config.navra_port
+    input.destination.host == data.config.noren_host
+    input.destination.port == data.config.noren_port
 }
 
 # Rule 2: Allow connections to the model endpoint.
 #
-# The agent (or navra on the agent's behalf) connects to the
+# The agent (or noren on the agent's behalf) connects to the
 # local model server (llama-server, Ollama, vLLM, etc.) for LLM
 # inference. Without this, the agent cannot reason.
 allow if {
@@ -81,7 +81,7 @@ allow if {
 # Rule 3: Allow connections to the OpenShell gateway.
 #
 # The supervisor's control plane endpoint for credential delivery,
-# sandbox lifecycle management, and health reporting. navra uses
+# sandbox lifecycle management, and health reporting. noren uses
 # this for the OpenShell runtime backend (gRPC) and credential
 # delegation.
 allow if {

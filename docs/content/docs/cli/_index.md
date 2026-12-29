@@ -1,6 +1,6 @@
 +++
 title = "CLI Reference"
-description = "navra command-line interface — all subcommands and options."
+description = "noren command-line interface — all subcommands and options."
 weight = 25
 template = "docs/section.html"
 
@@ -11,21 +11,21 @@ toc = true
 ## Usage
 
 ```bash
-navra <COMMAND> [OPTIONS]
+noren <COMMAND> [OPTIONS]
 ```
 
 ---
 
-## navra mcp
+## noren mcp
 
 MCP gateway server commands.
 
-### navra mcp serve
+### noren mcp serve
 
 Start the MCP gateway server over Streamable HTTP.
 
 ```bash
-navra mcp serve [OPTIONS]
+noren mcp serve [OPTIONS]
 ```
 
 | Option | Description |
@@ -34,12 +34,12 @@ navra mcp serve [OPTIONS]
 | `--no-tray` | Disable system tray icon |
 | `--dev-mode` | Enable anonymous access (dev only -- do not use in production) |
 
-### navra mcp stdio
+### noren mcp stdio
 
 Run as a stdio MCP server for direct client integration (Claude Desktop, Cursor, etc.).
 
 ```bash
-navra mcp stdio [OPTIONS]
+noren mcp stdio [OPTIONS]
 ```
 
 | Option | Description |
@@ -48,12 +48,12 @@ navra mcp stdio [OPTIONS]
 
 ---
 
-## navra init
+## noren init
 
 Interactive first-time setup. Generates a config file tuned to your hardware, project type, and safety preferences.
 
 ```bash
-navra init [OPTIONS]
+noren init [OPTIONS]
 ```
 
 | Option | Description |
@@ -73,14 +73,14 @@ navra init [OPTIONS]
 
 ---
 
-## navra token
+## noren token
 
 Generate and manage agent capability tokens.
 
-### navra token generate
+### noren token generate
 
 ```bash
-navra token generate --name <name> --permissions <set>
+noren token generate --name <name> --permissions <set>
 ```
 
 | Option | Description |
@@ -88,23 +88,23 @@ navra token generate --name <name> --permissions <set>
 | `-n, --name <name>` | Agent name |
 | `-p, --permissions <set>` | Permission set name |
 
-### navra token list
+### noren token list
 
 List registered agents.
 
 ```bash
-navra token list
+noren token list
 ```
 
 ---
 
-## navra approve / deny
+## noren approve / deny
 
 Handle pending approval requests.
 
 ```bash
-navra approve <id>
-navra deny <id>
+noren approve <id>
+noren deny <id>
 ```
 
 | Argument | Description |
@@ -113,116 +113,116 @@ navra deny <id>
 
 ---
 
-## navra status
+## noren status
 
 Show gateway server status.
 
 ```bash
-navra status
+noren status
 ```
 
 ---
 
-## navra schema
+## noren schema
 
 Print JSON Schema for config.toml.
 
 ```bash
-navra schema > config-schema.json
+noren schema > config-schema.json
 ```
 
 ---
 
-## navra install / uninstall
+## noren install / uninstall
 
 Manage the systemd user service.
 
 ```bash
-navra install    # Install and enable systemd user units
-navra uninstall  # Remove systemd user units
+noren install    # Install and enable systemd user units
+noren uninstall  # Remove systemd user units
 ```
 
 ---
 
-## navra agent
+## noren agent
 
 Manage agent bundles and instances.
 
-### navra agent install
+### noren agent install
 
 Install an agent bundle from an OCI registry or local directory.
 
 ```bash
-navra agent install <oci-ref> [OPTIONS]
+noren agent install <oci-ref> [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
-| `<oci-ref>` | OCI reference (e.g., `oci://quay.io/navra/agent:v1`) or local directory path |
+| `<oci-ref>` | OCI reference (e.g., `oci://quay.io/noren/agent:v1`) or local directory path |
 | `--allow-unsigned` | Skip signature verification for this install |
 | `--max-permissions <set>` | Permission set to check against (uses its rules as max allowed) |
 
-### navra agent inspect
+### noren agent inspect
 
 Inspect an agent bundle without installing.
 
 ```bash
-navra agent inspect <oci-ref>
+noren agent inspect <oci-ref>
 ```
 
-### navra agent init
+### noren agent init
 
 Initialize an agent instance from an installed bundle.
 
 ```bash
-navra agent init <bundle> [OPTIONS]
+noren agent init <bundle> [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--name <instance>` | Instance name (defaults to bundle name) |
 
-### navra agent upgrade
+### noren agent upgrade
 
 Upgrade an installed agent bundle to a new version.
 
 ```bash
-navra agent upgrade <bundle> [OPTIONS]
+noren agent upgrade <bundle> [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--allow-unsigned` | Skip signature verification |
 
-### navra agent list
+### noren agent list
 
 List installed agent bundles and instances.
 
 ```bash
-navra agent list
+noren agent list
 ```
 
-### navra agent remove
+### noren agent remove
 
 Remove an installed agent bundle.
 
 ```bash
-navra agent remove <name>
+noren agent remove <name>
 ```
 
-### navra agent run
+### noren agent run
 
-Run an agent task against a running navra instance.
+Run an agent task against a running noren instance.
 
 ```bash
-navra agent run <prompt> [OPTIONS]
+noren agent run <prompt> [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-m, --model <model>` | Model to use (default: auto-detect from Ollama) |
 | `-p, --persona <name>` | Persona to use (default: `leader`) |
-| `-e, --endpoint <url>` | navra endpoint URL (default: `http://127.0.0.1:9315/mcp`) |
+| `-e, --endpoint <url>` | noren endpoint URL (default: `http://127.0.0.1:9315/mcp`) |
 | `-t, --token <token>` | Auth token (reads `MCPD_TOKEN` env if not set) |
 | `-n, --max-iterations <N>` | Max iterations (default: 200) |
 | `--upstream-prompt <ref>` | Inject an upstream MCP prompt (repeatable, format: `upstream:prompt_name`) |
@@ -233,16 +233,16 @@ navra agent run <prompt> [OPTIONS]
 
 ---
 
-## navra model
+## noren model
 
 Manage ONNX models.
 
-### navra model serve
+### noren model serve
 
 Start a standalone model inference server.
 
 ```bash
-navra model serve [OPTIONS]
+noren model serve [OPTIONS]
 ```
 
 | Option | Description |
@@ -252,112 +252,112 @@ navra model serve [OPTIONS]
 | `--auto` | Auto-detect hardware and propose resource allocation |
 | `--budget <size>` | Maximum VRAM budget (e.g., `24GB`, `16GB`) |
 
-### navra model pull
+### noren model pull
 
 Download a model from HuggingFace.
 
 ```bash
-navra model pull <name>
+noren model pull <name>
 ```
 
 | Argument | Description |
 |----------|-------------|
 | `<name>` | Model name (e.g., `guardian-hap`, `granite-embed`) |
 
-### navra model list
+### noren model list
 
 List installed models.
 
 ```bash
-navra model list
+noren model list
 ```
 
-### navra model available
+### noren model available
 
 Show available models for download.
 
 ```bash
-navra model available
+noren model available
 ```
 
 ---
 
-## navra pii
+## noren pii
 
 Manage the PII NER model for semantic PII detection.
 
-### navra pii download
+### noren pii download
 
 Download a NER model for PII detection.
 
 ```bash
-navra pii download [OPTIONS]
+noren pii download [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--multilingual` | Download the multilingual model (`xlm-roberta-base-ner-hrl`) instead of the default English-only `protectai/bert-base-NER` model. Covers French, German, Spanish, Italian, Portuguese, Dutch, and more |
 
-### navra pii status
+### noren pii status
 
 Check if the PII NER model is installed.
 
 ```bash
-navra pii status
+noren pii status
 ```
 
 ---
 
-## navra flow
+## noren flow
 
 Manage flows, triggers, and flow execution.
 
-### navra flow run
+### noren flow run
 
 Execute a flow YAML file.
 
 ```bash
-navra flow run <file> [OPTIONS]
+noren flow run <file> [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `<file>` | Path to the flow YAML file |
 | `-p, --prompt <text>` | Prompt / input for the flow (default: empty) |
-| `-e, --endpoint <url>` | navra endpoint URL (default: `http://127.0.0.1:9315/mcp`) |
+| `-e, --endpoint <url>` | noren endpoint URL (default: `http://127.0.0.1:9315/mcp`) |
 | `-t, --token <token>` | Auth token (reads `MCPD_TOKEN` env if not set) |
 | `-m, --model <model>` | Model to use |
 
-### navra flow list
+### noren flow list
 
 List available flows from configured directories and agent instances.
 
 ```bash
-navra flow list [OPTIONS]
+noren flow list [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-c, --config <path>` | Path to config file |
 
-### navra flow trigger start
+### noren flow trigger start
 
 Start the trigger engine (loads triggers from config and agent instances).
 
 ```bash
-navra flow trigger start [OPTIONS]
+noren flow trigger start [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-c, --config <path>` | Path to config file |
 
-### navra flow trigger list
+### noren flow trigger list
 
 List configured triggers from config and agent instances.
 
 ```bash
-navra flow trigger list [OPTIONS]
+noren flow trigger list [OPTIONS]
 ```
 
 | Option | Description |
@@ -366,16 +366,16 @@ navra flow trigger list [OPTIONS]
 
 ---
 
-## navra eval
+## noren eval
 
 Run adversarial security evaluations.
 
-### navra eval agent-dojo
+### noren eval agent-dojo
 
 Run the AgentDojo IFC defense benchmark (requires the `agentdojo` Python package).
 
 ```bash
-navra eval agent-dojo [OPTIONS]
+noren eval agent-dojo [OPTIONS]
 ```
 
 | Option | Description |
@@ -388,12 +388,12 @@ navra eval agent-dojo [OPTIONS]
 | `-o, --output <path>` | Output JSON file path |
 | `--python <cmd>` | Python interpreter to use (default: `python3`) |
 
-### navra eval mcp-tox
+### noren eval mcp-tox
 
 Run the MCPTox tool poisoning detection benchmark.
 
 ```bash
-navra eval mcp-tox [OPTIONS]
+noren eval mcp-tox [OPTIONS]
 ```
 
 | Option | Description |
@@ -401,12 +401,12 @@ navra eval mcp-tox [OPTIONS]
 | `--dataset <path>` | Path to MCPTox dataset directory (default: `/tmp/mcptox`) |
 | `-o, --output <path>` | Output JSON file path |
 
-### navra eval report
+### noren eval report
 
 Generate a markdown comparison report from eval result files.
 
 ```bash
-navra eval report <files>... [OPTIONS]
+noren eval report <files>... [OPTIONS]
 ```
 
 | Option | Description |
@@ -416,12 +416,12 @@ navra eval report <files>... [OPTIONS]
 
 ---
 
-## navra audit
+## noren audit
 
 Query the gateway audit blackbox.
 
 ```bash
-navra audit [OPTIONS]
+noren audit [OPTIONS]
 ```
 
 | Option | Description |
@@ -434,12 +434,12 @@ navra audit [OPTIONS]
 
 ---
 
-## navra self-harness
+## noren self-harness
 
 Analyze flow execution traces for weaknesses and propose improvements.
 
 ```bash
-navra self-harness [OPTIONS]
+noren self-harness [OPTIONS]
 ```
 
 | Option | Description |
@@ -451,16 +451,16 @@ navra self-harness [OPTIONS]
 
 ---
 
-## navra policy
+## noren policy
 
 Generate policy suggestions from audit data.
 
-### navra policy suggest
+### noren policy suggest
 
 Generate policy suggestions from audit denials (audit2allow pattern).
 
 ```bash
-navra policy suggest [OPTIONS]
+noren policy suggest [OPTIONS]
 ```
 
 | Option | Description |
@@ -473,16 +473,16 @@ navra policy suggest [OPTIONS]
 
 ---
 
-## navra config
+## noren config
 
 Configuration utilities.
 
-### navra config import-mcp
+### noren config import-mcp
 
 Import MCP server configs from Claude Desktop, VS Code, or Codex.
 
 ```bash
-navra config import-mcp [<path>] [OPTIONS]
+noren config import-mcp [<path>] [OPTIONS]
 ```
 
 | Option | Description |
@@ -491,24 +491,24 @@ navra config import-mcp [<path>] [OPTIONS]
 | `--discover` | Auto-discover config files in standard locations |
 | `--no-redact` | Show secret values instead of redacting them |
 
-### navra config list-libraries
+### noren config list-libraries
 
 List installed operator libraries and what they provide.
 
 ```bash
-navra config list-libraries [OPTIONS]
+noren config list-libraries [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-c, --config <path>` | Path to config file |
 
-### navra config export
+### noren config export
 
 Export config as JSON (for TOML-to-JSON migration).
 
 ```bash
-navra config export [OPTIONS]
+noren config export [OPTIONS]
 ```
 
 | Option | Description |
@@ -518,12 +518,12 @@ navra config export [OPTIONS]
 
 ---
 
-## navra improve
+## noren improve
 
 Run autonomous self-improvement cycles (audit, fix, test, verify).
 
 ```bash
-navra improve [OPTIONS]
+noren improve [OPTIONS]
 ```
 
 | Option | Description |
@@ -535,12 +535,12 @@ navra improve [OPTIONS]
 
 ---
 
-## navra wrap
+## noren wrap
 
 Wrap an MCP server with a secure-by-default gateway in one command.
 
 ```bash
-navra wrap [OPTIONS] -- <command> [args...]
+noren wrap [OPTIONS] -- <command> [args...]
 ```
 
 | Option | Description |
@@ -558,17 +558,17 @@ navra wrap [OPTIONS] -- <command> [args...]
 Example:
 
 ```bash
-navra wrap -- npx @anthropic/mcp-server-filesystem /home/user/docs
+noren wrap -- npx @anthropic/mcp-server-filesystem /home/user/docs
 ```
 
 ---
 
-## navra validate-cognitive
+## noren validate-cognitive
 
 Validate cognitive core cross-references.
 
 ```bash
-navra validate-cognitive [OPTIONS]
+noren validate-cognitive [OPTIONS]
 ```
 
 | Option | Description |
@@ -577,27 +577,27 @@ navra validate-cognitive [OPTIONS]
 
 ---
 
-## navra tui
+## noren tui
 
 Interactive terminal UI dashboard.
 
 ```bash
-navra tui [OPTIONS]
+noren tui [OPTIONS]
 ```
 
 | Option | Description |
 |--------|-------------|
-| `-e, --endpoint <url>` | navra endpoint URL (default: `http://127.0.0.1:9315`) |
-| `-t, --token <token>` | Auth token (reads `NAVRA_TOKEN` env if not set) |
+| `-e, --endpoint <url>` | noren endpoint URL (default: `http://127.0.0.1:9315`) |
+| `-t, --token <token>` | Auth token (reads `NOREN_TOKEN` env if not set) |
 
 ---
 
-## navra demo
+## noren demo
 
 Run the end-to-end security audit demo.
 
 ```bash
-navra demo [OPTIONS]
+noren demo [OPTIONS]
 ```
 
 | Option | Description |
@@ -621,8 +621,8 @@ The following commands still work but are deprecated. Use the replacements shown
 
 | Deprecated | Replacement |
 |------------|-------------|
-| `navra serve` | `navra mcp serve` |
-| `navra stdio` | `navra mcp stdio` |
-| `navra run` | `navra agent run` or `navra flow run` |
+| `noren serve` | `noren mcp serve` |
+| `noren stdio` | `noren mcp stdio` |
+| `noren run` | `noren agent run` or `noren flow run` |
 
-These aliases are hidden from `navra --help` output and may be removed in a future release.
+These aliases are hidden from `noren --help` output and may be removed in a future release.

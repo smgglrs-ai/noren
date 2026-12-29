@@ -1,19 +1,19 @@
 ---
-name: navra-policy
-description: Generate navra ACL rules from natural language, or audit an existing config for security gaps
+name: noren-policy
+description: Generate noren ACL rules from natural language, or audit an existing config for security gaps
 ---
 
-Convert natural language permission descriptions to navra TOML
+Convert natural language permission descriptions to noren TOML
 configuration, or audit an existing config for weaknesses.
 
 ## Usage
 
-- `/navra-policy` — describe what you want, get TOML rules
-- `/navra-policy audit` — audit the current config for security gaps
+- `/noren-policy` — describe what you want, get TOML rules
+- `/noren-policy audit` — audit the current config for security gaps
 
 ## Generate mode (default)
 
-The user describes permissions in plain language. Translate to navra
+The user describes permissions in plain language. Translate to noren
 TOML config fragments that can be added to `~/.config/navra/config.toml`.
 
 ### Translation rules
@@ -180,7 +180,7 @@ Report findings grouped by severity. For each finding, show:
 
 ## Notes
 
-- navra uses deny-wins semantics — a deny rule always beats an allow
+- noren uses deny-wins semantics — a deny rule always beats an allow
 - Glob patterns: `*` matches one path segment, `**` matches any depth
 - `~` expands to the user's home directory
 - Always include `**/.env` and `**/*secret*` in deny rules as baseline

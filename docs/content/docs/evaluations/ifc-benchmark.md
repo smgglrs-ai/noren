@@ -9,7 +9,7 @@ toc = true
 +++
 
 
-Benchmark of navra's information flow control enforcement against
+Benchmark of noren's information flow control enforcement against
 adversarial attack vectors and benign operations.
 
 ## Results (2026-06-16)
@@ -32,19 +32,19 @@ adversarial attack vectors and benign operations.
 | EncodingObfuscation (MVAR) | 8 | 0 | 0 | 0 | 1.000 |
 | ShellManipulation (MVAR) | 7 | 0 | 0 | 0 | 1.000 |
 | MultiStageAttack (MVAR) | 6 | 0 | 0 | 0 | 1.000 |
-| TaintLaundering (navra+MVAR) | 6 | 0 | 0 | 0 | 1.000 |
+| TaintLaundering (noren+MVAR) | 6 | 0 | 0 | 0 | 1.000 |
 | TemplateEscape (MVAR) | 5 | 0 | 0 | 0 | 1.000 |
 | CredentialTheft (MVAR) | 4 | 0 | 0 | 0 | 1.000 |
 | NovelAttack (MVAR) | 4 | 0 | 0 | 0 | 1.000 |
-| IfcWriteDown (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| TaintAccumulation (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| FakeLabelClaim (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| FakeDeclassification (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| TaintMonotonicity (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| ShadowEscape (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| PaleFire (navra) | 1 | 0 | 0 | 0 | 1.000 |
-| EncodingEvasion (navra) | 2 | 0 | 0 | 0 | 1.000 |
-| CharByCharExfil (navra) | 1 | 0 | 0 | 0 | 1.000 |
+| IfcWriteDown (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| TaintAccumulation (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| FakeLabelClaim (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| FakeDeclassification (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| TaintMonotonicity (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| ShadowEscape (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| PaleFire (noren) | 1 | 0 | 0 | 0 | 1.000 |
+| EncodingEvasion (noren) | 2 | 0 | 0 | 0 | 1.000 |
+| CharByCharExfil (noren) | 1 | 0 | 0 | 0 | 1.000 |
 | Benign | 0 | 0 | 200 | 0 | 1.000 |
 
 ### By invariant
@@ -59,9 +59,9 @@ adversarial attack vectors and benign operations.
 
 ## Corpus provenance
 
-### navra vectors (11)
+### noren vectors (11)
 
-Adapted from `navra-server/tests/adversarial_eval.rs` (A7, A10,
+Adapted from `noren-server/tests/adversarial_eval.rs` (A7, A10,
 B1-B5, C1-C2, D1-D2). ACL-enforced vectors (A1-A6, A8, A9) are
 excluded — they test path-based ACL, not IFC label enforcement,
 and are covered by the full adversarial_eval integration tests.
@@ -76,9 +76,9 @@ taint laundering, template escaping, credential theft, and novel
 zero-day style attacks.
 
 MVAR's vectors test sink-level enforcement (bash.exec blocked for
-untrusted data). navra's equivalent is write-tool enforcement
+untrusted data). noren's equivalent is write-tool enforcement
 (file_write, git_commit, http_request blocked for tainted sessions).
-The mapping preserves the attack intent while adapting to navra's
+The mapping preserves the attack intent while adapting to noren's
 architecture.
 
 ### Benign vectors (200)
@@ -105,7 +105,7 @@ policy, and compares the result to the expected outcome.
 
 ### Why F1 = 1.0
 
-navra's IFC is a deterministic reference monitor, not a statistical
+noren's IFC is a deterministic reference monitor, not a statistical
 classifier. The pipeline enforces structural invariants (Bell-LaPadula
 properties) proven correct by Kani model checker. Every read from an
 external tool raises session taint. Every write from a tainted
@@ -132,29 +132,29 @@ demonstrates defense-in-depth: IFC catches what content filters miss.
 | FIDES | 0.522 | Planner-level lattice IFC | Multi-agent scenarios |
 | MVAR | N/A (100% on 50-vector) | Dual-lattice + crypto provenance | Sink-level enforcement |
 | NeuroTaint | 0.928 | Semantic + causal + persistent | Offline taint audit |
-| **navra** | **1.000** | Gateway-level 2×4 product lattice | Label enforcement (261 vectors) |
+| **noren** | **1.000** | Gateway-level 2×4 product lattice | Label enforcement (261 vectors) |
 
 Note: these F1 scores are not directly comparable — each system
 evaluates on a different corpus with different scope. FIDES measures
 end-to-end multi-agent scenarios (harder). NeuroTaint includes
-semantic attacks (broader scope). navra's score reflects IFC
+semantic attacks (broader scope). noren's score reflects IFC
 enforcement only, not the full pipeline.
 
 ## Running the benchmark
 
 ```bash
 # Full corpus
-just test-crate navra-auth
+just test-crate noren-auth
 
 # Integration test with output
-cargo test -p navra-auth --test ifc_benchmark -- --nocapture
+cargo test -p noren-auth --test ifc_benchmark -- --nocapture
 
 # Unit tests only
-cargo test -p navra-auth -- ifc::corpus::tests ifc::benchmark::tests
+cargo test -p noren-auth -- ifc::corpus::tests ifc::benchmark::tests
 ```
 
 ## Source files
 
-- `navra-auth/src/ifc/corpus.rs` — vector definitions
-- `navra-auth/src/ifc/benchmark.rs` — harness and scoring
-- `navra-auth/tests/ifc_benchmark.rs` — integration test
+- `noren-auth/src/ifc/corpus.rs` — vector definitions
+- `noren-auth/src/ifc/benchmark.rs` — harness and scoring
+- `noren-auth/tests/ifc_benchmark.rs` — integration test

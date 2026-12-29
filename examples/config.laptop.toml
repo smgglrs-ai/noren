@@ -1,7 +1,7 @@
-# navra configuration — laptop profile (Intel Core Ultra / NPU)
+# noren configuration — laptop profile (Intel Core Ultra / NPU)
 #
 # For Intel Core Ultra processors with NPU + iGPU, no discrete GPU.
-# Generate with: navra init --profile laptop
+# Generate with: noren init --profile laptop
 #
 # Routing rationale:
 #   NPU  — classifiers, embeddings, TTS, ASR (highest efficiency, lowest power)

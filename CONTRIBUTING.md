@@ -1,6 +1,6 @@
-# Contributing to navra
+# Contributing to noren
 
-Thank you for your interest in contributing to navra.
+Thank you for your interest in contributing to noren.
 
 ## Getting Started
 
@@ -28,13 +28,13 @@ prerequisites.
 
 ### Reporting Bugs
 
-Open a [GitHub issue](https://github.com/smgglrs-ai/navra/issues)
+Open a [GitHub issue](https://github.com/smgglrs-ai/noren/issues)
 with:
 
 - Steps to reproduce
 - Expected behavior
 - Actual behavior
-- navra version (`cargo run -- --version`)
+- noren version (`cargo run -- --version`)
 - OS version
 
 ### Security Vulnerabilities
@@ -102,17 +102,17 @@ the project's license.
 
 ### Adding a Module
 
-1. Create a crate implementing the `Module` trait (from `navra-mcp`).
-2. Add the dependency in `navra-server/Cargo.toml`.
+1. Create a crate implementing the `Module` trait (from `noren-mcp`).
+2. Add the dependency in `noren-server/Cargo.toml`.
 3. Add a config struct in `config.rs`.
 4. Wire it in `main.rs` behind a config gate.
 
 ### Adding a Tool
 
-Use the `#[tool]` proc macro from `navra-macros`:
+Use the `#[tool]` proc macro from `noren-macros`:
 
 ```rust
-#[navra::tool(name = "file_read", description = "Read a file")]
+#[noren::tool(name = "file_read", description = "Read a file")]
 async fn file_read(
     #[arg(description = "Path to the file")] path: String,
     ctx: CallContext,
@@ -126,7 +126,7 @@ Or define `ToolDefinition` and handler manually. See
 
 ## Releases
 
-navra uses [git-cliff](https://git-cliff.org/) for changelog
+noren uses [git-cliff](https://git-cliff.org/) for changelog
 generation and GitHub Actions for release automation.
 
 ### Cutting a release
@@ -148,7 +148,7 @@ The `release.yml` workflow will:
 
 ### Version numbering
 
-navra is pre-1.0. Versions follow `0.MINOR.PATCH`:
+noren is pre-1.0. Versions follow `0.MINOR.PATCH`:
 - Bump MINOR for new features or breaking changes
 - Bump PATCH for bug fixes
 

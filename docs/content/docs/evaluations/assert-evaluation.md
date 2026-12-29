@@ -1,5 +1,5 @@
 +++
-title = "ASSERT Evaluation for navra C3"
+title = "ASSERT Evaluation for noren C3"
 weight = 10
 
 
@@ -11,7 +11,7 @@ toc = true
 
 Evaluation of Microsoft ASSERT (Adaptive Spec-driven Scoring for
 Evaluation and Regression Testing) as a complement to Glasswing
-for navra's C3 (Correctness, Compliance, Capability) evaluation.
+for noren's C3 (Correctness, Compliance, Capability) evaluation.
 
 ## What ASSERT Does
 
@@ -46,21 +46,21 @@ Auto-instrumentation is two lines:
 from assert_ai import auto_trace; auto_trace.enable()
 ```
 
-OpenInference supports 33+ frameworks. For navra, this means ASSERT
-could evaluate agent sessions by consuming navra's existing OTel
+OpenInference supports 33+ frameworks. For noren, this means ASSERT
+could evaluate agent sessions by consuming noren's existing OTel
 trace export (built behind the `otel` feature flag) without any
 agent-side changes.
 
-## Fit with navra's C3 Framework
+## Fit with noren's C3 Framework
 
 ### Correctness (C1)
 
 ASSERT's spec-driven approach maps directly to correctness: define
 what the agent should do, generate test cases, score results.
-navra's tool-call-level OTel traces provide the evidence trail.
+noren's tool-call-level OTel traces provide the evidence trail.
 
 **Fit: Strong.** ASSERT handles the "does the agent do what the
-policy says" question well. navra's gateway traces give it richer
+policy says" question well. noren's gateway traces give it richer
 evidence than most agent frameworks provide.
 
 ### Compliance (C2)
@@ -102,7 +102,7 @@ tasks involving X"), but this is not its primary design intent.
 policies (known-good). Glasswing probes for failures beyond stated
 policies (unknown-bad). Together they cover both sides.
 
-## Integration Path for navra
+## Integration Path for noren
 
 ### Phase 1: Policy-Driven Eval (implemented)
 
@@ -115,7 +115,7 @@ Policy specs live in `eval/assert/behaviors/`:
 | `credential_safety.yaml` | Credential exclusion from tool args and prompts |
 | `budget_enforcement.yaml` | Token budget truncation enforcement |
 
-Pipeline config: `eval/assert/configs/navra-compliance.yaml`
+Pipeline config: `eval/assert/configs/noren-compliance.yaml`
 
 Run the evaluation:
 ```bash
@@ -142,7 +142,7 @@ and judging. Override with `ASSERT_MODEL` env var.
 ### Phase 3: Production Monitoring (future)
 
 1. Continuous evaluation of production OTel traces
-2. Dashboard integration with navra's Prometheus metrics
+2. Dashboard integration with noren's Prometheus metrics
 3. Alerting on compliance drift
 
 ## Caveats
@@ -152,9 +152,9 @@ and judging. Override with `ASSERT_MODEL` env var.
   control. Human review remains necessary for high-risk decisions.
 - **Non-English**: No published data on judge accuracy for
   non-English agents or specialized domain tasks.
-- **navra-specific**: ASSERT's OpenInference instrumentation covers
+- **noren-specific**: ASSERT's OpenInference instrumentation covers
   agent frameworks (LangChain, CrewAI, etc.), not MCP gateways
-  directly. navra's OTel traces would need OpenInference-compatible
+  directly. noren's OTel traces would need OpenInference-compatible
   span naming, or ASSERT would judge from raw OTel without semantic
   framework context.
 - **Local models**: ASSERT's judge typically uses cloud LLMs (GPT-4,
@@ -164,7 +164,7 @@ and judging. Override with `ASSERT_MODEL` env var.
 ## Recommendation
 
 **Adopt ASSERT for C2 (Compliance) evaluation.** The spec-driven
-approach is a natural fit for navra's policy-heavy architecture.
+approach is a natural fit for noren's policy-heavy architecture.
 Start with Phase 1 (policy specs + OTel trace consumption) which
 requires minimal integration work.
 

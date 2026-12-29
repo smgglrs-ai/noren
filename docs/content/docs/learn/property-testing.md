@@ -1,6 +1,6 @@
 +++
 title = "23. Property Testing and the Testing Pyramid"
-description = "Where formal proofs end, tests begin. navra combines 143 Kani proofs, 6 TLA+ specs, and 2,800+ tests into a verification pyramid. Each layer covers what the others cannot."
+description = "Where formal proofs end, tests begin. noren combines 143 Kani proofs, 6 TLA+ specs, and 2,800+ tests into a verification pyramid. Each layer covers what the others cannot."
 weight = 230
 template = "docs/page.html"
 
@@ -15,7 +15,7 @@ You know that Kani proves per-function properties and TLA+ proves protocol-level
 
 ## The testing pyramid
 
-navra's verification strategy is a pyramid with three layers:
+noren's verification strategy is a pyramid with three layers:
 
 ```
           /\
@@ -40,7 +40,7 @@ The layers are complementary. A bug that passes Kani verification might be caugh
 
 ## Unit tests: the foundation
 
-navra's unit tests live in `#[cfg(test)] mod tests` blocks at the bottom of each file. They follow standard Rust conventions:
+noren's unit tests live in `#[cfg(test)] mod tests` blocks at the bottom of each file. They follow standard Rust conventions:
 
 ```rust
 #[cfg(test)]
@@ -61,7 +61,7 @@ mod tests {
 
 Unit tests verify that individual functions behave correctly for specific inputs. They are fast (thousands per second), easy to write, and easy to debug. Their weakness is that they only test the cases the developer thought of.
 
-navra uses unit tests extensively for:
+noren uses unit tests extensively for:
 
 - **Serialization roundtrips**: JSON-RPC types serialize and deserialize correctly.
 - **Validation logic**: Invalid inputs are rejected with the right error.
@@ -86,7 +86,7 @@ fn label_join_is_commutative() {
 
 Property tests generate hundreds or thousands of random inputs per run. They are good at finding edge cases that developers miss -- unusual unicode characters, empty strings, boundary values. They are weaker than Kani proofs (random sampling vs. exhaustive search) but stronger than hand-written unit tests (hundreds of inputs vs. a handful).
 
-navra uses property-style testing for:
+noren uses property-style testing for:
 
 - **Content filter accuracy**: Generate random strings containing PII patterns mixed with legitimate text, verify detection rates.
 - **Pagination correctness**: Generate random list sizes and page sizes, verify that iterating through all pages produces the complete list.
@@ -116,12 +116,12 @@ These tests catch bugs that unit tests miss: a function works correctly in isola
 
 ## End-to-end tests: the real server
 
-E2e tests spawn an actual navra server process and interact with it over MCP. They test the full stack: transport layer, authentication, session management, tool execution, content filtering, and blackbox recording:
+E2e tests spawn an actual noren server process and interact with it over MCP. They test the full stack: transport layer, authentication, session management, tool execution, content filtering, and blackbox recording:
 
 ```rust
 #[tokio::test]
 async fn e2e_session_lifecycle() {
-    let server = spawn_navra_server().await;
+    let server = spawn_noren_server().await;
     let client = McpClient::connect(&server.url).await;
 
     // Initialize
@@ -140,22 +140,22 @@ async fn e2e_session_lifecycle() {
 
 E2e tests are slow (they start a server process) and fragile (they depend on system state), but they test the one thing no other verification layer can test: does the whole system work when assembled?
 
-navra's e2e tests include adversarial scenarios: sending malformed JSON-RPC, exceeding rate limits, attempting privilege escalation, injecting prompt injection patterns into tool responses. These tests must run serialized (not in parallel) because they can OOM when spawning multiple server processes.
+noren's e2e tests include adversarial scenarios: sending malformed JSON-RPC, exceeding rate limits, attempting privilege escalation, injecting prompt injection patterns into tool responses. These tests must run serialized (not in parallel) because they can OOM when spawning multiple server processes.
 
 ## Adversarial evaluation
 
-Beyond standard e2e tests, navra has adversarial evaluation suites that test the security pipeline against known attack patterns:
+Beyond standard e2e tests, noren has adversarial evaluation suites that test the security pipeline against known attack patterns:
 
 - **Prompt injection**: Tool responses containing `<system>` tags, imperative overrides, and other injection patterns are detected and blocked.
 - **PII exfiltration**: Tool results containing SSNs, credit card numbers, and email addresses are caught by content filters.
 - **Privilege escalation**: Agents with restricted permissions cannot call tools outside their allowed set, even with creative tool name variations.
 - **IFC bypass**: Tainted agents cannot write to trusted destinations through any combination of variable references and tool chains.
 
-These are the tests that validate navra's security claims against real-world attack patterns.
+These are the tests that validate noren's security claims against real-world attack patterns.
 
 ## The coverage philosophy
 
-navra does not chase a coverage percentage. Instead, it uses the verification pyramid to allocate effort:
+noren does not chase a coverage percentage. Instead, it uses the verification pyramid to allocate effort:
 
 1. **Prove** what you can prove. Security-critical pure functions get Kani proofs. Protocol-level invariants get TLA+ specs.
 2. **Test** what you can't prove. Async handlers, I/O interactions, and cross-crate wiring get integration tests.
@@ -165,4 +165,4 @@ Every verification technique has blind spots. The goal is to arrange the techniq
 
 ## What's next
 
-Honest verification means being explicit about what is NOT verified. The next chapter covers the verification gap -- the properties navra does not prove, the attacks it cannot prevent, and why transparency about limitations builds more trust than overclaiming.
+Honest verification means being explicit about what is NOT verified. The next chapter covers the verification gap -- the properties noren does not prove, the attacks it cannot prevent, and why transparency about limitations builds more trust than overclaiming.

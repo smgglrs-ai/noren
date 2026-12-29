@@ -11,7 +11,7 @@ toc = true
 Default path: `~/.config/navra/config.json` (preferred) or
 `~/.config/navra/config.toml` (deprecated). The loader checks for
 `config.json` first; if absent, falls back to `config.toml`. TOML
-configs emit a deprecation warning — run `navra config export` to
+configs emit a deprecation warning — run `noren config export` to
 convert to JSON.
 
 ## Server
@@ -50,8 +50,8 @@ pii_model_path = "~/.local/share/navra/models/pii-ner"
 pii_multilingual_model_path = "~/.local/share/navra/models/pii-ner-multilingual"
 ```
 
-Install PII NER models with `navra pii download` (English) or
-`navra pii download --multilingual`.
+Install PII NER models with `noren pii download` (English) or
+`noren pii download --multilingual`.
 
 ### Container settings
 
@@ -59,7 +59,7 @@ Install PII NER models with `navra pii download` (English) or
 [server]
 containerized = true              # true/false/absent (auto-detect)
 allow_direct_execution = false    # allow unsandboxed execution when no runtime found
-agent_image = "localhost/navra-agent:latest"
+agent_image = "localhost/noren-agent:latest"
 model_server_image = "ghcr.io/ggerganov/llama.cpp:server-cuda"
 container_memory = "2g"
 container_cpus = "2"
@@ -91,11 +91,11 @@ mdns_browse_secs = 3
 ```toml
 # OpenShell identity federation
 [server.openshell_auth]
-# Fields defined by navra_core::auth::openshell::OpenShellAuthConfig
+# Fields defined by noren_core::auth::openshell::OpenShellAuthConfig
 
 # WIMSE/SPIFFE identity federation
 [server.wimse_auth]
-# Fields defined by navra_core::auth::wimse::WimseAuthConfig
+# Fields defined by noren_core::auth::wimse::WimseAuthConfig
 ```
 
 When set, the corresponding authenticator is inserted into the
@@ -276,7 +276,7 @@ for details on authoring decision tables.
 ### Cedar policies
 
 Cedar policy files as a second authorization gate (can only further
-restrict — never grant beyond TOML rules). Requires building navra
+restrict — never grant beyond TOML rules). Requires building noren
 with the `cedar` feature; files from all permission sets are combined
 into one engine, and policies can branch on `context.permission_set`.
 
@@ -355,7 +355,7 @@ permissions = "developer"
 Generate a token:
 
 ```bash
-navra token generate --name claude --permissions developer
+noren token generate --name claude --permissions developer
 ```
 
 Agents authenticate via `Authorization: Bearer <token>` or
@@ -371,10 +371,10 @@ unsafe for anything a human could guess: a weak token's hash can be
 brute-forced offline. The policy, enforced where the raw token is
 seen and documented here for config-supplied hashes:
 
-- **Minimum length: 32 characters.** `navra token generate` tokens
+- **Minimum length: 32 characters.** `noren token generate` tokens
   are 68 (`mcd_` + 64 hex, 256 bits of CSPRNG output).
 - **No common words.** Tokens containing substrings like
-  `password`, `secret`, `apikey`, `admin`, `navra`, `test`, or
+  `password`, `secret`, `apikey`, `admin`, `noren`, `test`, or
   other low-entropy markers are rejected.
 - **`token_hash` must be the BLAKE3 hex digest of the token** —
   exactly 64 lowercase hex characters. Values that don't match
@@ -383,7 +383,7 @@ seen and documented here for config-supplied hashes:
   which both leaks the secret into the config file and leaves the
   agent unable to authenticate (the server looks up the *hash* of
   the presented token).
-- Generate tokens with `navra token generate`; it prints the token
+- Generate tokens with `noren token generate`; it prints the token
   (for the client) and its hash (for `token_hash`) side by side.
 - The raw-token entropy guard can be bypassed in code with
   `register_allow_weak` — an explicit risk-acceptance escape hatch
@@ -395,7 +395,7 @@ seen and documented here for config-supplied hashes:
 The gateway exposes two model proxy endpoints at `/v1`. All
 requests go through agent authentication, safety filtering,
 blackbox audit, and token metering. Any application that speaks
-the OpenAI or Anthropic API can use navra as its model endpoint.
+the OpenAI or Anthropic API can use noren as its model endpoint.
 
 ### Setup (common to both endpoints)
 
@@ -427,10 +427,10 @@ task = "chat"
 source = "ollama://gemma4:e4b"
 ```
 
-**2. Generate a token** for the application connecting to navra:
+**2. Generate a token** for the application connecting to noren:
 
 ```bash
-navra token generate --name my-app --permissions dev
+noren token generate --name my-app --permissions dev
 # Output: Token: mcd_abc123...  Hash: e35f...
 ```
 
@@ -453,7 +453,7 @@ Forwards OpenAI Chat Completions format. Works with any OpenAI SDK
 client, LangChain, LiteLLM, or custom code. Without a per-agent
 model entry, defaults to Ollama at `localhost:11434`.
 
-When the agent's model entry points to a Vertex AI upstream, navra
+When the agent's model entry points to a Vertex AI upstream, noren
 translates the OpenAI request to the Anthropic Messages format,
 forwards it to Vertex, and translates the response back to OpenAI
 format. The `model_name` in the model config entry sets the Vertex
@@ -466,8 +466,8 @@ OPENAI_BASE_URL=http://localhost:9315/v1 \
 OPENAI_API_KEY=mcd_abc123... \
 python my_app.py
 
-# navra run (built-in agent runner)
-MCPD_TOKEN=mcd_abc123... navra run "Summarise the last 5 emails"
+# noren run (built-in agent runner)
+MCPD_TOKEN=mcd_abc123... noren run "Summarise the last 5 emails"
 
 # curl
 curl http://localhost:9315/v1/chat/completions \
@@ -489,19 +489,19 @@ locality = "remote"
 # Agent identity
 [[agents]]
 name = "my-agent"
-token_hash = "..."        # navra token generate --name my-agent --permissions dev
+token_hash = "..."        # noren token generate --name my-agent --permissions dev
 permissions = "dev"
 model = "vertex-claude"   # routes /v1/chat/completions to Vertex
 ```
 
 ```bash
 # Generate token
-navra token generate --name my-agent --permissions dev
+noren token generate --name my-agent --permissions dev
 
-# Run with navra's built-in agent runner (model name, not config key)
-MCPD_TOKEN=mcd_... navra run -m claude-sonnet-4-5@20250929 "Summarise the latest reports"
+# Run with noren's built-in agent runner (model name, not config key)
+MCPD_TOKEN=mcd_... noren run -m claude-sonnet-4-5@20250929 "Summarise the latest reports"
 
-# Or point any OpenAI SDK client at navra
+# Or point any OpenAI SDK client at noren
 OPENAI_BASE_URL=http://localhost:9315/v1 \
 OPENAI_API_KEY=mcd_... \
 python my_app.py
@@ -529,7 +529,7 @@ curl http://localhost:9315/v1/messages \
 ### Vertex AI authentication
 
 For Vertex AI upstreams (detected by `googleapis.com` in the
-`base_url`), navra obtains OAuth tokens automatically from Google
+`base_url`), noren obtains OAuth tokens automatically from Google
 Application Default Credentials
 (`~/.config/gcloud/application_default_credentials.json`). Run
 `gcloud auth application-default login` once to set this up.
@@ -595,7 +595,7 @@ zip_files = { domain = "filesystem", operation = "write" }
 
 ### Upstream discovery bounds
 
-Upstream `tools/list` responses are untrusted input. navra bounds them
+Upstream `tools/list` responses are untrusted input. noren bounds them
 before scanning or registration; exceeding a bound rejects the
 upstream with a clear error (fail closed):
 
@@ -670,7 +670,7 @@ transport = "http"
 url = "https://mcp.example.com/mcp"
 
 [upstream.oauth]
-client_id = "navra-client"
+client_id = "noren-client"
 client_secret = "${OAUTH_SECRET}"
 flow = "auto"     # "auto", "code", "client_credentials", "device"
 scopes = ["read", "write"]
@@ -838,7 +838,7 @@ of loading models in-process.
 model_server = "http://127.0.0.1:9316"
 ```
 
-Start the server with `navra model serve`. See the
+Start the server with `noren model serve`. See the
 [Model server guide](@/docs/guides/model-server.md) for deployment details.
 
 ## Budget
@@ -969,7 +969,7 @@ Downgrades simple conversation turns to a cheaper model at the
 inference gateway (`/v1/chat/completions`), transparently: the client
 keeps requesting the frontier model name, the response `model` field
 always echoes it back, and the model that actually served the request
-is exposed via the `x-navra-routed-model` response header.
+is exposed via the `x-noren-routed-model` response header.
 
 Decisions use two signals:
 
@@ -1010,8 +1010,8 @@ Each rule specifies:
 | `switch_only_at_compaction` | bool | Defer downgrades to compaction boundaries (recommended for remote targets) |
 
 Routing applies to the model server's OpenAI-compatible API
-(`navra model serve`) and to the gateway's `/v1` model proxy
-(`navra serve`) — the same `[model_routing]` rules govern both. In
+(`noren model serve`) and to the gateway's `/v1` model proxy
+(`noren serve`) — the same `[model_routing]` rules govern both. In
 the gateway, routed requests resolve the cheap model's `[models.*]`
 entry for the upstream URL and credentials, the blackbox audit trail
 records `model=<requested> routed=<actual>`, and non-routed requests
@@ -1077,7 +1077,7 @@ here are accessible to agents.
 
 ```toml
 [credentials]
-github_token = { source = "keyring", label = "navra/github" }
+github_token = { source = "keyring", label = "noren/github" }
 api_key = { source = "env", var = "MY_API_KEY" }
 ```
 
@@ -1092,7 +1092,7 @@ Path to the directory containing personas, heuristics, and directives.
 ## Flow Directories
 
 ```toml
-flow_dirs = ["~/.config/navra/flows", "/etc/navra/flows.d"]
+flow_dirs = ["~/.config/navra/flows", "/etc/noren/flows.d"]
 ```
 
 Directories containing flow TOML files for DAG-based multi-agent
@@ -1105,7 +1105,7 @@ Out-of-process gRPC modules:
 ```toml
 [[grpc_modules]]
 name = "custom-tool"
-address = "unix:///run/navra/custom.sock"
+address = "unix:///run/noren/custom.sock"
 ```
 
 ## Triggers
@@ -1162,7 +1162,7 @@ integration):
 ```toml
 [enterprise_auth]
 issuer = "https://idp.example.com"
-audience = "navra"
+audience = "noren"
 ```
 
 ## Operator Libraries
@@ -1171,14 +1171,14 @@ Drop TOML fragments into library directories for config composition.
 
 ```toml
 [libraries]
-library_dirs = ["~/.config/navra/libraries", "/etc/navra/libraries.d"]
+library_dirs = ["~/.config/navra/libraries", "/etc/noren/libraries.d"]
 ```
 
 Library files in these directories are deep-merged into the main
 config at startup. Main config wins on key conflicts. Duplicate keys
 across libraries produce a startup error.
 
-See `navra config list-libraries` to inspect installed libraries.
+See `noren config list-libraries` to inspect installed libraries.
 
 ## Discovery
 

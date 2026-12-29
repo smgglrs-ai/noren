@@ -1,7 +1,7 @@
-# navra configuration template for OpenShell-managed sandboxes.
+# noren configuration template for OpenShell-managed sandboxes.
 #
 # This config is deployed automatically by the OpenShell supervisor
-# when creating a sandbox. It configures navra for a locked-down
+# when creating a sandbox. It configures noren for a locked-down
 # environment where:
 #
 #   - Identity comes from the OpenShell supervisor (SPIFFE/SPIRE)
@@ -78,7 +78,7 @@ notify = "none"
 
 # --- Upstream MCP Servers ---
 #
-# Domain-specific tool servers deployed alongside navra in the
+# Domain-specific tool servers deployed alongside noren in the
 # sandbox. The supervisor provisions these based on sandbox labels.
 
 [[upstream]]
@@ -149,7 +149,7 @@ action = "redact"
 
 # --- Unified Inference Routing ---
 #
-# When OpenShell's inference.local routes through navra, the model
+# When OpenShell's inference.local routes through noren, the model
 # proxy at /v1/chat/completions applies:
 #   - Agent identity verification (via OpenShell auth token)
 #   - Safety filters (inbound + outbound)
@@ -158,11 +158,11 @@ action = "redact"
 #   - Persona injection via X-Persona header
 #
 # OpenShell router config (set in OpenShell's sandbox template):
-#   inference_backend = "http://<navra-host>:9315"
+#   inference_backend = "http://<noren-host>:9315"
 #
-# navra then forwards to the actual model backend configured below.
+# noren then forwards to the actual model backend configured below.
 # Result: agent → inference.local → OpenShell strips agent creds →
-# navra model proxy → safety + audit → model backend.
+# noren model proxy → safety + audit → model backend.
 
 [models.inference]
 backend = "openai"

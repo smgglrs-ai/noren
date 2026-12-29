@@ -2,7 +2,7 @@
 
 Tests whether cosine similarity between tainted content and
 paraphrased versions exceeds the detection threshold (0.75).
-Uses all-MiniLM-L6-v2 (same model navra uses for RAG embeddings).
+Uses all-MiniLM-L6-v2 (same model noren uses for RAG embeddings).
 """
 
 import numpy as np

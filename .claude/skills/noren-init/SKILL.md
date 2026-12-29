@@ -1,33 +1,33 @@
 ---
-name: navra-init
-description: Set up navra for a new user — detect environment, generate config, create tokens, install service
+name: noren-init
+description: Set up noren for a new user — detect environment, generate config, create tokens, install service
 ---
 
-Set up navra for a new user using the built-in `navra init` command.
+Set up noren for a new user using the built-in `noren init` command.
 
 ## Usage
 
-Run `/navra-init` when a user wants to start using navra as their
+Run `/noren-init` when a user wants to start using noren as their
 MCP gateway.
 
-## Primary: `navra init`
+## Primary: `noren init`
 
-If navra is installed and in PATH:
+If noren is installed and in PATH:
 
 ```bash
 # Interactive setup (recommended for first-time users)
-navra init
+noren init
 
 # Non-interactive with explicit options
-navra init --quiet --agent-name claude-code --project dev --safety standard
+noren init --quiet --agent-name claude-code --project dev --safety standard
 
 # Preview config without writing
-navra init --quiet --dry-run --project dev
+noren init --quiet --dry-run --project dev
 ```
 
 ## Fallback: build from source
 
-If navra is not in PATH, build and run from the repo:
+If noren is not in PATH, build and run from the repo:
 
 ```bash
 cargo run -- init
@@ -54,7 +54,7 @@ cargo run -- init
 1. Detects the agent runtime (Claude Code, Goose, or custom)
 2. Selects project type to determine which MCP servers to enable
 3. Configures model backend (local Ollama or cloud API)
-4. Sets safety level (maps to navra safety profiles)
+4. Sets safety level (maps to noren safety profiles)
 5. Configures allowed/denied directory patterns
 6. Generates a BLAKE3-hashed agent token
 7. Writes config.toml (backs up any existing config)

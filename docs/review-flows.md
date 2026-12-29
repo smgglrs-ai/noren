@@ -14,7 +14,7 @@ using DAG-based multi-agent flows. Four flow templates are available:
 
 ```bash
 # Start the server
-navra mcp serve
+noren mcp serve
 
 # Run a review via MCP (from any MCP client)
 flow_start(flow_name="review", prompt="Review the project",
@@ -24,7 +24,7 @@ flow_start(flow_name="review", prompt="Review the project",
 flow_start(flow_name="comprehensive-review", ...)
 
 # Improvement cycle (creates git worktree for isolation)
-navra improve --target . --cycles 3 --branch self-improve
+noren improve --target . --cycles 3 --branch self-improve
 ```
 
 ### Comparative results (2026-05-07)

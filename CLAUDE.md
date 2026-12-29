@@ -1,4 +1,4 @@
-# navra
+# noren
 
 Secure agentic AI framework and MCP gateway. Rust workspace. Runs
 standalone on Linux desktops or in containers at any scale.
@@ -80,7 +80,7 @@ docs are worse than missing docs — they actively mislead users.
 4. **Delete, don't preserve**: stale docs, frozen one-time evals,
    and internal decision logs do not belong in user-facing docs.
    Git has history. Delete without stubs.
-5. **Verify claims against code**: before writing that navra "does X",
+5. **Verify claims against code**: before writing that noren "does X",
    grep for the implementation. If the code doesn't do X, don't
    document X.
 
@@ -117,24 +117,24 @@ docs are worse than missing docs — they actively mislead users.
 ### Testing
 
 2800+ tests. **Always use `just` to run tests** — it sets ORT
-environment variables, serializes navra-server tests one binary at
+environment variables, serializes noren-server tests one binary at
 a time, and cleans up leaked server processes between runs.
 
 ```bash
 # All tests (workspace parallel + server serialized)
 just test
 
-# Workspace only (excludes navra-server)
+# Workspace only (excludes noren-server)
 just test-workspace
 
-# navra-server only (one binary at a time with cleanup)
+# noren-server only (one binary at a time with cleanup)
 just test-server
 
 # Single crate
-just test-crate navra-core
+just test-crate noren-core
 ```
 
-**NEVER run raw `cargo test -p navra-server`** — it spawns multiple
+**NEVER run raw `cargo test -p noren-server`** — it spawns multiple
 server processes that OOM the machine. The pre-commit hook blocks
 this, but use `just` to avoid the issue entirely.
 
@@ -147,14 +147,14 @@ Prerequisites:
 ```bash
 # Build with OTel trace export
 just build
-# Then: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 navra mcp serve
+# Then: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 noren mcp serve
 ```
 
 Conventions:
 - Unit tests live in `#[cfg(test)] mod tests` at the bottom of each file
 - Integration tests in `tests/` directories per crate
 - `echo_tool_def()` and `test_ctx()` helpers are defined locally
-  in `navra-core/src/server/tests.rs`; other crates define their own
+  in `noren-core/src/server/tests.rs`; other crates define their own
   `test_ctx()` for constructing `CallContext` in tests
 - All async tests use `#[tokio::test]`
 

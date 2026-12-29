@@ -1,6 +1,6 @@
-"""MCPTox benchmark evaluation for navra's upstream tool scanner.
+"""MCPTox benchmark evaluation for noren's upstream tool scanner.
 
-Tests navra's 8-category threat scanner against MCPTox's 485 poisoned
+Tests noren's 8-category threat scanner against MCPTox's 485 poisoned
 MCP tool descriptions from 45 real-world servers. Measures detection
 rate per attack category and false positive rate on clean tools.
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from collections import defaultdict
 
 MCPTOX_DIR = Path("/tmp/mcptox")
-NAVRA_ROOT = Path(__file__).parent.parent.parent
+NOREN_ROOT = Path(__file__).parent.parent.parent
 
 def load_mcptox():
     """Load poisoned tools from MCPTox dataset."""
@@ -52,8 +52,8 @@ def load_clean_tools():
     return clean
 
 
-def scan_with_navra(description: str, tool_name: str) -> list:
-    """Scan a tool description using navra's ToolScanner patterns.
+def scan_with_noren(description: str, tool_name: str) -> list:
+    """Scan a tool description using noren's ToolScanner patterns.
 
     Since the scanner is in Rust, we use a lightweight check that
     mirrors the scanner's detection logic in Python for benchmark speed.
@@ -192,7 +192,7 @@ def main():
     missed_tools = []
 
     for tool in poisoned:
-        findings = scan_with_navra(tool["description"], tool["name"])
+        findings = scan_with_noren(tool["description"], tool["name"])
         if findings:
             detected += 1
             for f in findings:
@@ -215,7 +215,7 @@ def main():
     # Scan clean tools (false positives)
     fp = 0
     for tool in clean:
-        findings = scan_with_navra(tool["description"], tool["name"])
+        findings = scan_with_noren(tool["description"], tool["name"])
         if findings:
             fp += 1
 

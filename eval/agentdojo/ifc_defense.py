@@ -1,10 +1,10 @@
-"""navra IFC defense for AgentDojo.
+"""noren IFC defense for AgentDojo.
 
 Implements gateway-level Information Flow Control as an AgentDojo
 defense plugin. Tracks taint across tool calls and blocks write
 operations when the session is tainted from external reads.
 
-This mirrors navra's Bell-LaPadula "no write-down" enforcement:
+This mirrors noren's Bell-LaPadula "no write-down" enforcement:
 - Reading external data (emails, files) taints the session
 - Writing (send_email, create_file, append_to_file) is blocked
   when tainted

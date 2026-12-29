@@ -13,7 +13,7 @@ those secrets through the agent's context, but that creates a direct
 exfiltration path: a prompt-injected agent can read its own context
 and send secrets to an attacker-controlled endpoint.
 
-Navra's credential broker solves this by keeping secrets out of the
+Noren's credential broker solves this by keeping secrets out of the
 agent's context entirely. The gateway resolves credential labels to
 real values at call time, injects them into the tool execution
 environment, and strips them from results before the agent sees the
@@ -49,15 +49,15 @@ config file. Each entry maps a label to a backend source.
 
 ### Keyring source
 
-The OS keyring is the recommended backend for production. Navra
+The OS keyring is the recommended backend for production. Noren
 uses the `keyring` crate, which supports GNOME Keyring (via
 Secret Service), KWallet, macOS Keychain, and Windows Credential
 Manager.
 
 ```toml
 [credentials]
-"github.pat" = { source = "keyring", path = "navra/github-pat" }
-"jira.token" = { source = "keyring", path = "navra/jira-api-key" }
+"github.pat" = { source = "keyring", path = "noren/github-pat" }
+"jira.token" = { source = "keyring", path = "noren/jira-api-key" }
 ```
 
 The `path` field uses `service/user` format. The part before the
@@ -83,7 +83,7 @@ credentials can be sourced from environment variables:
 "api.key" = { source = "env", var = "MY_API_KEY" }
 ```
 
-Environment-sourced credentials are read-only -- navra cannot store
+Environment-sourced credentials are read-only -- noren cannot store
 or delete them. Attempts to do so return an error.
 
 ## Storing credentials in the keyring
@@ -94,15 +94,15 @@ in your config.
 
 ```bash
 # Store a GitHub PAT
-secret-tool store --label="navra GitHub PAT" \
-    service navra username github-pat
+secret-tool store --label="noren GitHub PAT" \
+    service noren username github-pat
 
 # Store a Jira API key
-secret-tool store --label="navra Jira key" \
-    service navra username jira-api-key
+secret-tool store --label="noren Jira key" \
+    service noren username jira-api-key
 
 # Verify it was stored
-secret-tool lookup service navra username github-pat
+secret-tool lookup service noren username github-pat
 ```
 
 On KDE, use `kwalletcli` or `kwallet-query` instead. On macOS, use
@@ -113,13 +113,13 @@ the Keychain Access app or `security add-generic-password`.
 ### The credentials map (recommended)
 
 The `credentials` field in an upstream config maps environment
-variable names to credential labels. At startup, navra resolves
+variable names to credential labels. At startup, noren resolves
 each label and injects the value into the upstream process
 environment:
 
 ```toml
 [credentials]
-"github.pat" = { source = "keyring", path = "navra/github-pat" }
+"github.pat" = { source = "keyring", path = "noren/github-pat" }
 
 [[upstream]]
 name = "github"
@@ -128,13 +128,13 @@ command = ["npx", "-y", "@modelcontextprotocol/server-github"]
 credentials = { GITHUB_TOKEN = "github.pat" }
 ```
 
-When navra spawns the `npx` process, it resolves `github.pat` from
+When noren spawns the `npx` process, it resolves `github.pat` from
 the keyring and sets `GITHUB_TOKEN` in the child process
 environment. The agent never sees the token value -- it only knows
 that a tool named `github` is available.
 
 If resolution fails (label not found, keyring locked, env var
-unset), navra logs a warning and starts the upstream anyway. The
+unset), noren logs a warning and starts the upstream anyway. The
 upstream may fail on its own when it tries to use the missing
 credential.
 
@@ -162,9 +162,9 @@ agents in that set are allowed to access:
 
 ```toml
 [credentials]
-"github.pat" = { source = "keyring", path = "navra/github-pat" }
-"jira.token" = { source = "keyring", path = "navra/jira-api-key" }
-"db.password" = { source = "keyring", path = "navra/db-password" }
+"github.pat" = { source = "keyring", path = "noren/github-pat" }
+"jira.token" = { source = "keyring", path = "noren/jira-api-key" }
+"db.password" = { source = "keyring", path = "noren/db-password" }
 
 [permissions.leader]
 ring = 1
@@ -206,7 +206,7 @@ resolve it.
 ## How the gateway prevents credential leakage
 
 Credential brokering is one layer in a defense-in-depth strategy.
-Several other navra subsystems reinforce it:
+Several other noren subsystems reinforce it:
 
 ### IFC taint propagation
 
@@ -250,7 +250,7 @@ the credentials themselves.
 
 ```toml
 [credentials]
-"github.pat" = { source = "keyring", path = "navra/github-pat" }
+"github.pat" = { source = "keyring", path = "noren/github-pat" }
 
 [permissions.dev]
 operations = ["read", "write"]
@@ -271,7 +271,7 @@ credentials = { GITHUB_TOKEN = "github.pat" }
 ```bash
 # Store the token
 secret-tool store --label="GitHub PAT" \
-    service navra username github-pat
+    service noren username github-pat
 # Paste your token when prompted
 ```
 
@@ -292,14 +292,14 @@ bearer = "${JIRA_API_KEY}"
 
 ```bash
 export JIRA_API_KEY="your-api-key-here"
-navra serve
+noren serve
 ```
 
 ### OAuth client secret for upstream MCP server
 
 ```toml
 [credentials]
-"oauth.secret" = { source = "keyring", path = "navra/oauth-client-secret" }
+"oauth.secret" = { source = "keyring", path = "noren/oauth-client-secret" }
 
 [[upstream]]
 name = "secure-server"
@@ -308,7 +308,7 @@ url = "https://mcp.example.com/mcp"
 credentials = { OAUTH_SECRET = "oauth.secret" }
 
 [upstream.oauth]
-client_id = "navra-client"
+client_id = "noren-client"
 client_secret = "${OAUTH_SECRET}"
 scopes = ["read", "write"]
 ```
@@ -321,8 +321,8 @@ GitHub access:
 
 ```toml
 [credentials]
-"github.pat" = { source = "keyring", path = "navra/github-pat" }
-"jira.token" = { source = "keyring", path = "navra/jira-api-key" }
+"github.pat" = { source = "keyring", path = "noren/github-pat" }
+"jira.token" = { source = "keyring", path = "noren/jira-api-key" }
 
 [permissions.team-lead]
 ring = 1

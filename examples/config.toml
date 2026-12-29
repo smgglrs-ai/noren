@@ -1,4 +1,4 @@
-# navra configuration example
+# noren configuration example
 #
 # Copy to ~/.config/navra/config.toml and edit.
 # See CONFIG.md for the full reference.
@@ -64,7 +64,7 @@ pii_filter = "standard"
 # ---------------------------------------------------------------------------
 # Agents
 # ---------------------------------------------------------------------------
-# Generate tokens with: navra token generate --name <name> --permissions <set>
+# Generate tokens with: noren token generate --name <name> --permissions <set>
 
 [[agents]]
 name = "claude"

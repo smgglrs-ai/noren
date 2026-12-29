@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-You know navra has two kinds of PII detectors: regex-based filters (fast, good at structured data) and NER models (slower, good at names). Running both on every tool call result gives good coverage, but running a transformer model on every request has a cost: 1-10 milliseconds of CPU time and memory for inference. This chapter covers how the PrivacyRouter coordinates all detectors efficiently.
+You know noren has two kinds of PII detectors: regex-based filters (fast, good at structured data) and NER models (slower, good at names). Running both on every tool call result gives good coverage, but running a transformer model on every request has a cost: 1-10 milliseconds of CPU time and memory for inference. This chapter covers how the PrivacyRouter coordinates all detectors efficiently.
 
 ## Five detectors
 
@@ -44,7 +44,7 @@ The short-circuit threshold defaults to 5. If the regex phase finds 5 or more PI
 
 ## Short-circuit in code
 
-Here is the core logic from `navra-safety/src/privacy_router.rs`:
+Here is the core logic from `noren-safety/src/privacy_router.rs`:
 
 ```rust
 fn scan(&self, content: &str, ctx: &FilterContext) -> Vec<Finding> {
@@ -144,9 +144,9 @@ These metrics let operators answer practical questions: "Is the short-circuit th
 
 ## The design philosophy
 
-The PrivacyRouter embodies a principle that runs through navra's design: *cheap checks first, expensive checks only when needed*.
+The PrivacyRouter embodies a principle that runs through noren's design: *cheap checks first, expensive checks only when needed*.
 
-This same principle applies elsewhere in navra. In the chokepoint pipeline, a simple pause check runs before ACL evaluation. ACL evaluation runs before IFC analysis. Each check is more expensive than the last, and each check can short-circuit the rest.
+This same principle applies elsewhere in noren. In the chokepoint pipeline, a simple pause check runs before ACL evaluation. ACL evaluation runs before IFC analysis. Each check is more expensive than the last, and each check can short-circuit the rest.
 
 The PrivacyRouter applies this principle to content analysis. Regex is cheap. NER is expensive. Run regex first. If regex finds enough, skip NER. The operator sees no difference in the final decision (content is flagged either way), but the system runs faster.
 

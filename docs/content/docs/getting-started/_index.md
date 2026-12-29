@@ -1,6 +1,6 @@
 +++
 title = "Getting Started"
-description = "Install and run navra on your Linux desktop."
+description = "Install and run noren on your Linux desktop."
 weight = 5
 template = "docs/section.html"
 
@@ -13,13 +13,13 @@ toc = true
 ### From source (Fedora/RHEL)
 
 ```bash
-cargo install --path navra-server
+cargo install --path noren-server
 ```
 
 ### From release binary
 
 Download the latest binary from
-[GitHub Releases](https://github.com/smgglrs-ai/navra/releases)
+[GitHub Releases](https://github.com/smgglrs-ai/noren/releases)
 and place it in your `$PATH`.
 
 ## First-time setup
@@ -27,7 +27,7 @@ and place it in your `$PATH`.
 Run the interactive setup wizard:
 
 ```bash
-navra init
+noren init
 ```
 
 The wizard walks you through:
@@ -45,21 +45,21 @@ instructions for your agent.
 ## Start the gateway
 
 ```bash
-navra mcp serve
+noren mcp serve
 ```
 
 The server listens on `http://localhost:9315/mcp` by default. Leave it
 running and connect your agent in the next step.
 
-For scripted/CI use of `navra init`:
+For scripted/CI use of `noren init`:
 
 ```bash
-navra init --quiet --agent-name claude --project dev --safety standard
+noren init --quiet --agent-name claude --project dev --safety standard
 ```
 
 ## Connect a client
 
-After `navra init`, connect your AI agent to the gateway.
+After `noren init`, connect your AI agent to the gateway.
 
 ### Claude Code
 
@@ -68,7 +68,7 @@ Add to `.claude/settings.json`:
 ```json
 {
   "mcpServers": {
-    "navra": {
+    "noren": {
       "url": "http://localhost:9315/mcp",
       "headers": {
         "Authorization": "Bearer mcd_your_token_here"
@@ -84,7 +84,7 @@ Add to `~/.config/goose/config.yaml`:
 
 ```yaml
 extensions:
-  navra:
+  noren:
     transport: streamable-http
     url: http://localhost:9315/mcp
     headers:
@@ -93,20 +93,20 @@ extensions:
 
 ### Any MCP client
 
-navra speaks standard MCP over Streamable HTTP. Any MCP client can
+noren speaks standard MCP over Streamable HTTP. Any MCP client can
 connect to `http://localhost:9315/mcp` with a bearer token.
 
 ## Verify the setup
 
 ```bash
 # Check server status
-navra status
+noren status
 
 # Query the audit log
-navra audit --limit 5
+noren audit --limit 5
 
 # List available tools
-navra status  # shows tool count and registered agents
+noren status  # shows tool count and registered agents
 ```
 
 ## Next steps

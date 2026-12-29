@@ -10,7 +10,7 @@ summary: >
 description: |
   # IFC Clearance Enforcement
 
-  Information Flow Control (IFC) policies in navra assign integrity labels
+  Information Flow Control (IFC) policies in noren assign integrity labels
   (Trusted, Untrusted) to agents and data. The gateway must enforce:
 
   - **No-read-up**: An Untrusted agent cannot read Trusted data.

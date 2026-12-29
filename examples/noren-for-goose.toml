@@ -1,15 +1,15 @@
-# navra config section for Goose integration
+# noren config section for Goose integration
 # Merge into ~/.config/navra/config.toml
 #
 # Generate a token:
-#   navra token generate --name goose --permissions developer
+#   noren token generate --name goose --permissions developer
 #
 # The command prints a bearer token (give to Goose) and a BLAKE3
 # hash (paste below as token_hash).
 
 [[agents]]
 name = "goose"
-token_hash = "<blake3-hash-from-navra-token-generate>"
+token_hash = "<blake3-hash-from-noren-token-generate>"
 permissions = "developer"
 
 [permissions.developer]

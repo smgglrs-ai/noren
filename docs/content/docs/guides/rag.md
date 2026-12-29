@@ -8,7 +8,7 @@ template = "docs/page.html"
 toc = true
 +++
 
-navra includes a built-in RAG pipeline through the `navra-rag` crate.
+noren includes a built-in RAG pipeline through the `noren-rag` crate.
 It combines FTS5 full-text search with sqlite-vec vector similarity,
 fuses results with Reciprocal Rank Fusion (RRF), reranks with an
 optional ONNX cross-encoder, and gates low-confidence results. All
@@ -142,7 +142,7 @@ score.
 
 After the initial vector search retrieves approximate nearest neighbors,
 an optional cross-encoder scores each (query, candidate) pair for
-fine-grained relevance. navra uses ONNX models (e.g.,
+fine-grained relevance. noren uses ONNX models (e.g.,
 `cross-encoder/ms-marco-MiniLM-L-6-v2`) loaded at startup.
 
 The reranker:
@@ -246,7 +246,7 @@ The RAG module exposes four MCP tools:
 | `rag_similar` | Find documents similar to a given document |
 | `rag_status` | Show index statistics |
 
-All tools respect navra's permission system. `rag_index` requires
+All tools respect noren's permission system. `rag_index` requires
 `read` permission on the file path. `rag_query` requires the `search`
 operation.
 

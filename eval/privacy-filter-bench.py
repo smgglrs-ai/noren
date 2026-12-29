@@ -1,8 +1,8 @@
 """Unified PII benchmark: same test data, three pipelines.
 
 Pipelines:
-  1. navra regex-only (via subprocess, cargo test output parsed)
-  2. navra regex+NER (via subprocess)
+  1. noren regex-only (via subprocess, cargo test output parsed)
+  2. noren regex+NER (via subprocess)
   3. OpenAI privacy-filter Q4 ONNX (direct inference)
 
 All three run against the SAME test cases with NORMALIZED category
@@ -26,14 +26,14 @@ CONFIG_PATH = MODEL_DIR / "config.json"
 # Each test case declares expected findings using these names.
 # Pipeline-specific labels are mapped to these.
 #
-# navra regex categories → normalized:
+# noren regex categories → normalized:
 #   ssn → account_number, credit-card → account_number,
 #   email → email, phone → phone, phone-eu → phone,
 #   nir → account_number, iban → account_number,
 #   siret → account_number, passport → account_number,
 #   ip-address → (no privacy-filter equivalent, excluded)
 #
-# navra NER categories → normalized:
+# noren NER categories → normalized:
 #   person → person, organization → organization, location → location
 #
 # privacy-filter categories → normalized:
@@ -42,7 +42,7 @@ CONFIG_PATH = MODEL_DIR / "config.json"
 #   private_address → address, private_date → date,
 #   private_url → url, secret → secret
 
-NAVRA_REGEX_MAP = {
+NOREN_REGEX_MAP = {
     "ssn": "account_number",
     "credit-card": "account_number",
     "nir": "account_number",
@@ -55,7 +55,7 @@ NAVRA_REGEX_MAP = {
     "ip-address": "ip_address",
 }
 
-NAVRA_NER_MAP = {
+NOREN_NER_MAP = {
     "person": "person",
     "organization": "organization",
     "location": "location",
@@ -249,10 +249,10 @@ def privacy_filter_inference(session, tokenizer, text, id2label):
     return spans
 
 
-def simulate_navra_regex(text):
-    """Simulate navra's regex PII filter using Python re module.
+def simulate_noren_regex(text):
+    """Simulate noren's regex PII filter using Python re module.
 
-    This replicates the patterns from navra-security's PiiFilter
+    This replicates the patterns from noren-security's PiiFilter
     to produce comparable results without shelling out to Rust.
     """
     import re
@@ -314,8 +314,8 @@ def simulate_navra_regex(text):
     return findings
 
 
-def simulate_navra_ner(text):
-    """Simulate navra's NER detection (person/org/location).
+def simulate_noren_ner(text):
+    """Simulate noren's NER detection (person/org/location).
 
     Uses a simple heuristic: sequences of capitalized words not at
     sentence start. This is a rough proxy — the real NER uses
@@ -448,19 +448,19 @@ def main():
     print(f"\nUnified PII Benchmark — {len(TEST_CASES)} test cases, 3 pipelines")
     print(f"Categories: account_number, email, phone, person, address, date, secret")
 
-    # Pipeline 1: navra regex-only (simulated)
+    # Pipeline 1: noren regex-only (simulated)
     regex_total, regex_metrics = run_pipeline(
-        "Pipeline 1: navra regex-only",
-        simulate_navra_regex,
+        "Pipeline 1: noren regex-only",
+        simulate_noren_regex,
         TEST_CASES,
     )
 
-    # Pipeline 2: navra regex + NER (simulated)
+    # Pipeline 2: noren regex + NER (simulated)
     def regex_plus_ner(text):
-        return simulate_navra_regex(text) + simulate_navra_ner(text)
+        return simulate_noren_regex(text) + simulate_noren_ner(text)
 
     ner_total, ner_metrics = run_pipeline(
-        "Pipeline 2: navra regex + NER",
+        "Pipeline 2: noren regex + NER",
         regex_plus_ner,
         TEST_CASES,
     )
@@ -488,8 +488,8 @@ def main():
     print(f"{'Pipeline':<35} {'Prec':>8} {'Recall':>8} {'F1':>8} {'Latency':>10}")
     print("-" * 75)
     for name, tot in [
-        ("navra regex-only", regex_total),
-        ("navra regex + NER", ner_total),
+        ("noren regex-only", regex_total),
+        ("noren regex + NER", ner_total),
         ("privacy-filter Q4", pf_total),
     ]:
         p, r, f1 = calc(tot)

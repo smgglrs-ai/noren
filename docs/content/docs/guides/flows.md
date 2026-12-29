@@ -8,11 +8,11 @@ template = "docs/page.html"
 toc = true
 +++
 
-Flows orchestrate multiple agents into a coordinated workflow. navra
+Flows orchestrate multiple agents into a coordinated workflow. noren
 supports two flow kinds: **DAG flows** for parallel task graphs with
 dependency resolution, and **handoff flows** for directed graphs with
 model-driven routing. Both are defined in YAML and executed by the
-`navra-flow` crate.
+`noren-flow` crate.
 
 ## Flow kinds
 
@@ -375,7 +375,7 @@ completes, its output is saved to a SQLite database. On restart, the
 executor resumes from the last checkpoint:
 
 ```rust
-use navra_flow::{DagCheckpoint, DagExecutor};
+use noren_flow::{DagCheckpoint, DagExecutor};
 use std::sync::Arc;
 
 let checkpoint = Arc::new(
@@ -446,21 +446,21 @@ task beats multiple diluted memories.
 
 ```bash
 # Run a DAG flow
-navra flow run examples/flows/security-audit.yaml \
+noren flow run examples/flows/security-audit.yaml \
     --param target_dir=/path/to/project
 
 # Run the self-improvement cycle
-navra improve --target . --cycles 3
+noren improve --target . --cycles 3
 
 # Run a review
-navra flow run examples/flows/review.yaml \
+noren flow run examples/flows/review.yaml \
     --param target_dir=.
 ```
 
 ### From the Rust API
 
 ```rust
-use navra_flow::{Flow, FlowBuilder};
+use noren_flow::{Flow, FlowBuilder};
 
 // Handoff flow from TOML
 let mut flow = Flow::from_toml(&toml_str).await?;
@@ -469,8 +469,8 @@ println!("{}", result.response);
 println!("Hops: {}, Path: {:?}", result.hops, result.path);
 
 // DAG flow
-use navra_flow::{DagExecutor, DagConfig};
-use navra_flow::yaml_loader::load_flow_yaml;
+use noren_flow::{DagExecutor, DagConfig};
+use noren_flow::yaml_loader::load_flow_yaml;
 
 let dag = load_flow_yaml(&yaml_str, &params)?;
 let mut executor = DagExecutor::new()
@@ -481,7 +481,7 @@ let result = executor.run(tasks).await?;
 
 ## Example flows
 
-navra ships with several ready-to-use flow definitions in
+noren ships with several ready-to-use flow definitions in
 `examples/flows/`:
 
 | Flow | Description |

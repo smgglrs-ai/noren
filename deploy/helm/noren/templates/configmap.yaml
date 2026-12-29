@@ -6,25 +6,25 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "navra.fullname" . }}
+  name: {{ include "noren.fullname" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 data:
   config.toml: |
     [server]
     tcp = "{{ .Values.server.tcp | default "0.0.0.0:9315" }}"
     kubernetes_namespace = "{{ .Release.Namespace }}"
-    kubernetes_gateway_service = "{{ include "navra.fullname" . }}"
-    kubernetes_gateway_port = {{ include "navra.gatewayPort" . }}
+    kubernetes_gateway_service = "{{ include "noren.fullname" . }}"
+    kubernetes_gateway_port = {{ include "noren.gatewayPort" . }}
     {{- if .Values.warmPool.enabled }}
-    kubernetes_warm_pool = "{{ include "navra.warmPoolName" . }}"
+    kubernetes_warm_pool = "{{ include "noren.warmPoolName" . }}"
     {{- end }}
     cluster_role = "auto"
-    cluster_statefulset = "{{ include "navra.fullname" . }}"
-    agent_image = "{{ include "navra.agentImage" . }}"
+    cluster_statefulset = "{{ include "noren.fullname" . }}"
+    agent_image = "{{ include "noren.agentImage" . }}"
     {{- if .Values.tls.enabled }}
     {{- if eq .Values.tls.source "spire" }}
-    # SPIRE SVIDs via the SPIFFE Helper sidecar (rotating; navra
+    # SPIRE SVIDs via the SPIFFE Helper sidecar (rotating; noren
     # hot-reloads). Client CA = the helper-written SPIRE bundle.
     tls_cert_path = "/svid/tls.crt"
     tls_key_path = "/svid/tls.key"

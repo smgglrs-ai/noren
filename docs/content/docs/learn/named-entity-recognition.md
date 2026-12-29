@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-You know that regex-based PII detection catches structured patterns -- SSNs, credit cards, email addresses -- quickly and reliably. But regex cannot catch names. "Alice Johnson" looks like any other pair of words to a regex engine. This chapter covers how navra uses machine learning to detect names and other unstructured PII.
+You know that regex-based PII detection catches structured patterns -- SSNs, credit cards, email addresses -- quickly and reliably. But regex cannot catch names. "Alice Johnson" looks like any other pair of words to a regex engine. This chapter covers how noren uses machine learning to detect names and other unstructured PII.
 
 ## The problem: names are not patterns
 
@@ -56,7 +56,7 @@ The B/I distinction matters for multi-word entities. Without it, "Alice Johnson 
 
 ## The transformer model
 
-navra's NER filter uses a transformer model exported to ONNX format. Transformers are the architecture behind GPT, BERT, and modern language models. For NER, a small transformer (tens of megabytes, not gigabytes) is sufficient.
+noren's NER filter uses a transformer model exported to ONNX format. Transformers are the architecture behind GPT, BERT, and modern language models. For NER, a small transformer (tens of megabytes, not gigabytes) is sufficient.
 
 The model processes text in three steps:
 
@@ -68,13 +68,13 @@ The model processes text in three steps:
 
 ## Why ONNX
 
-ONNX (Open Neural Network Exchange) is a format for exporting trained models from frameworks like PyTorch or TensorFlow into a portable, framework-independent representation. navra uses the `ort` crate to run ONNX models directly, without requiring Python or a separate inference server.
+ONNX (Open Neural Network Exchange) is a format for exporting trained models from frameworks like PyTorch or TensorFlow into a portable, framework-independent representation. noren uses the `ort` crate to run ONNX models directly, without requiring Python or a separate inference server.
 
-This matters for deployment. navra is a single Rust binary. It does not require a Python runtime, a model server, or a GPU. The NER model runs on CPU using ONNX Runtime's optimized inference engine. On a modern CPU, inference takes 1-10 milliseconds per text block, depending on length.
+This matters for deployment. noren is a single Rust binary. It does not require a Python runtime, a model server, or a GPU. The NER model runs on CPU using ONNX Runtime's optimized inference engine. On a modern CPU, inference takes 1-10 milliseconds per text block, depending on length.
 
-## navra's NerFilter
+## noren's NerFilter
 
-The `NerFilter` in `navra-safety` wraps the ONNX model with navra's `ContentFilter` interface:
+The `NerFilter` in `noren-safety` wraps the ONNX model with noren's `ContentFilter` interface:
 
 1. Receive content text from the pipeline.
 2. Tokenize the text using the model's tokenizer.
@@ -82,7 +82,7 @@ The `NerFilter` in `navra-safety` wraps the ONNX model with navra's `ContentFilt
 4. Group consecutive B-/I- tokens into entity spans.
 5. Return findings with the entity category (person, organization, location), byte positions, and confidence scores.
 
-The filter only runs when the `onnx` feature is enabled and the model file is present. If ONNX Runtime is not installed or the model is missing, the filter is skipped gracefully -- navra logs a warning and continues with regex-only detection.
+The filter only runs when the `onnx` feature is enabled and the model file is present. If ONNX Runtime is not installed or the model is missing, the filter is skipped gracefully -- noren logs a warning and continues with regex-only detection.
 
 ## NER vs. regex: tradeoffs
 
@@ -103,7 +103,7 @@ The two detectors complement each other. Regex catches what NER misses (structur
 
 The ONNX model outputs a probability distribution over BIO labels for each token. The highest probability becomes the label, and its value becomes the confidence score. A confidence of 0.99 means the model is very sure; 0.55 means it is barely above chance.
 
-navra uses confidence scores in two ways:
+noren uses confidence scores in two ways:
 
 **Filtering low-confidence findings.** The NerFilter has a configurable minimum confidence threshold. Findings below the threshold are discarded. This reduces false positives from ambiguous tokens ("Rose" as a name vs. a flower, "Chase" as a name vs. a bank vs. a verb).
 
@@ -119,7 +119,7 @@ NER models have real limitations:
 
 **Ambiguity.** "Washington" could be a person (George Washington), a location (Washington, D.C.), or an organization (the Washington Post). The model uses context to disambiguate, but context is not always sufficient.
 
-**Adversarial robustness.** An attacker who knows the model exists can craft inputs to evade detection. Inserting zero-width unicode characters between letters ("J​ohn S​mith") might split the token in a way that prevents the model from recognizing the name. navra's regex filters catch some of these evasion techniques, but not all.
+**Adversarial robustness.** An attacker who knows the model exists can craft inputs to evade detection. Inserting zero-width unicode characters between letters ("J​ohn S​mith") might split the token in a way that prevents the model from recognizing the name. noren's regex filters catch some of these evasion techniques, but not all.
 
 **Single-token names.** Very short names ("Li," "Wu," "Kim") are hard for the model to distinguish from common words. The model's confidence score is typically lower for these, which means the PrivacyRouter may not flag them depending on the configured threshold.
 
@@ -127,16 +127,16 @@ NER models have real limitations:
 
 ## Graceful degradation
 
-navra is designed to work with or without NER. If ONNX Runtime is not installed (the `onnx` feature is not compiled in, or the shared library is missing), NER is silently disabled. The PiiFilter (regex) still runs. The operator sees a log message at startup:
+noren is designed to work with or without NER. If ONNX Runtime is not installed (the `onnx` feature is not compiled in, or the shared library is missing), NER is silently disabled. The PiiFilter (regex) still runs. The operator sees a log message at startup:
 
 ```
-WARN navra_safety: NER model not available, falling back to regex-only PII detection
+WARN noren_safety: NER model not available, falling back to regex-only PII detection
 ```
 
-This is important for deployment flexibility. A developer running navra on a laptop may not have ONNX Runtime. A production deployment on a server can install it for better detection. navra adapts to the environment rather than requiring a specific dependency stack.
+This is important for deployment flexibility. A developer running noren on a laptop may not have ONNX Runtime. A production deployment on a server can install it for better detection. noren adapts to the environment rather than requiring a specific dependency stack.
 
 The same applies to the privacy classification model. Each ONNX-based detector is independently optional. The PrivacyRouter checks which detectors were successfully initialized and routes content accordingly.
 
 ## What's next
 
-navra does not run regex and NER as independent, uncoordinated checks. The PrivacyRouter coordinates five different detectors, routes content to the appropriate ones, and short-circuits expensive detectors when cheap ones have found enough. That coordination logic is the subject of the next chapter.
+noren does not run regex and NER as independent, uncoordinated checks. The PrivacyRouter coordinates five different detectors, routes content to the appropriate ones, and short-circuits expensive detectors when cheap ones have found enough. That coordination logic is the subject of the next chapter.

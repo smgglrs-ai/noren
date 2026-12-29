@@ -7,7 +7,7 @@ template = "docs/page.html"
 toc = true
 +++
 
-navra includes a model inference server that manages multiple model
+noren includes a model inference server that manages multiple model
 backends behind an OpenAI-compatible HTTP API. It can run standalone
 or embedded in the gateway process.
 
@@ -15,14 +15,14 @@ or embedded in the gateway process.
 
 ### Embedded (default)
 
-When `model_server` is not set in `config.toml`, navra loads models
+When `model_server` is not set in `config.toml`, noren loads models
 directly into the gateway process. ONNX models (embedding,
 classification) run in-process. Chat and generate models use the
 configured runtime:
 
-- `runtime = "embedded"` — llama.cpp linked into navra itself (no
+- `runtime = "embedded"` — llama.cpp linked into noren itself (no
   external process). Models load on first request and are managed
-  in an LRU pool. GPU offloading is automatic: navra probes VRAM
+  in an LRU pool. GPU offloading is automatic: noren probes VRAM
   and offloads all layers when sufficient, falls back to CPU otherwise.
 - `runtime = "direct"` — spawns `llama-server` as a child process.
 - `runtime = "auto"` — picks the best available (embedded if built
@@ -44,11 +44,11 @@ When omitted, a random port is auto-selected.
 models, the embedded runtime loads each model on demand. If memory is
 constrained, the least-recently-used model is evicted to free RAM/VRAM.
 
-### navra run
+### noren run
 
-`navra run -m <model>` also supports embedded mode. When the model name
+`noren run -m <model>` also supports embedded mode. When the model name
 matches a GGUF blob in Ollama's local store (`~/.ollama/models/` or
-`$OLLAMA_MODELS`), navra loads it in-process via llama.cpp — no running
+`$OLLAMA_MODELS`), noren loads it in-process via llama.cpp — no running
 Ollama server or `[models.*]` config section required. GPU offloading
 is automatic.
 
@@ -57,13 +57,13 @@ is automatic.
 ollama pull gemma4:26b
 
 # Run with embedded mode (Ollama server not needed)
-navra run -m gemma4:26b "Summarise the latest reports"
+noren run -m gemma4:26b "Summarise the latest reports"
 
 # Force Ollama API instead
-navra run -m gemma4:26b --no-embedded "Summarise the latest reports"
+noren run -m gemma4:26b --no-embedded "Summarise the latest reports"
 ```
 
-If the blob is not found locally or navra was built without the
+If the blob is not found locally or noren was built without the
 `embedded` feature, it falls back to the Ollama HTTP API.
 
 ### Standalone
@@ -71,7 +71,7 @@ If the blob is not found locally or navra was built without the
 Run the model server as a separate process:
 
 ```bash
-navra model serve --bind 127.0.0.1:9316
+noren model serve --bind 127.0.0.1:9316
 ```
 
 Then point the gateway at it:
@@ -89,7 +89,7 @@ Use `--auto` to detect GPUs, NPUs, and system RAM, then propose a
 resource allocation:
 
 ```bash
-navra model serve --auto
+noren model serve --auto
 ```
 
 Output:
@@ -107,12 +107,12 @@ Proposed allocation:
 Set an explicit VRAM budget:
 
 ```bash
-navra model serve --budget 24GB
+noren model serve --budget 24GB
 ```
 
 ## Hardware detection
 
-navra detects hardware without vendor-specific libraries:
+noren detects hardware without vendor-specific libraries:
 
 | Hardware | Detection method |
 |----------|-----------------|
@@ -138,24 +138,24 @@ the model) and **isolation** (how the engine is launched).
 | llama.cpp | `llama-server` | GGUF | No (CPU or GPU) |
 | vLLM | `vllm serve` | safetensors, GGUF, AWQ, GPTQ | Yes |
 
-The **embedded** engine links llama.cpp statically into navra itself —
+The **embedded** engine links llama.cpp statically into noren itself —
 no external binary needed. Set `runtime = "embedded"` in the model
 config, or let auto-detection fall back to it when no external runtime
-is found. Requires navra built with `--features embedded` (included in
+is found. Requires noren built with `--features embedded` (included in
 prebuilt release binaries).
 
 ### Isolation modes
 
 | Mode | Description | Security |
 |------|-------------|----------|
-| `embedded` | In-process (statically linked llama.cpp) | None (shares navra process) |
+| `embedded` | In-process (statically linked llama.cpp) | None (shares noren process) |
 | `direct` | Child process, no isolation | None |
 | `podman` | Rootless container with `--network=none`, `--no-new-privileges`, read-only model mount | Strong |
 | `openshell` | Delegate to OpenShell compute driver via gRPC (libkrun microVM) | Strongest |
 
 ### Auto-detection
 
-When `runtime = "auto"` (the default for served models), navra picks
+When `runtime = "auto"` (the default for served models), noren picks
 the best available combination:
 
 1. OpenShell (if gateway socket exists)
@@ -202,17 +202,17 @@ ollama://granite3.3:8b@sha256:abc123...
 
 ```bash
 # Pull from the built-in registry
-navra model pull guardian-hap
+noren model pull guardian-hap
 
 # Pull by hub URI
-navra model pull ollama://granite3.3:8b
-navra model pull hf://ibm-granite/granite-3.3-8b-instruct-GGUF
+noren model pull ollama://granite3.3:8b
+noren model pull hf://ibm-granite/granite-3.3-8b-instruct-GGUF
 
 # List cached models
-navra model list
+noren model list
 
 # Show available registry models
-navra model available
+noren model available
 ```
 
 Pulled models are cached in `~/.local/share/navra/models/`. Each
@@ -315,7 +315,7 @@ When running the standalone server, settings come from the config file
 passed via `--config` or from CLI flags:
 
 ```bash
-navra model serve \
+noren model serve \
   --config ~/.config/navra/config.toml \
   --bind 127.0.0.1:9316 \
   --budget 24GB

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build navra (ORT auto-bundled via download-binaries feature)
+description: Build noren (ORT auto-bundled via download-binaries feature)
 ---
 
 Build the project. ONNX Runtime is bundled automatically.

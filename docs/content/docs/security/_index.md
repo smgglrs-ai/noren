@@ -20,7 +20,7 @@ Claude Code) can authenticate using `ANTHROPIC_API_KEY`, which the
 SDK sends as `x-api-key`. When both headers are present,
 `Authorization` takes precedence.
 
-Token hashes are generated with `navra token generate` and stored
+Token hashes are generated with `noren token generate` and stored
 in `config.toml` — the plaintext token is never persisted.
 
 ### Model proxy auth flow
@@ -59,7 +59,7 @@ parent's signature, and the kernel verifies the full chain.
 
 ## Information Flow Control
 
-navra enforces a 2×4 product lattice:
+noren enforces a 2×4 product lattice:
 
 - **Confidentiality**: Public < Sensitive < Pii < Secret
 - **Integrity**: Trusted < Untrusted
@@ -111,7 +111,7 @@ ONNX inference is skipped.
 ## Audit Blackbox
 
 The blackbox is a gateway-level flight recorder. It captures every
-tool call at the MCP chokepoint with no opt-in — if navra runs,
+tool call at the MCP chokepoint with no opt-in — if noren runs,
 it records.
 
 ### What is recorded
@@ -132,23 +132,23 @@ the previous entry. Tampering with any entry breaks the chain from
 that point forward. Verify integrity at any time:
 
 ```bash
-navra audit --verify
+noren audit --verify
 ```
 
 ### Querying the audit log
 
 ```bash
 # Last 20 entries (tabular summary)
-navra audit
+noren audit
 
 # Full detail with args/result
-navra audit --detail --limit 50
+noren audit --detail --limit 50
 
 # Filter by agent and tool
-navra audit --agent claude --tool file_read
+noren audit --agent claude --tool file_read
 
 # Reconstruct a session timeline
-navra audit --detail --agent my-agent
+noren audit --detail --agent my-agent
 ```
 
 ### Storage and retention
@@ -273,7 +273,7 @@ Findings are aggregated into three verdicts:
 
 ### Manifest verification
 
-navra extends MCP with Ed25519 tool manifest signing. Each upstream
+noren extends MCP with Ed25519 tool manifest signing. Each upstream
 server's tool list is hashed and signed. On subsequent connections,
 the scanner verifies the signature against a TOFU (trust-on-first-use)
 key store. A key change triggers a `KeyChanged` alert.
@@ -297,7 +297,7 @@ grant). Two action dispatch versions exist, selected with
   both versions.
 
 `Action::"upstream_discover"` is dispatched where upstream discovery
-results are accepted for registration (principal `navra-gateway`),
+results are accepted for registration (principal `noren-gateway`),
 with `context.manifest_signed` and `context.trust_on_first_use` — a
 policy can therefore refuse unsigned upstreams entirely.
 

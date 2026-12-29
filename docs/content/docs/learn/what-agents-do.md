@@ -132,9 +132,9 @@ But during its work, the agent also read your `.env` file (to understand the dat
 
 Nothing malicious happened. No one hacked anything. The agent did exactly what a competent developer would do — read the config file to understand the setup. The problem is that "exactly what a competent developer would do" includes reading sensitive data, and unlike a human developer, the agent has no judgment about what to do with it afterward.
 
-## Why this matters for navra
+## Why this matters for noren
 
-navra sits between the agent and the tools. Every tool call in the examples above — `file_read`, `file_write`, `exec`, `git_commit` — passes through navra before reaching the MCP server that executes it. navra can:
+noren sits between the agent and the tools. Every tool call in the examples above — `file_read`, `file_write`, `exec`, `git_commit` — passes through noren before reaching the MCP server that executes it. noren can:
 
 - Check whether the agent is allowed to call that tool
 - Check whether the agent is allowed to access that path

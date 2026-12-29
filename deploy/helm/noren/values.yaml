@@ -1,9 +1,9 @@
-# navra gateway Helm chart values.
+# noren gateway Helm chart values.
 #
 # Multiple deployments: every resource is release-scoped (the
 # release name prefixes all names, the release namespace hosts
-# them), so `helm install staging ... -n navra-staging` and
-# `helm install prod ... -n navra-prod` coexist in one cluster.
+# them), so `helm install staging ... -n noren-staging` and
+# `helm install prod ... -n noren-prod` coexist in one cluster.
 # Each deployment is an independent trust domain — its own root
 # identity (delegated tokens do not verify across deployments),
 # teams, sessions, and warm pool. Separate namespaces are the
@@ -31,7 +31,7 @@ replicas: 2
 
 image:
   registry: ""
-  repository: ghcr.io/smgglrs-ai/navra-server
+  repository: ghcr.io/smgglrs-ai/noren-server
   # Pinned to the chart appVersion by default ("" = use
   # .Chart.AppVersion). Set to "latest" for development only — the
   # tag is mutable and CI re-pushes it, so a pinned release tag is
@@ -75,7 +75,7 @@ identity:
 # - spire: X509-SVIDs from the cluster's Zero Trust Workload
 #   Identity Manager (Red Hat's SPIRE operator, cluster-scoped).
 #   A SPIFFE Helper sidecar writes the rotating SVID + trust bundle
-#   to a shared volume; navra hot-reloads them (SVIDs rotate
+#   to a shared volume; noren hot-reloads them (SVIDs rotate
 #   hourly). Worker replicas present their own SVIDs to the
 #   coordinator (mutual TLS); agents keep delegated-token auth.
 #   Requires ZTWIM installed with the same trust domain.
@@ -86,7 +86,7 @@ tls:
   enabled: true
   source: internal
   # Strict client-certificate verification on the TCP listener
-  # (NAVRA_TLS_REQUIRE_CLIENT_CERT). Requires source=spire's
+  # (NOREN_TLS_REQUIRE_CLIENT_CERT). Requires source=spire's
   # trust bundle as the client CA. Default false: warm-pool agent
   # pods authenticate with delegated capability tokens and present
   # no client certificate, so requiring one would break the task
@@ -142,7 +142,7 @@ warmPool:
   replicas: 2
   image:
     registry: ""
-    repository: ghcr.io/smgglrs-ai/navra-agent
+    repository: ghcr.io/smgglrs-ai/noren-agent
     # Pinned to the chart appVersion by default ("" = use
     # .Chart.AppVersion); "latest" is a development override only.
     tag: ""

@@ -1,6 +1,6 @@
 +++
 title = "OpenAPI Bridge"
-description = "Expose any REST API as MCP tools by pointing navra at an OpenAPI spec."
+description = "Expose any REST API as MCP tools by pointing noren at an OpenAPI spec."
 weight = 30
 template = "docs/page.html"
 
@@ -8,19 +8,19 @@ template = "docs/page.html"
 toc = true
 +++
 
-The OpenAPI bridge (`navra-openapi`) converts an OpenAPI 3.x
-specification into MCP tools automatically. Point navra at a spec
+The OpenAPI bridge (`noren-openapi`) converts an OpenAPI 3.x
+specification into MCP tools automatically. Point noren at a spec
 URL or file, and every operation with an `operationId` becomes a
 callable tool -- with typed parameters, method annotations, and
 authentication handled transparently.
 
 ## How it works
 
-1. navra fetches the OpenAPI spec (JSON or YAML, local or remote)
+1. noren fetches the OpenAPI spec (JSON or YAML, local or remote)
 2. Each operation with an `operationId` becomes an MCP tool
 3. Path/query parameters and request bodies become tool input properties
 4. HTTP method determines tool annotations (read-only, destructive, idempotent)
-5. When an agent calls the tool, navra builds the HTTP request and returns the response
+5. When an agent calls the tool, noren builds the HTTP request and returns the response
 
 Tool names are prefixed with the upstream name and sanitized:
 `operationId: listPets` on upstream `petstore` becomes tool
@@ -36,7 +36,7 @@ name = "petstore"
 openapi = "https://petstore.example.com/v1/openapi.json"
 
 # Or a local file:
-# openapi = "/etc/navra/specs/petstore.json"
+# openapi = "/etc/noren/specs/petstore.json"
 ```
 
 ### Authentication
@@ -57,7 +57,7 @@ bearer = "ghp_your_token_here"
 ```toml
 [[upstream]]
 name = "weather"
-openapi = "/etc/navra/specs/weather.json"
+openapi = "/etc/noren/specs/weather.json"
 
 [upstream.auth.api_key]
 name = "X-API-Key"
@@ -70,7 +70,7 @@ location = "header"   # or "query"
 ```toml
 [[upstream]]
 name = "internal"
-openapi = "/etc/navra/specs/internal.json"
+openapi = "/etc/noren/specs/internal.json"
 
 [upstream.auth.basic]
 username = "admin"
@@ -79,7 +79,7 @@ password = "secret"
 
 #### OAuth 2.0
 
-navra supports OAuth 2.0 Authorization Code (with PKCE) and Client
+noren supports OAuth 2.0 Authorization Code (with PKCE) and Client
 Credentials flows. Tokens are cached, automatically refreshed on
 expiry, and retried on 401/403.
 
@@ -89,7 +89,7 @@ name = "crm"
 openapi = "https://crm.example.com/openapi.json"
 
 [upstream.auth.oauth]
-client_id = "navra-client"
+client_id = "noren-client"
 client_secret = "your-secret"
 token_endpoint = "https://auth.example.com/token"
 authorization_endpoint = "https://auth.example.com/authorize"
@@ -97,7 +97,7 @@ scopes = ["read", "write"]
 flow = "client_credentials"   # or "authorization_code"
 ```
 
-For the authorization code flow, navra starts a local callback server
+For the authorization code flow, noren starts a local callback server
 on an ephemeral port and prints the authorization URL. Open it in your
 browser to complete the flow.
 
@@ -106,7 +106,7 @@ browser to complete the flow.
 ```toml
 [[upstream]]
 name = "slow-api"
-openapi = "/etc/navra/specs/slow.json"
+openapi = "/etc/noren/specs/slow.json"
 request_timeout_secs = 120
 max_response_bytes = 524288   # 512 KiB
 ```
@@ -147,7 +147,7 @@ agents.
 
 ## Tool annotations
 
-navra automatically sets MCP tool annotations based on the HTTP method:
+noren automatically sets MCP tool annotations based on the HTTP method:
 
 | Method | read_only | destructive | idempotent | open_world |
 |--------|-----------|-------------|------------|------------|
@@ -162,8 +162,8 @@ need approval.
 
 ## Security scanning
 
-Before tools are exposed to agents, navra can scan them for malicious
-patterns using the tool scanner from `navra-auth`. Call `scan_tools()`
+Before tools are exposed to agents, noren can scan them for malicious
+patterns using the tool scanner from `noren-auth`. Call `scan_tools()`
 on the module to:
 
 - **Block** tools flagged as malicious (e.g., tool descriptions
@@ -204,9 +204,9 @@ The bridge requires:
 Parameter references (`$ref` to `#/components/parameters/...`) are
 resolved automatically.
 
-## Combining with navra security
+## Combining with noren security
 
-OpenAPI tools go through the same security pipeline as all navra tools:
+OpenAPI tools go through the same security pipeline as all noren tools:
 
 - **Path ACLs**: restrict which URLs agents can access
 - **IFC labels**: data confidentiality propagates through tool chains
@@ -215,4 +215,4 @@ OpenAPI tools go through the same security pipeline as all navra tools:
 
 The `tool_operations()` method classifies each tool as `Read` or
 `Write` based on its HTTP method. This classification feeds into
-navra's permission engine for fine-grained access control.
+noren's permission engine for fine-grained access control.

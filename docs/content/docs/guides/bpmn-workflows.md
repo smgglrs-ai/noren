@@ -7,22 +7,22 @@ template = "docs/page.html"
 toc = true
 +++
 
-navra can import BPMN 2.0 process definitions and execute them as
+noren can import BPMN 2.0 process definitions and execute them as
 multi-agent workflows. Business analysts design processes in standard
-BPMN editors; navra compiles them to its DAG execution engine with
+BPMN editors; noren compiles them to its DAG execution engine with
 full IFC enforcement.
 
 ## Macro/Micro architecture
 
 BPMN operates at the **macro** level — process lifecycle, routing,
 human approval gates, and auditing. Each BPMN service task triggers
-a navra agent that operates at the **micro** level — running its
+a noren agent that operates at the **micro** level — running its
 reasoning loop with MCP tool access. The agent completes its work
 and returns a structured result to the parent process.
 
 ## Supported BPMN elements
 
-| BPMN Element | navra Behavior |
+| BPMN Element | noren Behavior |
 |---|---|
 | `<startEvent>` | Entry point — tasks with no dependencies |
 | `<endEvent>` | Terminal — no downstream tasks |
@@ -34,7 +34,7 @@ and returns a structured result to the parent process.
 
 ## How it works
 
-navra compiles BPMN to its DAG execution model:
+noren compiles BPMN to its DAG execution model:
 
 1. **Parse**: BPMN XML is parsed into an AST (process, nodes, flows).
 2. **Compile**: The AST is compiled into a `DagConfig` — service tasks
@@ -90,13 +90,13 @@ Start → Draft document → Human review → Decision gateway
 
 ## Loading BPMN workflows
 
-Place `.bpmn` files in your flows directory. navra detects the file
+Place `.bpmn` files in your flows directory. noren detects the file
 extension and uses the BPMN parser instead of the YAML loader.
 
 You can also load BPMN programmatically:
 
 ```rust,no_run
-use navra_flow::load_bpmn_file;
+use noren_flow::load_bpmn_file;
 
 let dag = load_bpmn_file("workflows/document-review.bpmn")?;
 // dag is a DagConfig ready for DagExecutor
@@ -111,13 +111,13 @@ Any BPMN 2.0 editor works:
 - [Trisotech](https://www.trisotech.com/) (web, commercial)
 - [Signavio](https://www.signavio.com/) (web, commercial)
 
-Export as `.bpmn` (BPMN 2.0 XML) and place in navra's flows
+Export as `.bpmn` (BPMN 2.0 XML) and place in noren's flows
 directory.
 
 ## Live visualization
 
 Running workflows can be visualized in real time via the flow graph
-API. navra provides three output formats:
+API. noren provides three output formats:
 
 ### JSON graph (React Flow)
 
@@ -134,12 +134,12 @@ edges. Consumed by the built-in React Flow UI.
 GET /flows/{id}/graph/bpmn
 ```
 
-Returns BPMN 2.0 XML with navra-specific status extensions on each
+Returns BPMN 2.0 XML with noren-specific status extensions on each
 node. Open in any BPMN viewer (bpmn.io, Camunda Modeler) to see the
 workflow with highlighted active and completed paths.
 
 Works for all workflows, including those not originally authored in
-BPMN — navra generates BPMN XML from the DAG structure.
+BPMN — noren generates BPMN XML from the DAG structure.
 
 ### Graphviz DOT
 

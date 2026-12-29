@@ -1,6 +1,6 @@
 +++
 title = "Agent SDK"
-description = "Build AI agents in Rust with navra-agent."
+description = "Build AI agents in Rust with noren-agent."
 weight = 30
 template = "docs/section.html"
 
@@ -8,8 +8,8 @@ template = "docs/section.html"
 toc = true
 +++
 
-navra-agent is a Rust SDK for building AI agents that connect to MCP
-servers through the navra gateway. It provides a ReAct tool-use loop,
+noren-agent is a Rust SDK for building AI agents that connect to MCP
+servers through the noren gateway. It provides a ReAct tool-use loop,
 IFC taint tracking, model backend abstraction, and trace export — all
 in a single crate with a builder API.
 
@@ -19,11 +19,11 @@ Add the dependency to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-navra-agent = { version = "0.3" }
+noren-agent = { version = "0.3" }
 ```
 
 ```rust
-use navra_agent::{Agent, OpenAiBackend, Locality};
+use noren_agent::{Agent, OpenAiBackend, Locality};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -51,7 +51,7 @@ async fn main() -> anyhow::Result<()> {
 
 ## Model backends
 
-navra-agent supports any model through six backends:
+noren-agent supports any model through six backends:
 
 | Backend | Use case | Example |
 |---------|----------|---------|
@@ -142,7 +142,7 @@ for block in &result.blocks {
 
 ## IFC taint tracking
 
-navra enforces Information Flow Control at the gateway level. When
+noren enforces Information Flow Control at the gateway level. When
 an agent reads sensitive data, its session becomes tainted. Tainted
 sessions cannot write to lower-classification outputs — preventing
 data exfiltration even if the model is compromised.
@@ -150,14 +150,14 @@ data exfiltration even if the model is compromised.
 The agent SDK tracks taint automatically through `TaintTracker`:
 
 ```rust
-use navra_agent::TaintTracker;
+use noren_agent::TaintTracker;
 
 // Taint is accumulated per-session — you don't manage it manually.
 // The gateway enforces the policy (deny/approve/allow) based on
 // the permission set configured for the agent.
 ```
 
-This is navra's primary differentiator: security is enforced at the
+This is noren's primary differentiator: security is enforced at the
 gateway, not by trusting the model to follow instructions.
 
 ## Tool filtering
@@ -185,7 +185,7 @@ Agent runs can be exported as Hermes-format JSONL for fine-tuning
 or audit:
 
 ```rust
-use navra_agent::{TraceRecord, TraceMetadata};
+use noren_agent::{TraceRecord, TraceMetadata};
 
 // After a run, the trace is automatically written if
 // ToolLoopConfig.trace_export_dir is set.
@@ -198,7 +198,7 @@ use navra_agent::{TraceRecord, TraceMetadata};
 Agents support cooperative signal delivery for graceful control:
 
 ```rust
-use navra_agent::{SignalHandle, AgentSignal};
+use noren_agent::{SignalHandle, AgentSignal};
 
 let handle = agent.signal_handle();
 
@@ -214,7 +214,7 @@ handle.send(AgentSignal::Terminate);   // graceful shutdown after current iterat
 Save and restore agent state for long-running tasks:
 
 ```rust
-use navra_agent::hibernate::ConversationSnapshot;
+use noren_agent::hibernate::ConversationSnapshot;
 
 // Snapshot captures: system_prompt, conversation history,
 // iteration count, token counts, model name, taint label.
@@ -227,7 +227,7 @@ For repetitive tasks, replay a recorded tool-loop trace without
 calling the model:
 
 ```rust
-use navra_agent::replay;
+use noren_agent::replay;
 
 // Record a trace, then replay it deterministically.
 // Useful for testing, CI, and cost reduction on repeated tasks.
@@ -235,7 +235,7 @@ use navra_agent::replay;
 
 ## Multi-agent flows
 
-For orchestrating multiple agents, see navra-flow which provides
+For orchestrating multiple agents, see noren-flow which provides
 DAG execution and handoff routing. Flows are defined in YAML:
 
 ```yaml
@@ -255,7 +255,7 @@ tasks:
     mandate: "Produce a cited report..."
 ```
 
-See [examples/flows/](https://github.com/smgglrs-ai/navra/tree/main/examples/flows)
+See [examples/flows/](https://github.com/smgglrs-ai/noren/tree/main/examples/flows)
 for ready-to-run flow definitions.
 
 ## Agent bundles
@@ -263,22 +263,22 @@ for ready-to-run flow definitions.
 Package agents as OCI artifacts for distribution:
 
 ```bash
-navra agent install oci://quay.io/navra/researcher:latest
-navra agent inspect oci://quay.io/navra/code-reviewer:latest
-navra agent list
+noren agent install oci://quay.io/noren/researcher:latest
+noren agent inspect oci://quay.io/noren/code-reviewer:latest
+noren agent list
 ```
 
 Bundles include persona, permissions, and upstream MCP server
-configuration. See [examples/agent-bundles/](https://github.com/smgglrs-ai/navra/tree/main/examples/agent-bundles).
+configuration. See [examples/agent-bundles/](https://github.com/smgglrs-ai/noren/tree/main/examples/agent-bundles).
 
 ## Standalone binary example
 
-See [examples/standalone-agent/](https://github.com/smgglrs-ai/navra/tree/main/examples/standalone-agent)
+See [examples/standalone-agent/](https://github.com/smgglrs-ai/noren/tree/main/examples/standalone-agent)
 for a complete CLI agent binary using the SDK.
 
 ## Why Rust?
 
-navra-agent is the only Rust agent SDK with:
+noren-agent is the only Rust agent SDK with:
 
 - **Gateway-enforced IFC** — security at the infrastructure layer, not the prompt layer
 - **In-process ONNX models** — PII detection, embeddings, safety classification without external services
@@ -288,6 +288,6 @@ navra-agent is the only Rust agent SDK with:
 - **Typed actions** — 18 classified action types with risk levels for audit
 
 Python SDKs (LangChain, OpenAI Agents, Claude Agent SDK) operate at
-the application layer. navra operates at the infrastructure layer —
+the application layer. noren operates at the infrastructure layer —
 the gateway enforces security regardless of what the agent code or
 model does.

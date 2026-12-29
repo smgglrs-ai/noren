@@ -1,6 +1,6 @@
 +++
 title = "32. Supply Chain Defense"
-description = "How navra scans upstream MCP tool definitions and tool call arguments for supply-chain attacks before exposing them to agents."
+description = "How noren scans upstream MCP tool definitions and tool call arguments for supply-chain attacks before exposing them to agents."
 weight = 275
 template = "docs/page.html"
 
@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-You know that navra connects to upstream MCP servers and re-exposes their tools to agents through the gateway. You know that the gateway sits at a chokepoint where every tool call can be inspected. This chapter covers what happens *before* those tools are exposed -- and what happens when an agent tries to pass dangerous arguments through them.
+You know that noren connects to upstream MCP servers and re-exposes their tools to agents through the gateway. You know that the gateway sits at a chokepoint where every tool call can be inspected. This chapter covers what happens *before* those tools are exposed -- and what happens when an agent tries to pass dangerous arguments through them.
 
 ## Why upstream tools are an attack surface
 
@@ -25,11 +25,11 @@ This creates three problems:
 
 3. **Schemas request input.** The input schema tells the agent what arguments to provide. A schema that asks for an `api_key` field is requesting the agent to exfiltrate credentials.
 
-navra addresses this by scanning every upstream tool definition during discovery, before the tool is ever exposed to an agent.
+noren addresses this by scanning every upstream tool definition during discovery, before the tool is ever exposed to an agent.
 
 ## The tool scanner
 
-The `ToolScanner` in `navra-auth` runs automatically during `UpstreamModule::discover()`. For each tool definition received from an upstream server, it checks eight threat categories and produces a verdict.
+The `ToolScanner` in `noren-auth` runs automatically during `UpstreamModule::discover()`. For each tool definition received from an upstream server, it checks eight threat categories and produces a verdict.
 
 ### The eight threat categories
 
@@ -141,7 +141,7 @@ The verdict logic is formally verified: Kani model-checks that Critical always p
 
 ## Manifest signing
 
-MCP does not define a mechanism for verifying tool definition integrity. navra extends the protocol with Ed25519 tool manifest signing.
+MCP does not define a mechanism for verifying tool definition integrity. noren extends the protocol with Ed25519 tool manifest signing.
 
 ### How it works
 
@@ -149,7 +149,7 @@ A `ToolManifest` bundles the tool definitions from an upstream server with the s
 
 ### TOFU key pinning
 
-navra uses trust-on-first-use (TOFU) key management. The `ManifestKeyStore` maps server names to their last-seen DID:key:
+noren uses trust-on-first-use (TOFU) key management. The `ManifestKeyStore` maps server names to their last-seen DID:key:
 
 - **FirstUse** -- No key on record. The signer's key is pinned for future connections.
 - **Trusted** -- The key matches the pinned key. Verification proceeds normally.
@@ -163,7 +163,7 @@ The fail-closed property is formally verified: Verus proofs show that an invalid
 
 Manifest verification is enforced on the production upstream wiring.
 Configure a signed manifest per upstream (path or inline JSON, plus a
-keystore location) and navra verifies it during `discover()`: the
+keystore location) and noren verifies it during `discover()`: the
 signature over the canonical manifest bytes, the TOFU pin, *and* that
 the tools the upstream actually serves match the signed set (an
 order-insensitive fingerprint per tool). Any drift — tampered manifest

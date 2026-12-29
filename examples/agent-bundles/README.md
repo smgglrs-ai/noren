@@ -5,7 +5,7 @@ and upstream MCP server dependencies into a single installable unit. Each
 bundle contains an `AgentManifest` JSON file that declares what the agent
 needs to operate.
 
-When you install a bundle, navra generates a config snippet with a scoped
+When you install a bundle, noren generates a config snippet with a scoped
 permission set, upstream server entries, and a unique agent token. The
 agent operates within its declared permission boundary -- it cannot escalate
 beyond what the manifest requests.
@@ -13,7 +13,7 @@ beyond what the manifest requests.
 ## Installing a bundle
 
 ```bash
-navra agent install oci://ghcr.io/smgglrs-ai/researcher:latest
+noren agent install oci://ghcr.io/smgglrs-ai/researcher:latest
 ```
 
 This pulls the OCI artifact, extracts the manifest, generates a token, and
@@ -22,7 +22,7 @@ prints a TOML config snippet to append to your `config.toml`.
 ## Inspecting a bundle
 
 ```bash
-navra agent inspect oci://ghcr.io/smgglrs-ai/researcher:latest
+noren agent inspect oci://ghcr.io/smgglrs-ai/researcher:latest
 ```
 
 This prints the manifest contents without installing, so you can review the
@@ -54,7 +54,7 @@ requested permissions and upstreams before granting access.
 3. Push as an OCI artifact:
 
    ```bash
-   navra agent push my-agent.json oci://ghcr.io/myorg/my-agent:1.0.0
+   noren agent push my-agent.json oci://ghcr.io/myorg/my-agent:1.0.0
    ```
 
 ## Manifest reference
@@ -79,5 +79,5 @@ requested permissions and upstreams before granting access.
 ## Examples in this directory
 
 - `researcher.json` -- research agent with web search upstream and IFC taint tracking
-- `code-reviewer.json` -- read-only code review agent using built-in navra tools
+- `code-reviewer.json` -- read-only code review agent using built-in noren tools
 - `security-auditor.json` -- security audit agent with strict deny rules on all write operations

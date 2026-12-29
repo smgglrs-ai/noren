@@ -1,10 +1,10 @@
 +++
-title = "navra"
+title = "noren"
 
 [extra]
 lead = "Secure agentic AI framework for Rust. MCP gateway, agent SDK, multi-agent flow engine, and model server — unified behind capability-based security, information flow control, and a 22-hook safety pipeline."
 url = "docs/getting-started"
-repo_url = "https://github.com/smgglrs-ai/navra"
+repo_url = "https://github.com/smgglrs-ai/noren"
 repo_license = "Apache-2.0 · Rust · 24 crates · ~172K LoC"
 
 [[extra.list]]

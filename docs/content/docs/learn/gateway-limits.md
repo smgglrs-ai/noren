@@ -55,7 +55,7 @@ paths_deny = ["**/.env", "**/.secrets", "**/credentials*"]
 
 When the reviewer agent calls `file_write`, the gateway returns an error. The model doesn't get to argue. The ACL evaluation is a pure function: token + tool + arguments = allow/deny/approve. No probability, no ambiguity.
 
-navra uses deny-wins semantics: if any deny rule matches, the request is denied regardless of allow rules. This prevents privilege escalation through rule interaction.
+noren uses deny-wins semantics: if any deny rule matches, the request is denied regardless of allow rules. This prevents privilege escalation through rule interaction.
 
 ### Filter content
 
@@ -75,7 +75,7 @@ This matters for injection defense: if the agent reads a file containing both an
 
 ### Track information flow
 
-navra's IFC (Information Flow Control) system assigns taint labels to data and tracks how those labels propagate through the system.
+noren's IFC (Information Flow Control) system assigns taint labels to data and tracks how those labels propagate through the system.
 
 When an agent reads a file that triggers the PII detector, the data is labeled `Confidentiality::Pii`. This label is a first-class object in the security system — it's tracked through session state, checked at write boundaries, and propagated through agent-to-agent communication.
 
@@ -144,13 +144,13 @@ Step 3 doesn't contain PII by any pattern-matching standard. There's no name, no
 
 This is the semantic taint problem. Deterministic taint tracking works for explicit data flow (copying, forwarding, quoting). It fails for implicit data flow (reasoning, summarizing, inferring). The model transforms information in ways that break the link between input labels and output content.
 
-navra acknowledges this limitation. The IFC system catches explicit leaks — an agent copying PII from one message to another. It does not catch a model *reasoning about* PII and producing an unlabeled derivative. Research on neural network taint analysis (NeuroTaint and similar approaches) is active but not yet practical for production systems.
+noren acknowledges this limitation. The IFC system catches explicit leaks — an agent copying PII from one message to another. It does not catch a model *reasoning about* PII and producing an unlabeled derivative. Research on neural network taint analysis (NeuroTaint and similar approaches) is active but not yet practical for production systems.
 
 ### Stop a model from reasoning about data it has already seen
 
 Once data enters the model's context window, the model has it. You cannot un-see information. If the agent reads a file containing an API key — even if the content filter subsequently redacts it from the response — the model processed the unredacted content during the tool call.
 
-In practice, navra's content filters run *before* the result enters the model's context, so this scenario doesn't arise for detected patterns. But for content that isn't detected — a sentence in natural language that happens to contain sensitive information — the model sees it, reasons about it, and retains it in context for the remainder of the session.
+In practice, noren's content filters run *before* the result enters the model's context, so this scenario doesn't arise for detected patterns. But for content that isn't detected — a sentence in natural language that happens to contain sensitive information — the model sees it, reasons about it, and retains it in context for the remainder of the session.
 
 This is a fundamental limitation of any system that places a gateway between the agent and the tools but not *inside* the model. The gateway controls what goes in and what comes out. It cannot control what happens between those two points.
 
@@ -170,7 +170,7 @@ A gateway provides application-layer security. It enforces tool-level access con
 
 A compromised agent process — one where the *program*, not just the model, is compromised — can bypass the gateway entirely. It can open raw sockets, read files directly through the OS, and communicate with external servers without going through MCP.
 
-This is why navra's threat model includes integration with OS-level sandboxing. The gateway handles application-layer security (which tools, which paths, which operations). The OS sandbox handles process-layer security (which syscalls, which network access, which filesystem mounts). Both are necessary. Neither is sufficient alone.
+This is why noren's threat model includes integration with OS-level sandboxing. The gateway handles application-layer security (which tools, which paths, which operations). The OS sandbox handles process-layer security (which syscalls, which network access, which filesystem mounts). Both are necessary. Neither is sufficient alone.
 
 ## The honest matrix
 
@@ -185,9 +185,9 @@ This is why navra's threat model includes integration with OS-level sandboxing. 
 | Coordinated multi-step attack | No | Audit log enables post-hoc detection | Cannot detect in real time |
 | Compromised agent process | No | Out of scope — OS sandbox needed | Gateway is application-layer only |
 
-## navra's position
+## noren's position
 
-navra's DESIGN.md states this explicitly:
+noren's DESIGN.md states this explicitly:
 
 > Prompt injection via documents: Out of scope (agent responsibility)
 
@@ -213,6 +213,6 @@ This concludes Part I: The Threat Model. You now understand:
 - How multi-agent systems multiply risk (delegation, shared context)
 - What a gateway can and cannot do (infrastructure vs. semantics)
 
-In **Part II: OS Security Primitives**, we'll look at the classical concepts that navra adapts — capabilities, privilege rings, information flow control, and the microkernel idea. These aren't new inventions. They're 50 years of operating system security research, applied to a new domain.
+In **Part II: OS Security Primitives**, we'll look at the classical concepts that noren adapts — capabilities, privilege rings, information flow control, and the microkernel idea. These aren't new inventions. They're 50 years of operating system security research, applied to a new domain.
 
 Continue to [Chapter 5: Agents as Processes](../agents-as-processes/).

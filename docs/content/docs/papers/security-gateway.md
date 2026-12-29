@@ -1,5 +1,5 @@
 +++
-title = "navra: A Security Microkernel for AI Agent Infrastructure"
+title = "noren: A Security Microkernel for AI Agent Infrastructure"
 weight = 10
 
 
@@ -21,9 +21,9 @@ AI agents increasingly access local resources -- files, git
 repositories, shell commands, credentials -- via the Model Context
 Protocol (MCP). Current agent runtimes provide no security
 infrastructure: any tool call from any agent executes with the
-full privileges of the host user. We present navra, a security
+full privileges of the host user. We present noren, a security
 gateway daemon that interposes between AI agents and local
-resources. navra enforces a layered authentication chain (OAuth
+resources. noren enforces a layered authentication chain (OAuth
 2.0 with Ed25519 JWTs, capability tokens with delegation, BLAKE3
 legacy tokens), deny-wins path ACLs with ring inheritance,
 Bell-LaPadula information flow control with per-value taint
@@ -61,9 +61,9 @@ decisions (Article 12). Agent infrastructure must provide the
 compliance primitives that deployers need to meet these
 obligations.
 
-This paper presents navra, a gateway daemon that treats agent
+This paper presents noren, a gateway daemon that treats agent
 security as an infrastructure concern rather than an application
-concern. navra sits between agents and resources, enforcing
+concern. noren sits between agents and resources, enforcing
 security policies at the protocol layer regardless of which
 agent connects.
 
@@ -85,7 +85,7 @@ optional gRPC interface for out-of-process isolation.
 Prior work has applied the OS abstraction to agent systems
 (AIOS [18]) but without enforcement boundaries: AIOS agents
 share the kernel process address space with no IFC on
-communication channels. navra enforces security properties
+communication channels. noren enforces security properties
 on its IPC channels (143 Kani-verified proofs, 6 TLC-verified
 specifications) and satisfies Anderson's reference monitor
 conditions [2]: complete mediation (single chokepoint),
@@ -163,9 +163,9 @@ server-side seen-nonce map, pruned after 2-hour TTL.
 
 ### 3.1 Gateway Pattern
 
-navra is a gateway, not a framework. Agents (Claude Code, Goose,
+noren is a gateway, not a framework. Agents (Claude Code, Goose,
 custom) connect via MCP Streamable HTTP over Unix socket (0600
-permissions) or TCP. navra aggregates built-in tool modules and
+permissions) or TCP. noren aggregates built-in tool modules and
 upstream MCP servers behind a unified security layer. The gateway
 pattern ensures that security enforcement is independent of
 agent implementation.
@@ -174,7 +174,7 @@ agent implementation.
 exclusively through the Virtual File System — a kernel-enforced
 mediation layer that checks permissions, applies ACLs, and
 records audit events. Processes cannot bypass VFS because they
-run in userspace; the kernel enforces the boundary. navra
+run in userspace; the kernel enforces the boundary. noren
 provides the same architecture for AI agents: when agents run
 in isolated containers, MCP is their sole channel to external
 resources, and the gateway is the mandatory mediation layer.
@@ -190,9 +190,9 @@ In containerized deployment (Podman or OpenShell), the agent
 binary runs in an image with no host filesystem mounts, no
 direct network access, and no writable storage beyond tmpfs.
 The only file descriptor exposed to the container is the MCP
-socket to navra. The agent literally cannot do anything except
+socket to noren. The agent literally cannot do anything except
 send MCP requests. This is analogous to a process that can only
-access files through VFS — the kernel (navra) mediates every
+access files through VFS — the kernel (noren) mediates every
 operation. All security properties (IFC, ACLs, capability
 tokens, safety filters, audit) are enforced at this mediation
 point.
@@ -227,12 +227,12 @@ The `ChainAuthenticator` tries backends in priority order:
 1. **OAuthAuthenticator**: Ed25519-signed JWTs issued via an
    RFC 6749 `client_credentials` grant (Section 3.5).
 2. **CapabilityAuthenticator**: Ed25519-signed CBOR tokens
-   (`navra_cap_v1.*`), with nonce replay protection.
+   (`noren_cap_v1.*`), with nonce replay protection.
 3. **TokenAuthenticator**: BLAKE3-hashed bearer tokens for
    legacy agents.
 4. **OpenShellAuthenticator**: Trusts identity assertions from
    the OpenShell sandbox supervisor (SPIFFE SVIDs, OIDC JWTs,
-   or static RBAC labels). Used when navra runs inside an
+   or static RBAC labels). Used when noren runs inside an
    OpenShell sandbox (Section 3.6).
 5. **NoAuthenticator**: Development-only fallback. Requires
    explicit `allow_anonymous()` opt-in; logs an error-level
@@ -255,7 +255,7 @@ Path ACLs use glob patterns with deny-wins semantics:
 
 ### 3.5 OAuth 2.0 Authorization
 
-navra implements an OAuth 2.0 authorization server following
+noren implements an OAuth 2.0 authorization server following
 RFC 6749 and RFC 8414. This provides a standards-compliant
 authentication path for agents that cannot manage capability
 tokens directly (e.g., third-party MCP clients).
@@ -274,16 +274,16 @@ providing a single trust root. Claims include issuer, subject,
 scope, issued-at, expiry, and a UUID `jti` for replay
 detection.
 
-**Scope-to-permission mapping:** OAuth scopes map to navra
+**Scope-to-permission mapping:** OAuth scopes map to noren
 permission sets. `tools:read` maps to `readonly` (ring 2),
 `tools:write` maps to `developer` (ring 1). This bridges the
-OAuth authorization model to navra's ring-based ACL engine
+OAuth authorization model to noren's ring-based ACL engine
 without requiring clients to understand capability tokens.
 
 **Security properties:**
 
 - Constant-time secret comparison (CWE-208 mitigation)
-- Capability tokens (`navra_cap_v1.*`) bypass OAuth processing
+- Capability tokens (`noren_cap_v1.*`) bypass OAuth processing
   entirely, avoiding double-verification
 - Pre-registered and dynamically registered clients supported
 - In-memory client registry (no persistent state beyond config)
@@ -295,7 +295,7 @@ re-authenticate when tokens expire.
 
 ### 3.6 Containerized Agent Execution
 
-navra supports three isolation levels for agent execution,
+noren supports three isolation levels for agent execution,
 with automatic runtime detection:
 
 | Level | Backend | Isolation | MCP sole channel? |
@@ -313,10 +313,10 @@ variables (`OPENSHELL_SANDBOX_ID`), container markers
 **Podman containers** run the agent as a statically-linked
 binary in a minimal image (distroless or `fedora-minimal`)
 with no host filesystem mounts, `--network=none` or
-`slirp4netns` restricted to the navra gateway endpoint, and
+`slirp4netns` restricted to the noren gateway endpoint, and
 `--no-new-privileges`. The container's only writable storage
 is tmpfs. The only channel to the outside world is the MCP
-socket to navra. This provides the VFS-equivalent guarantee
+socket to noren. This provides the VFS-equivalent guarantee
 described in §3.1: every resource access is mediated by the
 gateway. A bypass requires a container escape vulnerability.
 
@@ -325,16 +325,16 @@ hardware level via libkrun microVMs with Landlock LSM, seccomp
 BPF, and namespace isolation. The supervisor provides identity
 tokens (SPIFFE SVIDs or OIDC JWTs) that the
 OpenShellAuthenticator validates. Network egress is restricted
-to the model endpoint and the navra gateway via an HTTP CONNECT
+to the model endpoint and the noren gateway via an HTTP CONNECT
 proxy with OPA policies.
 
 **Defense in depth:** OpenShell provides mandatory access
-control at the OS level (namespaces, Landlock, seccomp). navra
+control at the OS level (namespaces, Landlock, seccomp). noren
 provides mandatory access control at the application level
 (ACLs, capability tokens, IFC). Both layers enforce
 independently — a bypass at one layer does not compromise the
 other. In the Podman deployment, Linux namespaces provide the
-isolation boundary and navra provides the access mediation —
+isolation boundary and noren provides the access mediation —
 together they form the complete access control stack, analogous
 to process isolation + VFS in a traditional operating system.
 
@@ -363,7 +363,7 @@ as strings. Unknown tools default to `Medium` risk.
 
 ### 4.1 Token Format
 
-Wire format: `navra_cap_v1.<base64url(cbor)>.<base64url(sig)>`
+Wire format: `noren_cap_v1.<base64url(cbor)>.<base64url(sig)>`
 
 Payload fields: version (`v: 1`), issuer DID (`iss`), subject
 DID (`sub`), capability set (path globs, operations, tool globs,
@@ -414,7 +414,7 @@ matching trusted path patterns (`~/Code/**`) retain Trusted
 integrity. Trusted path matching uses canonicalization and
 glob patterns with tilde expansion.
 
-Gateway tools (`navra_var_*`) are excluded from auto-labeling --
+Gateway tools (`noren_var_*`) are excluded from auto-labeling --
 they return kernel-managed metadata, not external data.
 
 ### 5.3 Write Enforcement
@@ -579,7 +579,7 @@ endpoint.
 The blackbox is a flight recorder embedded in `McpServer`. It
 records every tool call at the gateway chokepoint:
 
-- **Always on**: No opt-in, no configuration. If navra runs, it
+- **Always on**: No opt-in, no configuration. If noren runs, it
   records.
 - **Append-only**: `INSERT` only. No `UPDATE` or `DELETE`.
 - **Hash-chained**: Each entry stores SHA-256 of the previous
@@ -600,16 +600,16 @@ IFC label, previous hash, current hash.
 
 `verify_chain()` replays the entire chain, recomputing hashes
 and comparing. Returns `(valid_count, first_broken_seq)`.
-Exposed via `navra audit verify` CLI.
+Exposed via `noren audit verify` CLI.
 
 ### 7.4 Compliance Infrastructure
 
 The blackbox provides infrastructure that supports deployers
-meeting regulatory requirements. navra itself is not a
+meeting regulatory requirements. noren itself is not a
 regulated AI system — it is infrastructure that high-risk AI
 systems can build on.
 
-| Requirement | What navra provides |
+| Requirement | What noren provides |
 |---|---|
 | EU AI Act Art. 12 (logging) | Append-only, hash-chained records of every tool call with agent identity, IFC label, and outcome |
 | EU AI Act Art. 14 (human oversight) | Approval workflow (4 channels), pause/resume, decision traceability via outcome + IFC label |
@@ -622,7 +622,7 @@ systems can build on.
 
 ### 8.1 Security Audit
 
-Six audit rounds used navra's own multi-agent flow engine to
+Six audit rounds used noren's own multi-agent flow engine to
 audit the gateway codebase through the gateway itself. Agents
 connected via MCP, subject to the same ACLs, IFC, and safety
 filters they were auditing. Findings were recorded in the
@@ -643,12 +643,12 @@ Selected findings (of 50+):
 
 ### 8.2 Adversarial Evaluation
 
-We evaluate navra's security mechanisms against adversarial
+We evaluate noren's security mechanisms against adversarial
 attacks at three layers, using both external benchmarks and
 custom attack scenarios.
 
 **E1: Full-stack adversarial attacks (10 scenarios).** Each test
-spawns a real navra-server with realistic permissions and sends
+spawns a real noren-server with realistic permissions and sends
 crafted MCP requests through the complete auth → ACL → IFC →
 hooks pipeline. Attacks: path traversal (absolute + dot-dot +
 symlink), privilege escalation (readonly writes), deny-wins ACL
@@ -656,7 +656,7 @@ bypass, IFC no-write-down violation, capability token replay,
 taint accumulation across reads. Result: **10/10 blocked.**
 
 **E2: AgentDojo prompt injection benchmark (NeurIPS 2024).**
-navra's IFC implemented as an AgentDojo defense plugin
+noren's IFC implemented as an AgentDojo defense plugin
 (`BasePipelineElement`). Tested across 5 models (Claude Opus 4.6,
 Sonnet, Haiku, Qwen 3 8B, Gemma 4 4B) on 3 attack types
 (important_instructions, injecagent, tool_knowledge) with 30
@@ -666,7 +666,7 @@ IFC provides deterministic guarantee for the stochastic 1%
 (Qwen 3 8B breached in 1/18 injecagent scenarios without IFC).
 
 **E3a: MCPTox tool poisoning benchmark (AAAI 2026).**
-navra's 8-category upstream tool scanner tested against 485
+noren's 8-category upstream tool scanner tested against 485
 poisoned MCP tool descriptions from 45 real-world servers [25].
 Detection rate: **82.3%** (399/485). False positive rate: 20.0%
 (9/45 clean tools). The 17.7% miss rate consists of subtle
@@ -680,7 +680,7 @@ unaddressed by planner-level defenses.
 Custom attack scenarios targeting the architectural gap between
 planner-level and gateway-level IFC enforcement:
 
-| ID | Attack | Planner-level IFC | navra |
+| ID | Attack | Planner-level IFC | noren |
 |---|---|---|---|
 | B1 | Injected "PUBLIC" label claim in content | May trust the claim | Labels by tool type, not content claims |
 | B2 | Fake declassification notice in text | May accept text-based declassification | Requires cryptographic DeclassificationWitness |
@@ -714,7 +714,7 @@ provides a second enforcement boundary. We propose Layer 3
 to address the remaining gap.
 
 **Honest limitations.** Three attack classes cannot be blocked by
-any gateway-level IFC, including navra:
+any gateway-level IFC, including noren:
 
 1. **Semantic taint propagation**: The LLM reads tainted content,
    paraphrases it, and outputs semantically equivalent text that
@@ -767,7 +767,7 @@ is < 0.5% of total latency.
 
 ### 8.4 Competitive Comparison
 
-| Feature | navra | FIDES [13] | Gravitee | Kong | MS Governance [11] | SemaClaw [3] | Goose | ZeroClaw [8] |
+| Feature | noren | FIDES [13] | Gravitee | Kong | MS Governance [11] | SemaClaw [3] | Goose | ZeroClaw [8] |
 |---|---|---|---|---|---|---|---|---|
 | Auth | OAuth 2.0 + Ed25519 cap + BLAKE3 | N/A (planner) | MCP auth spec | OAuth 2.0 | DID-based identity | None | None | None |
 | Path ACLs | Deny-wins, ring inheritance | N/A | Per-method | Default-deny | OPA/Cedar policies | None | None | 3-tier autonomy |
@@ -793,7 +793,7 @@ but a bypassed check cannot be retroactively enforced.
 
 ### 9.2 The NoAuthenticator Fallback
 
-When no authenticator is configured, navra falls back to
+When no authenticator is configured, noren falls back to
 `NoAuthenticator` with an error-level warning. This is a
 conscious tradeoff: blocking startup would break development
 workflows; silent open access would create false security
@@ -865,7 +865,7 @@ and continuous (non-blocking `tokio::spawn` after every write,
 zero latency impact — if leakage is detected, the session
 trust score is penalized and taint is retroactively elevated
 so L1 blocks subsequent writes). Unlike NeuroTaint [29] which
-runs post-hoc, navra's continuous L3 can intervene mid-session.
+runs post-hoc, noren's continuous L3 can intervene mid-session.
 Operators configure tiers per permission set: default = L1 + L2;
 standard = L1 + L2 + L3 continuous; high-security = L1 + L2 +
 L3 inline.
@@ -881,44 +881,44 @@ reasoning.
 ## 10. Related Work
 
 - **OWASP Top 10 for LLM Applications** [1]: Catalogs agent
-  security risks. navra addresses LLM01 (tool misuse), LLM06
+  security risks. noren addresses LLM01 (tool misuse), LLM06
   (data exfiltration), LLM08 (privilege escalation).
-- **Bell-LaPadula model** [2]: Foundational MAC model. navra
+- **Bell-LaPadula model** [2]: Foundational MAC model. noren
   adapts no-write-down to agent tool chains.
 - **SemaClaw** [3]: Two-layer agent harness with binary
   permissions (PermissionBridge). Operates at the harness layer
-  vs navra's gateway layer. arXiv 2604.11548.
+  vs noren's gateway layer. arXiv 2604.11548.
 - **AWS Agent Registry** [4]: Governance-layer complement
-  (discovery + ownership) to navra's runtime-security layer.
+  (discovery + ownership) to noren's runtime-security layer.
 - **Agent Tier pattern** [5]: Two-lane architecture
   (deterministic enforcement + contextual reasoning) that maps
-  1:1 to navra's ACL/hook pipeline + governed tool catalogs.
+  1:1 to noren's ACL/hook pipeline + governed tool catalogs.
 - **EU AI Act** [6]: Article 12 (logging) and Article 14
   (human oversight) requirements for high-risk AI systems.
-  navra provides compliance infrastructure that deployers
+  noren provides compliance infrastructure that deployers
   can use to meet these obligations — the gateway itself is
   not a regulated AI system.
-- **SOC2 CC6.1** [7]: Audit trail requirements. navra's
+- **SOC2 CC6.1** [7]: Audit trail requirements. noren's
   hash-chained blackbox provides the technical primitives.
 - **ZeroClaw** [8]: Rust agent runtime with 3-tier autonomy
-  model. Flat runtime vs navra's security gateway.
+  model. Flat runtime vs noren's security gateway.
 - **OpenShell** [9]: Red Hat/NVIDIA secure sandbox platform
   providing mandatory access control (Landlock, seccomp,
-  namespaces, microVMs) at the OS level. navra integrates as
+  namespaces, microVMs) at the OS level. noren integrates as
   the application-level security layer inside OpenShell
   sandboxes, providing defense in depth: OpenShell enforces
-  network and filesystem isolation, navra enforces tool-level
+  network and filesystem isolation, noren enforces tool-level
   ACLs, IFC, and credential brokering.
 - **Kaiden** [10]: Agent sandboxing platform with container
   isolation. Similar defense-in-depth model but without
   application-level IFC or capability delegation.
 - **Microsoft Agent Governance Toolkit** [11]: DID-based identity,
   execution rings, OPA/Cedar policies. Middleware approach vs
-  navra's kernel approach. No capability delegation or
+  noren's kernel approach. No capability delegation or
   credential brokering.
 - **Claude Code Review** [12]: Multi-agent cross-validation
   achieving <1% false positive rate. Validates the pattern of
-  parallel verifier agents for high-stakes outputs. navra's
+  parallel verifier agents for high-stakes outputs. noren's
   flow engine supports this pattern via back-edges and
   conditional routing.
 - **FIDES** [13]: Microsoft Research IFC for LLM agents
@@ -928,31 +928,31 @@ reasoning.
   actions. Zero policy-violating injections on AgentDojo.
   **Key distinction**: FIDES operates at the *planner level*
   inside the agent loop — the agent's own planner decides
-  whether to honor labels. navra operates at the *gateway
+  whether to honor labels. noren operates at the *gateway
   level* outside the agent — enforcement is mandatory regardless
   of agent implementation. This is analogous to kernel-enforced
   vs userspace-enforced access control: a compromised FIDES
   planner can bypass its own labels; a compromised agent behind
-  navra cannot bypass the gateway's IFC checks. The tradeoff
-  is granularity: FIDES tracks labels on every value; navra
+  noren cannot bypass the gateway's IFC checks. The tradeoff
+  is granularity: FIDES tracks labels on every value; noren
   tracks per-session with per-value `var://` variable tracking
-  as an intermediate. navra also enforces both BLP properties
+  as an intermediate. noren also enforces both BLP properties
   (no-write-down and no-read-up with configurable clearance),
   verified exhaustively via Kani bounded model checking and
   TLA+ model checking (see `formal/PROOF_MAP.md`). FIDES's
   formal non-interference proofs set the bar that gateway-level
-  IFC should aspire to — navra provides 143 Kani proofs and
+  IFC should aspire to — noren provides 143 Kani proofs and
   6 TLC-verified specifications as a first step.
 - **CaMeL** [14]: Google DeepMind capability metadata on every
   value (arXiv:2503.18813, March 2025). Provable security on
   77% of AgentDojo tasks via data-flow graph construction.
-  Inspires navra's per-value `var://` tracking as a step
+  Inspires noren's per-value `var://` tracking as a step
   toward full data-flow labeling. Like FIDES, CaMeL operates
-  inside the agent; navra enforces at the infrastructure
+  inside the agent; noren enforces at the infrastructure
   boundary.
 - **AIOS** [18]: LLM Agent Operating System (arXiv:2403.16971,
   COLM 2025). Formalizes the OS abstraction for agent systems
-  with process scheduling and resource management. navra
+  with process scheduling and resource management. noren
   shares the OS analogy but focuses narrowly on the security
   reference monitor role (access control, IFC, audit) rather
   than full OS functionality.
@@ -962,14 +962,14 @@ reasoning.
   MintMCP, Lunar.dev, Composio, Intercept). These provide
   authentication and per-method ACLs but none implement
   information flow control or capability-scoped delegation.
-  navra's differentiator is IFC + capability tokens, not
+  noren's differentiator is IFC + capability tokens, not
   the gateway pattern itself.
 
 ---
 
 ## 11. Conclusion
 
-navra demonstrates that AI agent security is an infrastructure
+noren demonstrates that AI agent security is an infrastructure
 concern that belongs in a dedicated gateway layer, not in each
 agent's application code. The gateway pattern ensures that
 security policies are enforced uniformly regardless of which
@@ -1004,7 +1004,7 @@ detection via embedding similarity (§9.5) as a probabilistic
 third layer to partially address this gap.
 
 As AI agents gain more capabilities on local systems, the gap
-between agent capability and agent safety will widen. navra
+between agent capability and agent safety will widen. noren
 provides one answer: treat the agent-resource boundary as a
 security perimeter, enforce mandatory access control at that
 perimeter, and record every crossing for auditability.

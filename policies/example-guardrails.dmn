@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Example DMN decision table for navra policy guardrails.
+  Example DMN decision table for noren policy guardrails.
 
   This table demonstrates how business analysts can author tool access
   rules using standard DMN notation. Edit with Camunda Modeler,
@@ -31,9 +31,9 @@
     dmn_decision = "Tool Access"
 -->
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
-             id="navra_guardrails"
-             name="navra-guardrails"
-             namespace="https://navra.dev/dmn/guardrails">
+             id="noren_guardrails"
+             name="noren-guardrails"
+             namespace="https://noren.dev/dmn/guardrails">
 
   <inputData id="input_tool_name" name="tool_name">
     <variable name="tool_name" typeRef="string"/>

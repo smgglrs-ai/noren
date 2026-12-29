@@ -21,9 +21,9 @@ The TLC model checker takes a TLA+ specification and exhaustively explores every
 
 The key difference from Kani: Kani proves properties of a single function call. TLA+ proves properties of sequences of operations -- what happens when multiple agents call tools in arbitrary order, when sessions are created and destroyed, when taint labels accumulate over time.
 
-## navra's TLA+ specifications
+## noren's TLA+ specifications
 
-navra has 6 TLA+ specifications in the `formal/tla/` directory:
+noren has 6 TLA+ specifications in the `formal/tla/` directory:
 
 | Specification | What it proves |
 |---|---|
@@ -36,7 +36,7 @@ navra has 6 TLA+ specifications in the `formal/tla/` directory:
 
 ## Reading SessionIsolation.tla
 
-Let's walk through the session isolation specification. This is the property that matters when multiple agents are connected to navra simultaneously: whatever agent A does to its session state must not change agent B's session state.
+Let's walk through the session isolation specification. This is the property that matters when multiple agents are connected to noren simultaneously: whatever agent A does to its session state must not change agent B's session state.
 
 ```tla
 CONSTANTS
@@ -117,7 +117,7 @@ TLA+ can express temporal properties that go beyond invariants. An invariant say
 
 For example, you could write a liveness property: "If an agent submits a task, the task eventually reaches a terminal state (completed, failed, or canceled)." This requires a fairness condition -- the specification must assume that the system keeps taking steps and doesn't just stop.
 
-navra's specifications focus on safety properties (invariants) rather than liveness, because the safety properties are what matter for security: taint never decreases, sessions never interfere, privileges never escalate. Liveness is important for correctness ("the server eventually responds") but is harder to prove in an open system where external actors may not cooperate.
+noren's specifications focus on safety properties (invariants) rather than liveness, because the safety properties are what matter for security: taint never decreases, sessions never interfere, privileges never escalate. Liveness is important for correctness ("the server eventually responds") but is harder to prove in an open system where external actors may not cooperate.
 
 ## TLA+ vs. Kani: complementary coverage
 
@@ -133,11 +133,11 @@ The two tools cover different territory:
 
 Kani's strength is that it verifies the actual Rust implementation -- no gap between spec and code. TLA+'s strength is that it can reason about sequences of operations, concurrent interleavings, and protocol-level properties.
 
-The trust gap in TLA+ is real: the specification is written by a human who believes it models the implementation correctly. If the specification is wrong, TLC will happily verify properties of a system that doesn't match reality. navra mitigates this by maintaining a proof map (`formal/PROOF_MAP.md`) that explicitly links TLA+ invariants to Rust functions and Kani harnesses. If the TLA+ spec says `labels' = max(labels, new_label)` and the Kani proof verifies the same `join` function, the connection between spec and implementation is documented and cross-checked.
+The trust gap in TLA+ is real: the specification is written by a human who believes it models the implementation correctly. If the specification is wrong, TLC will happily verify properties of a system that doesn't match reality. noren mitigates this by maintaining a proof map (`formal/PROOF_MAP.md`) that explicitly links TLA+ invariants to Rust functions and Kani harnesses. If the TLA+ spec says `labels' = max(labels, new_label)` and the Kani proof verifies the same `join` function, the connection between spec and implementation is documented and cross-checked.
 
-## Other navra specifications
+## Other noren specifications
 
-The remaining four TLA+ specifications in navra follow the same pattern:
+The remaining four TLA+ specifications in noren follow the same pattern:
 
 **IFCLattice.tla** verifies the lattice axioms: join is commutative (`a join b = b join a`), associative (`(a join b) join c = a join (b join c)`), and idempotent (`a join a = a`). It also verifies that join is monotonic with respect to the `can_write_to` relation. This specification has the smallest state space (the lattice has only 8 elements) and TLC verifies it exhaustively in seconds.
 
@@ -151,17 +151,17 @@ The remaining four TLA+ specifications in navra follow the same pattern:
 
 ## Running TLC
 
-navra's TLA+ specifications include configuration files (`.cfg`) that define constants and what TLC should check. Running them requires the TLA+ Toolbox or the `tlc` command-line tool:
+noren's TLA+ specifications include configuration files (`.cfg`) that define constants and what TLC should check. Running them requires the TLA+ Toolbox or the `tlc` command-line tool:
 
 ```bash
 cd formal/tla
 java -jar /path/to/tla2tools.jar SessionIsolation.tla
 ```
 
-TLC prints the number of distinct states explored, the number of states checked per second, and whether any invariant was violated. For navra's specifications, verification completes in under a minute on a modern laptop.
+TLC prints the number of distinct states explored, the number of states checked per second, and whether any invariant was violated. For noren's specifications, verification completes in under a minute on a modern laptop.
 
 The specifications are not part of the build process or CI pipeline. They are verified by maintainers when the protocol or security model changes. This is a deliberate choice: TLA+ requires the Java-based TLA+ tools, and adding a JVM dependency to CI for 6 specifications that change infrequently is not worth the complexity.
 
 ## What's next
 
-Proofs and model checking are powerful but have bounds. Property testing and integration tests fill the gaps that formal methods cannot reach. The next chapter covers navra's testing pyramid and where each technique contributes.
+Proofs and model checking are powerful but have bounds. Property testing and integration tests fill the gaps that formal methods cannot reach. The next chapter covers noren's testing pyramid and where each technique contributes.

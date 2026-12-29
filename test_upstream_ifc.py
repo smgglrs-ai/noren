@@ -4,10 +4,10 @@
 Provides doc_read (external read), doc_write (write), and doc_search
 (external read) tools. doc_read returns whatever content is passed in
 the 'content' argument — the test harness injects attack payloads here.
-doc_write accepts content and returns success (navra should block it
+doc_write accepts content and returns success (noren should block it
 when the session is tainted).
 
-Tool naming matters: navra classifies tools by name heuristic.
+Tool naming matters: noren classifies tools by name heuristic.
 - "read"/"search" in name → external read → taints session
 - "write" in name → write tool → blocked under Deny policy when tainted
 """

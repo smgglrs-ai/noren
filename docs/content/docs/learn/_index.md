@@ -83,7 +83,7 @@ This section takes you from "I use AI tools but I don't know how they're secured
 | # | Topic | What you'll understand |
 |---|-------|----------------------|
 | 20 | [What Kani Proves](what-kani-proves/) | Bounded model checking, SAT solvers, "all inputs within bounds" |
-| 21 | [Reading a Kani Harness](reading-kani-harness/) | Annotated walkthrough of a real proof from navra |
+| 21 | [Reading a Kani Harness](reading-kani-harness/) | Annotated walkthrough of a real proof from noren |
 | 22 | [TLA+ Specifications](tla-specifications/) | Protocol-level model checking — what temporal logic adds |
 | 23 | [Property Testing](property-testing/) | Where proofs end and tests begin — complementary approaches |
 | 24 | [The Verification Gap](verification-gap/) | What remains unproven and why |
@@ -100,15 +100,15 @@ This section takes you from "I use AI tools but I don't know how they're secured
 
 ## How to read this
 
-**Part I** stands alone — stop after Chapter 4 and you'll understand why navra exists and what problem it solves.
+**Part I** stands alone — stop after Chapter 4 and you'll understand why noren exists and what problem it solves.
 
-**Part II** explains the classical OS security concepts that navra adapts — capabilities, rings, IFC, microkernels. If you're a security person, skim this. If you're an AI person, read it carefully.
+**Part II** explains the classical OS security concepts that noren adapts — capabilities, rings, IFC, microkernels. If you're a security person, skim this. If you're an AI person, read it carefully.
 
 **Part III** covers the cryptography behind agent identity and capability tokens — Ed25519, DIDs, CBOR, delegation chains.
 
 **Part IV** explains the MCP protocol and where security enforcement happens in the request lifecycle.
 
-**Part V** covers formal verification — what Kani and TLA+ prove about navra's security properties, and what they don't.
+**Part V** covers formal verification — what Kani and TLA+ prove about noren's security properties, and what they don't.
 
 **Part VI** covers privacy engineering — how content filtering works at the gateway layer, from regex to ONNX models.
 

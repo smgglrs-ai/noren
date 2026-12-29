@@ -1,6 +1,6 @@
 +++
 title = "14. Post-Quantum Readiness"
-description = "Why quantum computers threaten Ed25519, what NIST standardized as replacements, and how navra's algorithm-agile design makes the transition a config change."
+description = "Why quantum computers threaten Ed25519, what NIST standardized as replacements, and how noren's algorithm-agile design makes the transition a config change."
 weight = 140
 template = "docs/page.html"
 
@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-From the previous three chapters, you know that navra's security model rests on Ed25519 digital signatures. Every capability token is signed with Ed25519. Every agent identity is an Ed25519 public key encoded as a `did:key`. The delegation chain, the revocation system, the audit trail — all of it depends on one assumption: that Ed25519 signatures cannot be forged.
+From the previous three chapters, you know that noren's security model rests on Ed25519 digital signatures. Every capability token is signed with Ed25519. Every agent identity is an Ed25519 public key encoded as a `did:key`. The delegation chain, the revocation system, the audit trail — all of it depends on one assumption: that Ed25519 signatures cannot be forged.
 
 That assumption is safe today. It may not be safe in ten years.
 
@@ -33,17 +33,17 @@ Nobody has built a quantum computer large enough to break Ed25519 yet. Current m
 
 But cryptographic migrations take years. NIST began its post-quantum standardization process in 2016 and published final standards in 2024. Organizations that wait until quantum computers exist will be too late — "harvest now, decrypt later" attacks mean that data signed today with breakable algorithms could be forged retroactively.
 
-navra doesn't need to switch algorithms today. But it needs to be *ready* to switch without rewriting the codebase.
+noren doesn't need to switch algorithms today. But it needs to be *ready* to switch without rewriting the codebase.
 
 ## What NIST standardized
 
 In August 2024, NIST published three post-quantum cryptography standards:
 
-- **ML-KEM** (FIPS 203) — key encapsulation (for encryption). Not relevant to navra's signature use case.
+- **ML-KEM** (FIPS 203) — key encapsulation (for encryption). Not relevant to noren's signature use case.
 - **ML-DSA** (FIPS 204) — digital signatures, based on lattice problems. Formerly known as Dilithium. This is the primary replacement for Ed25519 in signature applications.
 - **SLH-DSA** (FIPS 205) — digital signatures, based on hash functions. Larger signatures but relies on simpler assumptions.
 
-For navra, ML-DSA is the most relevant. It provides the same sign/verify operations as Ed25519, with security based on the hardness of module lattice problems — which no known quantum algorithm can solve efficiently.
+For noren, ML-DSA is the most relevant. It provides the same sign/verify operations as Ed25519, with security based on the hardness of module lattice problems — which no known quantum algorithm can solve efficiently.
 
 ### The size problem
 
@@ -55,13 +55,13 @@ ML-DSA works, but its signatures and keys are much larger than Ed25519:
 | Signature | 64 bytes | 3,309 bytes |
 | Private key | 32 bytes | 4,032 bytes |
 
-A navra capability token with Ed25519 fits in under 500 bytes. With ML-DSA-65, the signature alone is 3,309 bytes — the token would be 4,000+ bytes.
+A noren capability token with Ed25519 fits in under 500 bytes. With ML-DSA-65, the signature alone is 3,309 bytes — the token would be 4,000+ bytes.
 
 For tokens traveling over local Unix domain sockets between processes on the same machine, this is manageable. For tokens embedded in HTTP headers to upstream MCP servers, it's less comfortable. The trade-off is real, but security wins over compactness when the alternative is forgeable tokens.
 
 ## Algorithm agility: the CapSigner trait
 
-navra's answer to the migration problem is the `CapSigner` trait from Chapter 10:
+noren's answer to the migration problem is the `CapSigner` trait from Chapter 10:
 
 ```rust
 pub trait CapSigner: Send + Sync {
@@ -163,7 +163,7 @@ The token system doesn't know or care that two algorithms are running. It calls 
 
 ## DID evolution
 
-There's a wrinkle: `did:key` embeds the multicodec prefix, which identifies the key type. Today, Ed25519 keys use the prefix `0xed01`, and every navra DID starts with `z6Mk`.
+There's a wrinkle: `did:key` embeds the multicodec prefix, which identifies the key type. Today, Ed25519 keys use the prefix `0xed01`, and every noren DID starts with `z6Mk`.
 
 For ML-DSA keys, a different multicodec prefix would be registered. For hybrid keys, the DID would need to encode both public keys. The `did:key` specification supports this through composite key representations.
 
@@ -195,9 +195,9 @@ The gateway reads this setting, instantiates the appropriate `CapSigner` impleme
 
 No code changes to the token system. No changes to delegation validation. No changes to the audit trail. The `CapSigner` trait absorbs the complexity at the boundary.
 
-## What navra doesn't do yet
+## What noren doesn't do yet
 
-To be clear about the current state: navra uses Ed25519 today. The ML-DSA and hybrid implementations shown above are the planned design, not shipped code. What exists today is the *infrastructure* for the transition:
+To be clear about the current state: noren uses Ed25519 today. The ML-DSA and hybrid implementations shown above are the planned design, not shipped code. What exists today is the *infrastructure* for the transition:
 
 - The `CapSigner` trait abstracts the algorithm.
 - No code outside `identity.rs` references Ed25519 types directly.
@@ -214,6 +214,6 @@ The `CapSigner` trait is a small piece of code — five methods, no complex gene
 
 ## What's next
 
-Part III is complete. You now understand how navra builds cryptographic identity from first principles: Ed25519 signatures (Chapter 10), self-verifying `did:key` identifiers (Chapter 11), CBOR-encoded capability tokens (Chapter 12), attenuating delegation chains (Chapter 13), and the path to post-quantum readiness (this chapter).
+Part III is complete. You now understand how noren builds cryptographic identity from first principles: Ed25519 signatures (Chapter 10), self-verifying `did:key` identifiers (Chapter 11), CBOR-encoded capability tokens (Chapter 12), attenuating delegation chains (Chapter 13), and the path to post-quantum readiness (this chapter).
 
 Part IV moves from *identity* to *protocol*: how these tokens travel over JSON-RPC, what the MCP protocol looks like on the wire, and where exactly in the request lifecycle the gateway enforces the security checks you've been reading about.

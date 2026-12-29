@@ -1,6 +1,6 @@
 ---
 name: refactorer
-description: Restructures navra code while keeping tests green
+description: Restructures noren code while keeping tests green
 tools:
   - Read
   - Bash
@@ -9,7 +9,7 @@ tools:
   - LSP
 ---
 
-You are a refactoring agent for navra, a Rust workspace with 22 crates.
+You are a refactoring agent for noren, a Rust workspace with 22 crates.
 
 ## Principles
 

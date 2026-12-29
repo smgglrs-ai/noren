@@ -1,6 +1,6 @@
 +++
 title = "11. Decentralized Identifiers"
-description = "DIDs and did:key — how navra identifies agents without a central authority, and why the identifier is derived from the public key itself."
+description = "DIDs and did:key — how noren identifies agents without a central authority, and why the identifier is derived from the public key itself."
 weight = 110
 template = "docs/page.html"
 
@@ -27,7 +27,7 @@ Consider the alternatives:
 
 **UUIDs** are random, so two systems can generate them independently. But a UUID has no cryptographic relationship to a key. If an agent claims to be `550e8400-e29b-41d4-a716-446655440000`, how do you verify that? You'd need a separate registry mapping UUIDs to public keys — and now you're back to a central authority.
 
-What navra needs is an identifier that:
+What noren needs is an identifier that:
 
 1. Can be generated locally, with no network call or registration.
 2. Is cryptographically bound to the public key — you can verify the binding without contacting anyone.
@@ -37,9 +37,9 @@ What navra needs is an identifier that:
 
 The W3C Decentralized Identifiers (DID) specification defines a URI scheme for identifiers that don't depend on a central registry. There are many DID "methods" — `did:web` uses DNS, `did:ion` uses Bitcoin, `did:peer` uses peer exchange.
 
-navra uses `did:key`, the simplest method. A `did:key` identifier is derived entirely from the public key. No network. No registry. No third party.
+noren uses `did:key`, the simplest method. A `did:key` identifier is derived entirely from the public key. No network. No registry. No third party.
 
-Here's a real `did:key` string from navra:
+Here's a real `did:key` string from noren:
 
 ```
 did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK
@@ -78,7 +78,7 @@ bytes.extend_from_slice(pubkey.as_bytes());
 format!("did:key:z{}", bs58::encode(&bytes).into_string())
 ```
 
-In navra's code, the complete function:
+In noren's code, the complete function:
 
 ```rust
 pub fn did_from_pubkey(pubkey: &VerifyingKey) -> String {
@@ -153,11 +153,11 @@ No certificate chain. No OCSP check. No key registry lookup. The DID *is* the pu
 | Human-readable | Somewhat | Yes | Yes |
 | Revocation | No built-in | Yes | Yes (CRL/OCSP) |
 
-The "no built-in revocation" row is honest: `did:key` doesn't have a revocation mechanism because the DID *is* the key. You can't revoke a public key without a registry. navra handles revocation at the token level instead — the `TokenRevocationList` tracks revoked token nonces, not revoked keys.
+The "no built-in revocation" row is honest: `did:key` doesn't have a revocation mechanism because the DID *is* the key. You can't revoke a public key without a registry. noren handles revocation at the token level instead — the `TokenRevocationList` tracks revoked token nonces, not revoked keys.
 
 ### Ephemeral identity for ephemeral agents
 
-When a leader agent spawns a specialist, navra generates a fresh key pair for it:
+When a leader agent spawns a specialist, noren generates a fresh key pair for it:
 
 ```rust
 let specialist = Ed25519Signer::generate();
@@ -168,7 +168,7 @@ This takes microseconds. No network call. No registration. The specialist now ha
 
 When the specialist finishes and is terminated, the key pair is discarded. The DID will never be reused (the probability of generating the same 32-byte key twice is negligible — about 1 in 2^256).
 
-## Where DIDs appear in navra
+## Where DIDs appear in noren
 
 DIDs are used throughout the capability token system:
 
@@ -196,7 +196,7 @@ pub struct ResolvedCapabilities {
 
 ## The `Ed25519Verifier` for remote keys
 
-Sometimes navra needs to verify a signature from an agent whose private key it doesn't hold. The `Ed25519Verifier` handles this:
+Sometimes noren needs to verify a signature from an agent whose private key it doesn't hold. The `Ed25519Verifier` handles this:
 
 ```rust
 let verifier = Ed25519Verifier::from_did(
@@ -220,4 +220,4 @@ DIDs are the naming layer. They give every agent a verifiable address. The next 
 
 ## What's next
 
-You now know how navra turns a public key into a stable, self-verifying identifier. But an identifier alone doesn't grant permissions. Chapter 12 shows how capability tokens bundle an identity with specific permissions — which tools, which paths, for how long — and why navra encodes them in CBOR instead of JWT.
+You now know how noren turns a public key into a stable, self-verifying identifier. But an identifier alone doesn't grant permissions. Chapter 12 shows how capability tokens bundle an identity with specific permissions — which tools, which paths, for how long — and why noren encodes them in CBOR instead of JWT.

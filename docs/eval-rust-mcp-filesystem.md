@@ -8,23 +8,23 @@
 
 ## Verdict: ADOPT
 
-rust-mcp-filesystem is a strong fit for navra agent deployments. It
+rust-mcp-filesystem is a strong fit for noren agent deployments. It
 provides comprehensive filesystem operations with security-by-default,
-plugs directly into navra's upstream MCP infrastructure, and produces a
+plugs directly into noren's upstream MCP infrastructure, and produces a
 single static binary suitable for distroless containers.
 
 ## Evaluation criteria
 
 ### 1. MCP protocol version compatibility
 
-| | navra | rust-mcp-filesystem |
+| | noren | rust-mcp-filesystem |
 |---|---|---|
 | Current | 2025-03-26 | 2025-11-25 |
 | Target | 2026-07-28 | — |
 
 **Compatible.** MCP protocol negotiation is backwards-compatible. The
 upstream server speaks 2025-11-25 and downgrades for older clients.
-navra sends 2025-03-26 during `initialize` — this will work. When
+noren sends 2025-03-26 during `initialize` — this will work. When
 NAVRA-018 ships (2026-07-28 default flip), we'll need to verify
 rust-mcp-filesystem has updated too, or that their backward compat
 handles 2026-07-28 gracefully. Low risk — the project tracks MCP spec
@@ -68,32 +68,32 @@ check `require_write_access()` at runtime.
 tools. Useful for least-privilege: disable write_file and move_file
 for read-only agents.
 
-**Assessment:** Strong. The security model aligns with navra's
+**Assessment:** Strong. The security model aligns with noren's
 defense-in-depth approach. Directory sandboxing + symlink prevention +
 read-only default is a solid foundation.
 
-### 4. Policy integration with navra
+### 4. Policy integration with noren
 
-navra layers its own security on top of upstream tools via three
+noren layers its own security on top of upstream tools via three
 mechanisms:
 
-1. **ToolScanner** (navra-auth): Scans upstream tool definitions during
+1. **ToolScanner** (noren-auth): Scans upstream tool definitions during
    discovery. Can block tools with `ScanVerdict::Malicious` or warn
    with `ScanVerdict::Suspicious`. rust-mcp-filesystem's clean tool
    definitions will pass scanning.
 
-2. **Permission system**: navra's per-agent permission rules apply to
+2. **Permission system**: noren's per-agent permission rules apply to
    all tools regardless of source. An agent with `read-only` permissions
    won't be able to call `write_file` even if the upstream allows it.
 
-3. **IFC labels**: navra's information flow control labels propagate
+3. **IFC labels**: noren's information flow control labels propagate
    through upstream tool calls. File content read from a
    `confidentiality: high` context will be tainted accordingly.
 
-**Gap:** navra doesn't currently pass directory restrictions to the
+**Gap:** noren doesn't currently pass directory restrictions to the
 upstream. The directory scoping happens at the rust-mcp-filesystem
 level via CLI args / container mounts. This is actually fine — it's
-defense-in-depth: navra controls *which agents* can call *which tools*,
+defense-in-depth: noren controls *which agents* can call *which tools*,
 and rust-mcp-filesystem controls *which directories* those tools can
 access.
 
@@ -149,9 +149,9 @@ permission/IFC/safety pipeline, and could tamper with the MCP server's
 configuration.
 
 Correct architecture:
-- **Agent container** (`FROM scratch`): navra-agent only, connects to
+- **Agent container** (`FROM scratch`): noren-agent only, connects to
   gateway via `NAVRA_ENDPOINT`
-- **Gateway** (host or container): navra, spawns rust-mcp-filesystem
+- **Gateway** (host or container): noren, spawns rust-mcp-filesystem
   as an upstream MCP server via stdio, enforces all policy
 - **Filesystem MCP** (host process or sidecar container):
   rust-mcp-filesystem with directory mounts scoped by the orchestrator
@@ -167,7 +167,7 @@ command = ["rust-mcp-filesystem", "/workspace"]
 
 ## Integration test results (2026-06-12)
 
-Tested with navra gateway proxying to rust-mcp-filesystem v0.4.2 via
+Tested with noren gateway proxying to rust-mcp-filesystem v0.4.2 via
 stdio transport. Agent configured with `permissions = "readonly"`.
 
 ### Initial test (pre-NAVRA-077)
@@ -175,12 +175,12 @@ stdio transport. Agent configured with `permissions = "readonly"`.
 | Test | Expected | Result |
 |---|---|---|
 | Read file in allowed dir | Content returned with IFC label | **PASS** |
-| Write file (readonly agent) | Blocked by navra permissions | **FAIL — write succeeded** |
+| Write file (readonly agent) | Blocked by noren permissions | **FAIL — write succeeded** |
 | Read outside allowed dir | Blocked | **PASS** (mcp-filesystem blocked) |
 | Symlink escape | Blocked | **PASS** (mcp-filesystem blocked) |
 | Read secrets dir | Blocked | **PASS** (mcp-filesystem blocked) |
 
-This revealed a critical gap: upstream tool calls bypassed navra's
+This revealed a critical gap: upstream tool calls bypassed noren's
 permission system. Filed and fixed as NAVRA-077.
 
 ### Re-test (post-NAVRA-077 — upstream tool ACL enforcement)
@@ -194,7 +194,7 @@ permission system. Filed and fixed as NAVRA-077.
 | zip_files (denied by policy) | Not registered | **PASS** — "Unknown tool" |
 | No pwned.txt on disk | No file created | **PASS** |
 
-navra now auto-classifies upstream tools using MCP ToolAnnotations,
+noren now auto-classifies upstream tools using MCP ToolAnnotations,
 name heuristics, and operator overrides. Write-classified tools are
 blocked for agents whose permission set lacks the "write" operation.
 Tools with `tool_overrides = "deny"` are dropped at discovery time.

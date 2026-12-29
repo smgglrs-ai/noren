@@ -1,15 +1,15 @@
 ---
-name: navra-diagnose
-description: Explain why a navra tool call was blocked — reads audit trail, traces denial chain, suggests fix
+name: noren-diagnose
+description: Explain why a noren tool call was blocked — reads audit trail, traces denial chain, suggests fix
 ---
 
-Diagnose navra security denials by reading the blackbox audit log.
+Diagnose noren security denials by reading the blackbox audit log.
 
 ## Usage
 
-- `/navra-diagnose` — show recent denials and explain each
-- `/navra-diagnose file_write` — filter by tool name
-- `/navra-diagnose claude` — filter by agent name
+- `/noren-diagnose` — show recent denials and explain each
+- `/noren-diagnose file_write` — filter by tool name
+- `/noren-diagnose claude` — filter by agent name
 - User can also describe the problem: "my git push was blocked"
 
 ## Workflow
@@ -17,10 +17,10 @@ Diagnose navra security denials by reading the blackbox audit log.
 ### 1. Locate the blackbox database
 
 ```bash
-DB="${XDG_DATA_HOME:-$HOME/.local/share}/navra/blackbox.db"
+DB="${XDG_DATA_HOME:-$HOME/.local/share}/noren/blackbox.db"
 ```
 
-If it doesn't exist, tell the user navra hasn't recorded any
+If it doesn't exist, tell the user noren hasn't recorded any
 activity yet (is the service running?).
 
 ### 2. Query recent denials
@@ -54,7 +54,7 @@ sqlite3 "$DB" "
 
 **`denied_acl`** — Path or tool rule blocked the call.
 
-Read the navra config to find the matching rule:
+Read the noren config to find the matching rule:
 
 ```bash
 cat ~/.config/navra/config.toml
@@ -118,7 +118,7 @@ allow it — but warn about security implications.
 
 **IFC denial fixes:**
 
-- "This is by design — navra prevents data exfiltration by
+- "This is by design — noren prevents data exfiltration by
   blocking writes after reading sensitive data. Options:
   1. Use separate sessions for reading and writing
   2. Set `tainted_write_policy = \"approve\"` to allow with
@@ -154,5 +154,5 @@ Always warn when a suggestion would weaken security:
   dumping thousands of rows
 - The `tool_args` field may be truncated to 4096 bytes and
   PII-filtered — partial information is expected
-- If no denials are found, check if navra is running:
-  `systemctl --user status navra`
+- If no denials are found, check if noren is running:
+  `systemctl --user status noren`

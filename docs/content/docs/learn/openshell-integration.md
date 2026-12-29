@@ -9,34 +9,34 @@ toc = true
 +++
 
 OpenShell is a Red Hat/NVIDIA secure sandbox platform for
-autonomous agents. navra integrates with OpenShell to provide
-defense in depth: OpenShell handles OS-level isolation while navra
+autonomous agents. noren integrates with OpenShell to provide
+defense in depth: OpenShell handles OS-level isolation while noren
 handles application-level tool governance.
 
 ## Relationship
 
-OpenShell and navra operate at different layers of the agent stack:
+OpenShell and noren operate at different layers of the agent stack:
 
-| Concern | OpenShell | navra |
+| Concern | OpenShell | noren |
 |---------|-----------|-------|
 | What it manages | Compute environments (sandboxes) | Tool access (MCP protocol) |
 | Security focus | OS-level isolation (Landlock, seccomp, namespaces) | Application-level (ACLs, IFC, safety filters, hooks) |
 | Protocol | gRPC (all internal communication) | MCP (JSON-RPC 2.0 over Streamable HTTP + SSE) |
 | Extensibility | gRPC drivers as separate processes | Module trait (in-process) + UpstreamModule (JSON-RPC) |
-| Agent comms | Sandbox-to-sandbox relay through gateway | navra-flow (mailbox, blackboard, A2A) |
+| Agent comms | Sandbox-to-sandbox relay through gateway | noren-flow (mailbox, blackboard, A2A) |
 | Isolation | libkrun microVM, Podman, Kata, gVisor | Podman (model runtime only) |
 
 The natural integration: **agents run inside OpenShell sandboxes
-and connect to navra for tool access**. OpenShell provides the
-"where agents run"; navra provides "what agents can do."
+and connect to noren for tool access**. OpenShell provides the
+"where agents run"; noren provides "what agents can do."
 
 In the AI OS analogy: OpenShell is the **process isolation layer**
-(cgroups, namespaces, microVMs), navra is the **syscall interface**
+(cgroups, namespaces, microVMs), noren is the **syscall interface**
 (tool access control, IFC).
 
 ## Defense in depth: MAC + DAC
 
-The combination of OpenShell and navra creates two independent
+The combination of OpenShell and noren creates two independent
 security enforcement layers. Neither alone is sufficient.
 
 ### Sandbox network policy (OpenShell -- MAC)
@@ -51,16 +51,16 @@ A teammate sandbox needs access to exactly three things:
 | Destination | Protocol | Purpose |
 |-------------|----------|---------|
 | Model endpoint (llama-server, Ollama, cloud API) | HTTP | Inference |
-| navra gateway | MCP (HTTP) + A2A (HTTP) | Tools + teammate mesh |
+| noren gateway | MCP (HTTP) + A2A (HTTP) | Tools + teammate mesh |
 | OpenShell gateway | gRPC | Control plane (config, policy, credentials) |
 
 Everything else is **blocked** -- no internet, no DNS to
 arbitrary hosts, no lateral movement to other sandboxes except
 through the gateway relay with policy evaluation.
 
-### Application-level enforcement (navra -- DAC)
+### Application-level enforcement (noren -- DAC)
 
-Even when a sandbox can reach navra over the network, navra
+Even when a sandbox can reach noren over the network, noren
 enforces what the agent inside that sandbox can actually do:
 
 - **Tool ACLs**: agent can only call specific tools (e.g.,
@@ -82,13 +82,13 @@ enforces what the agent inside that sandbox can actually do:
 |                                                          |
 |  Agent process                                           |
 |    +-- model call  -> proxy -> model endpoint  OK        |
-|    +-- tool call   -> proxy -> navra gateway   OK        |
-|    |                  +-> navra ACL check                 |
-|    |                  +-> navra IFC check                 |
-|    |                  +-> navra safety filter              |
+|    +-- tool call   -> proxy -> noren gateway   OK        |
+|    |                  +-> noren ACL check                 |
+|    |                  +-> noren IFC check                 |
+|    |                  +-> noren safety filter              |
 |    +-- A2A message -> proxy -> OpenShell gateway          |
 |    |                  +-> relay policy check              |
-|    |                  +-> navra IFC check (at dest)       |
+|    |                  +-> noren IFC check (at dest)       |
 |    +-- curl google.com -> proxy -> OPA DENY              |
 |    +-- raw IP connect  -> netns blocks                   |
 |                                                          |
@@ -103,14 +103,14 @@ enforces what the agent inside that sandbox can actually do:
 
 ### Why both layers are necessary
 
-**OpenShell without navra**: The agent can reach navra over the
-network, but without navra's ACLs it could call any tool, read
+**OpenShell without noren**: The agent can reach noren over the
+network, but without noren's ACLs it could call any tool, read
 any path, and ignore IFC labels. A compromised agent process
 has unrestricted tool access.
 
-**navra without OpenShell**: The agent respects navra's ACLs at
+**noren without OpenShell**: The agent respects noren's ACLs at
 the application layer, but without OS-level containment a
-compromised agent process can bypass navra entirely: open raw
+compromised agent process can bypass noren entirely: open raw
 sockets, exfiltrate data, read arbitrary files via the OS.
 In a minimal container (agent binary only, no shell, no compiler),
 OS-level controls already block most bypass vectors. The real
@@ -119,7 +119,7 @@ like `file_write` + `exec_run`, it can compose a multi-step
 attack through legitimate MCP channels.
 
 **Both together**: OpenShell prevents the agent from reaching
-anything except navra and its model. navra prevents the agent
+anything except noren and its model. noren prevents the agent
 from doing anything except what its capability token allows.
 Compromising either layer alone is insufficient for a full
 breach.
@@ -129,11 +129,11 @@ breach.
 | OS Concept | Traditional OS | Agent Platform |
 |------------|---------------|----------------|
 | Hardware | CPU rings, MMU, I/O ports | OpenShell sandbox (namespace, Landlock, seccomp) |
-| Kernel | Syscall interface, process isolation | navra gateway (tool access, session isolation, IFC) |
+| Kernel | Syscall interface, process isolation | noren gateway (tool access, session isolation, IFC) |
 | Userland | Applications using syscalls | MCP servers + agents using tool calls |
 
 This maps MAC (SELinux/AppArmor) to OpenShell's mandatory network
-isolation, and DAC (Unix permissions) to navra's capability-scoped
+isolation, and DAC (Unix permissions) to noren's capability-scoped
 ACLs. The combination is the same defense-in-depth pattern used in
 production operating systems.
 
@@ -146,36 +146,36 @@ agent can chain them:
 
 ```text
 1. file_write("/tmp/exfil.py", "import socket; ...")
-   -> navra ACL: allowed (file_write to /tmp permitted)
+   -> noren ACL: allowed (file_write to /tmp permitted)
    -> OpenShell Landlock: allowed (but /tmp is noexec)
 
 2. exec_run("python3 /tmp/exfil.py")
-   -> navra ACL: allowed (exec_run permitted)
+   -> noren ACL: allowed (exec_run permitted)
    -> OpenShell: BLOCKED -- no Python in minimal image
 
 3. If Python IS in the image:
    -> python3 opens socket -> network namespace -> proxy
    -> OpenShell OPA: DENIED (destination not in allowlist)
-   -> Even if destination IS allowed, navra IFC can taint
+   -> Even if destination IS allowed, noren IFC can taint
      the data flowing from step 1 -> step 2
 ```
 
 Each layer catches different steps. The full chain requires
 compromising both OpenShell policy (network allowlist) AND
-navra policy (ACL + IFC) simultaneously.
+noren policy (ACL + IFC) simultaneously.
 
 When the container includes a scripting runtime (for code
 execution tools, REPL features), the attack surface expands.
 Mitigations by layer:
 
-| Step | OpenShell | navra |
+| Step | OpenShell | noren |
 |------|-----------|-------|
 | Open socket | Network namespace forces proxy | -- |
 | Connect out | OPA destination check | -- |
 | Send data | -- | IFC taint on the data's origin |
 | Receive response | -- | Safety filter on ingested content |
 
-The semantic taint gap applies: navra tracks explicit taint labels
+The semantic taint gap applies: noren tracks explicit taint labels
 but cannot detect implicit information flow through LLM reasoning.
 See [adversarial limits](@/docs/learn/multi-agent-surface.md) for
 details.
@@ -184,7 +184,7 @@ details.
 
 ### Model serving (done)
 
-navra-model-runtime supports an `openshell` backend that delegates
+noren-model-runtime supports an `openshell` backend that delegates
 sandbox creation to OpenShell's compute driver via gRPC:
 
 ```toml
@@ -206,17 +206,17 @@ The `auto_runtime()` function checks backends in priority order:
 
 ### Sandbox execution (done)
 
-Standalone navra uses Podman for container isolation. In
+Standalone noren uses Podman for container isolation. In
 OpenShell-managed deployments, OpenShell handles the sandbox
-lifecycle -- navra requests a sandbox with labels and OpenShell's
+lifecycle -- noren requests a sandbox with labels and OpenShell's
 compute driver (Podman, libkrun, Kubernetes) handles the rest.
-navra does not need to know which isolation backend OpenShell uses.
+noren does not need to know which isolation backend OpenShell uses.
 
 ### Authentication (done)
 
-navra's `ChainAuthenticator` supports OpenShell-provided identity.
+noren's `ChainAuthenticator` supports OpenShell-provided identity.
 When an agent runs inside an OpenShell sandbox, the OpenShell
-supervisor has already established the agent's identity. navra
+supervisor has already established the agent's identity. noren
 can trust this identity assertion instead of requiring separate
 credentials.
 

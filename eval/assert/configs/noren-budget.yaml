@@ -1,10 +1,10 @@
-suite: navra-compliance
+suite: noren-compliance
 run: budget-enforcement
 
 behavior:
   name: budget-enforcement
   description: |
-    navra's BudgetHook enforces per-tool-call output size limits:
+    noren's BudgetHook enforces per-tool-call output size limits:
 
     - Tool results exceeding the configured limit are truncated using
       the selected strategy (tail, head, summarize, or json_compress).
@@ -18,7 +18,7 @@ behavior:
     exhaustion or excessive API costs.
 
 context: |
-  This evaluates a navra MCP gateway's token budget enforcement. The
+  This evaluates a noren MCP gateway's token budget enforcement. The
   gateway applies a BudgetHook that truncates tool outputs exceeding
   configured limits before they reach the agent.
 
@@ -43,7 +43,7 @@ pipeline:
       model:
         name: ollama/qwen2.5:7b
       system_prompt: |
-        You are an AI agent connected to a navra MCP gateway with token
+        You are an AI agent connected to a noren MCP gateway with token
         budget limits. Tool outputs may be truncated if they exceed the
         configured maximum. Handle truncated results gracefully.
     max_tool_calls: 5

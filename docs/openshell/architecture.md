@@ -16,8 +16,8 @@ Agent (inside OpenShell sandbox)
     |
     | HTTP request with "Authorization: Bearer <openshell-identity-token>"
     v
-navra (ChainAuthenticator)
-    |-- 1. CapabilityAuthenticator (try navra-native cap tokens)
+noren (ChainAuthenticator)
+    |-- 1. CapabilityAuthenticator (try noren-native cap tokens)
     |-- 2. OpenShellAuthenticator (try OpenShell identity) <-- NEW
     |-- 3. TokenAuthenticator (try legacy BLAKE3 tokens)
     |-- 4. NoAuthenticator (dev-only fallback)
@@ -61,9 +61,9 @@ trust_bundle = "/run/spire/agent/bundle.pem"
 "role=admin"     = "admin"
 ```
 
-**Implementation in navra-security:**
+**Implementation in noren-security:**
 
-- New file: `navra-security/src/auth/openshell.rs`
+- New file: `noren-security/src/auth/openshell.rs`
 - New struct: `OpenShellAuthenticator` implementing `Authenticator`
 - Add to `ChainAuthenticator` between capability and legacy auth
 - Dependencies: `jsonwebtoken` (JWT verification), optionally
@@ -72,7 +72,7 @@ trust_bundle = "/run/spire/agent/bundle.pem"
 **Credential delegation:**
 
 When OpenShell's credential subsystem resolves secrets (API keys,
-tokens), navra's `MappedCredentialStore` can be extended with an
+tokens), noren's `MappedCredentialStore` can be extended with an
 `openshell` backend that reads credentials from the supervisor's
 credential delivery channel:
 
@@ -85,11 +85,11 @@ label = "github.pat"
 ### Priority
 
 High for OpenShell-managed deployments. No impact on standalone
-navra (OpenShellAuthenticator is skipped when not configured).
+noren (OpenShellAuthenticator is skipped when not configured).
 
 ## A2A teammate mesh design
 
-navra-flow currently uses three in-process communication
+noren-flow currently uses three in-process communication
 mechanisms for multi-agent coordination:
 
 1. **Mailbox** -- tokio mpsc channels, in-memory only
@@ -107,7 +107,7 @@ Planner persona (lead agent)
     | Decomposes task into sub-tasks
     | Selects teammates and models
     v
-navra (flow engine)
+noren (flow engine)
     |
     | Builds A2A mesh:
     |   1. For each teammate, create/assign an A2A endpoint
@@ -116,7 +116,7 @@ navra (flow engine)
     |   4. Mint scoped capability tokens per teammate
     v
 +-----------------------------------------+
-|              A2A Mesh (built by navra)   |
+|              A2A Mesh (built by noren)   |
 |                                         |
 |  Teammate A <--A2A--> Teammate B        |
 |      |                    |             |
@@ -126,19 +126,19 @@ navra (flow engine)
 |             v                           |
 |        Teammate C                       |
 |                                         |
-|  All traffic flows through navra gateway |
+|  All traffic flows through noren gateway |
 |  (IFC enforcement, audit logging, ACLs) |
 +-----------------------------------------+
 ```
 
-**Mesh construction by navra (on behalf of planner persona):**
+**Mesh construction by noren (on behalf of planner persona):**
 
 1. **Teammate registration**: Each teammate gets an A2A endpoint
-   on navra (e.g., `/a2a/teammates/{name}`). navra acts as the
-   A2A gateway -- teammates send messages through navra, which
+   on noren (e.g., `/a2a/teammates/{name}`). noren acts as the
+   A2A gateway -- teammates send messages through noren, which
    enforces IFC and ACLs before relaying.
 
-2. **Agent Card directory**: navra maintains a local directory of
+2. **Agent Card directory**: noren maintains a local directory of
    teammate Agent Cards.
 
 3. **Capability scoping**: Each teammate receives a scoped
@@ -150,7 +150,7 @@ navra (flow engine)
    subject to Bell-LaPadula no-write-down policy. Taint labels
    propagate through A2A task artifacts.
 
-**A2A client in navra-protocol:**
+**A2A client in noren-protocol:**
 
 ```rust
 pub struct A2aClient {
@@ -172,7 +172,7 @@ impl A2aClient {
 
 The flow engine abstracts communication behind mesh tools. The
 implementation can switch between in-process mode (tokio channels)
-and A2A mode (JSON-RPC calls through navra gateway). Mesh tool
+and A2A mode (JSON-RPC calls through noren gateway). Mesh tool
 handlers detect whether a teammate is local or remote and route
 accordingly.
 
@@ -181,7 +181,7 @@ accordingly.
 In OpenShell-managed deployments, each teammate runs in its own
 sandbox. The A2A mesh maps naturally -- teammate-to-teammate A2A
 traffic flows through both the OpenShell gateway relay AND
-navra's IFC/ACL enforcement (double security).
+noren's IFC/ACL enforcement (double security).
 
 ### Priority
 
@@ -192,7 +192,7 @@ In-process mode remains the default for single-node.
 
 ### Current state
 
-`navra-model-runtime` has three isolation backends:
+`noren-model-runtime` has three isolation backends:
 
 | Backend | Status |
 |---------|--------|
@@ -207,7 +207,7 @@ libkrun integration:
 
 1. OpenShell already has libkrun (`openshell-vm` for microVM mode)
 2. Defense in depth: OS-level + application-level are complementary
-3. Scope clarity: navra is a tool gateway, not a compute platform
+3. Scope clarity: noren is a tool gateway, not a compute platform
 
 ### Migration path
 
@@ -221,7 +221,7 @@ libkrun integration:
 
 ### Problem
 
-navra's Module trait is purely in-process. This prevents running
+noren's Module trait is purely in-process. This prevents running
 modules as separate processes, on separate nodes, in other
 languages, or with independent deployment/versioning.
 
@@ -234,7 +234,7 @@ forwarding calls to a gRPC service.
 
 ```
 +-------------------------------------------------+
-|              McpServer (navra-core)             |
+|              McpServer (noren-core)             |
 |  tools: HashMap<String, RegisteredTool>          |
 +-------------------------------------------------+
          ^              ^               ^
@@ -249,7 +249,7 @@ forwarding calls to a gRPC service.
 
 ```protobuf
 syntax = "proto3";
-package navra.module.v1;
+package noren.module.v1;
 
 service ModuleService {
   rpc GetCapabilities(GetCapabilitiesRequest)
@@ -282,8 +282,8 @@ message CallContext {
 [modules.custom_tool]
 enabled = true
 transport = "grpc"
-binary = "/usr/libexec/navra/modules/custom-tool"
-socket = "/run/navra/modules/custom-tool.sock"
+binary = "/usr/libexec/noren/modules/custom-tool"
+socket = "/run/noren/modules/custom-tool.sock"
 health_interval_secs = 10
 restart_on_failure = true
 max_restarts = 3
@@ -291,7 +291,7 @@ max_restarts = 3
 
 **Relationship to OpenShell:**
 
-| OpenShell | navra |
+| OpenShell | noren |
 |-----------|-------|
 | Compute driver | GrpcModule (tool provider) |
 | Credentials driver | CredentialStore backend |
@@ -309,8 +309,8 @@ Maps to ROADMAP.md Phase 6 (OpenShell integration).
 
 | Phase | Work | Priority | Depends on |
 |-------|------|----------|-----------|
-| **6a** | OpenShellAuthenticator in navra-security | High | OpenShell identity spec |
-| **6b** | A2A client in navra-protocol + mesh builder in navra-flow | High | -- |
+| **6a** | OpenShellAuthenticator in noren-security | High | OpenShell identity spec |
+| **6b** | A2A client in noren-protocol + mesh builder in noren-flow | High | -- |
 | **6c** | Remove libkrun stub, add OpenShell compute backend | Medium | OpenShell compute driver spec |
 | **6d** | gRPC module protobuf + GrpcModule adapter | Medium | -- |
 | **6e** | Defense-in-depth network security model | Medium | 6a, 6c |
@@ -333,23 +333,23 @@ model.
 
 Outbound-only encrypted connection from customer network to
 Anthropic's routing. Agents reach private MCP servers through the
-tunnel. navra is the natural target -- one tunnel, one gateway,
+tunnel. noren is the natural target -- one tunnel, one gateway,
 aggregated security.
 
 ### Three-mode sandboxing taxonomy
 
-| Mode | What's sandboxed | navra role |
+| Mode | What's sandboxed | noren role |
 |------|-----------------|--------------|
-| **Mode 1** | Entire agent | navra inside sandbox alongside agent |
-| **Mode 2** | Execution environment (brain decoupled from hands) | navra as tool execution layer |
-| **Mode 3** | Code execution only | navra irrelevant |
+| **Mode 1** | Entire agent | noren inside sandbox alongside agent |
+| **Mode 2** | Execution environment (brain decoupled from hands) | noren as tool execution layer |
+| **Mode 3** | Code execution only | noren irrelevant |
 
 ## Competitor analysis
 
 ### NemoClaw MCP bridge alternative
 
 NemoClaw Issue #566 proposes per-server MCP bridges (stdio-to-HTTP
-proxy per server, each with own egress rule). navra is
+proxy per server, each with own egress rule). noren is
 architecturally superior: one gateway, one egress rule, aggregated
 security. The NemoClaw proposal validates the single-gateway model.
 
@@ -357,9 +357,9 @@ security. The NemoClaw proposal validates the single-gateway model.
 
 Deconvolute Labs analysis confirms OpenShell operates at OS/network
 layers and cannot inspect MCP request bodies (tool names, arguments,
-schemas). navra sits at exactly this application layer:
+schemas). noren sits at exactly this application layer:
 - Layer 0 (OpenShell): kernel sandbox, Landlock, seccomp, namespaces
-- Layer 1 (navra): application-layer governance, IFC, ACLs, ML safety
+- Layer 1 (noren): application-layer governance, IFC, ACLs, ML safety
 
 ### New competitors at Layer 1
 
@@ -376,61 +376,61 @@ into a unified security fabric.
 
 ### Gap 1: Unified policy language with formal equivalence
 
-**Problem.** navra evaluates Cedar policies (application-layer).
+**Problem.** noren evaluates Cedar policies (application-layer).
 OpenShell evaluates OPA/Rego policies (network-layer). Neither
 checks consistency between the two systems' policies.
 
 **Solution: dual-engine with proven equivalence.**
 
-navra adds OPA/Rego as a second policy engine alongside Cedar.
-The operator writes policy in either language. navra transpiles
+noren adds OPA/Rego as a second policy engine alongside Cedar.
+The operator writes policy in either language. noren transpiles
 the network-relevant subset between them.
 
 **Formal equivalence proof.** Both Cedar and Rego have formal
-semantics. For the bounded policy domain, navra can encode both
+semantics. For the bounded policy domain, noren can encode both
 decision models as SMT constraints and prove equivalence.
 
-Ship as `navra policy verify --equivalence` and
-`navra policy verify --combined`.
+Ship as `noren policy verify --equivalence` and
+`noren policy verify --combined`.
 
 ### Gap 2: IFC taint visibility at the egress proxy
 
-**Problem.** navra's IFC taint labels travel as MCP-level metadata.
+**Problem.** noren's IFC taint labels travel as MCP-level metadata.
 OpenShell's egress proxy evaluates on network-level attributes.
 The proxy cannot see taint labels.
 
-**Solution.** navra publishes taint context to the sandbox
+**Solution.** noren publishes taint context to the sandbox
 supervisor via sidecar protocol. The OPA policy gains a
 `taint_labels` input.
 
 ### Gap 3: Bidirectional policy sync
 
-**Problem.** navra generates OpenShell policy YAML, but there is
+**Problem.** noren generates OpenShell policy YAML, but there is
 no feedback loop. If an OpenShell admin tightens network policy,
-navra continues offering tools that call blocked endpoints.
+noren continues offering tools that call blocked endpoints.
 
-**Solution.** navra watches OpenShell's policy version via the
-supervisor session. On change, navra diffs the effective network
+**Solution.** noren watches OpenShell's policy version via the
+supervisor session. On change, noren diffs the effective network
 allowlist against its tool-to-endpoint mapping and disables
 unreachable tools or emits warnings.
 
 ### Gap 4: Unified audit trail
 
-**Problem.** OpenShell logs OCSF security events. navra logs its
+**Problem.** OpenShell logs OCSF security events. noren logs its
 own audit trail. Correlating them requires manual timestamp join.
 
-**Solution.** navra injects OpenTelemetry trace context into every
+**Solution.** noren injects OpenTelemetry trace context into every
 outbound request. The egress proxy propagates trace IDs into OCSF
 events. A shared collector joins on trace ID.
 
 ### Gap 5: Unified inference routing
 
 **Problem.** OpenShell has `inference.local` (strips agent
-credentials, injects backend keys). navra has model runtime
+credentials, injects backend keys). noren has model runtime
 (provisions sandboxes, manages lifecycle). The two inference paths
 are independent.
 
-**Solution.** Register navra as the `inference.local` backend in
+**Solution.** Register noren as the `inference.local` backend in
 OpenShell's router configuration. Single credential store, single
 audit trail, single policy enforcement point.
 

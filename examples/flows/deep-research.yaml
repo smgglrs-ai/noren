@@ -68,7 +68,7 @@ tasks:
       - Use specialist "researcher"
       - Have a mandate that instructs the researcher to:
         1. Use knowledge_search to find relevant information in
-           the navra knowledge base
+           the noren knowledge base
         2. Summarize findings with direct quotes and source references
         3. Rate confidence (high/medium/low) for each finding
         4. Flag any contradictions between sources

@@ -7,14 +7,14 @@ template = "docs/page.html"
 toc = true
 +++
 
-navra can evaluate DMN (Decision Model and Notation) decision tables
+noren can evaluate DMN (Decision Model and Notation) decision tables
 as policy guardrails. This lets business analysts and compliance
 officers author tool access rules in a standard visual format, using
 any DMN 1.3+ editor.
 
 ## When to use DMN guardrails
 
-DMN guardrails complement navra's TOML permission rules and Cedar
+DMN guardrails complement noren's TOML permission rules and Cedar
 policies. Use DMN when:
 
 - Compliance officers need to review and modify rules without reading
@@ -27,12 +27,12 @@ policies. Use DMN when:
 ## Authoring a decision table
 
 A DMN decision table maps input conditions to output actions. For
-navra guardrails, the inputs are request context fields and the output
+noren guardrails, the inputs are request context fields and the output
 is an allow/deny decision.
 
 ### Input columns
 
-navra evaluates the decision table twice per tool call: once before
+noren evaluates the decision table twice per tool call: once before
 execution (pre-call) and once after (post-call output validation).
 The `phase` field distinguishes the two evaluations.
 
@@ -85,7 +85,7 @@ A complete DMN file requires:
 3. A `<decisionTable>` inside the decision with input expressions,
    output columns, and rules.
 
-See `policies/example-guardrails.dmn` in the navra repository for a
+See `policies/example-guardrails.dmn` in the noren repository for a
 complete, tested example.
 
 ## Configuration
@@ -135,4 +135,4 @@ Any DMN 1.3+ editor works. Common options:
 - [bpmn.io DMN editor](https://demo.bpmn.io/dmn/) (web, free)
 
 Export the decision table as `.dmn` (DMN XML) and place it in
-navra's policies directory.
+noren's policies directory.

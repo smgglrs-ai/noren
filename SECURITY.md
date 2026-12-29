@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in navra, please report it
+If you discover a security vulnerability in noren, please report it
 responsibly. **Do not open a public GitHub issue.**
 
 Email: **security@smgglrs.ai**
@@ -49,7 +49,7 @@ The following are out of scope:
 
 ## Security Architecture
 
-navra enforces security at the gateway layer with multiple defense
+noren enforces security at the gateway layer with multiple defense
 mechanisms. For a detailed description of the security model, see
 [DESIGN.md](DESIGN.md#security).
 
@@ -67,7 +67,7 @@ verification artifact map.
 
 ## Supported Versions
 
-navra is pre-1.0. Security fixes are applied to the `main` branch.
+noren is pre-1.0. Security fixes are applied to the `main` branch.
 There are no stable release branches yet.
 
 | Version | Supported |

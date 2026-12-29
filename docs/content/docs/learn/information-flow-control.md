@@ -1,6 +1,6 @@
 +++
 title = "8. Information Flow Control"
-description = "Bell-LaPadula, lattices, and taint tracking — how navra prevents data exfiltration even when the agent has legitimate read access."
+description = "Bell-LaPadula, lattices, and taint tracking — how noren prevents data exfiltration even when the agent has legitimate read access."
 weight = 80
 template = "docs/page.html"
 
@@ -35,7 +35,7 @@ The second rule is the insight that matters for AI agents. Access control (capab
 
 Both rules operate on a **lattice** — a partially ordered set where any two elements have a unique least upper bound (join) and greatest lower bound (meet).
 
-navra defines a 2x4 product lattice with two dimensions:
+noren defines a 2x4 product lattice with two dimensions:
 
 **Integrity** (can this data influence actions?):
 
@@ -77,9 +77,9 @@ join(Untrusted/Sensitive, Trusted/Secret)
 This means: if you combine untrusted sensitive data with trusted secret data, the result is untrusted and secret. The label can only go up, never down.
 
 
-## Taint tracking in navra
+## Taint tracking in noren
 
-navra implements Bell-LaPadula with a per-session `TaintTracker`:
+noren implements Bell-LaPadula with a per-session `TaintTracker`:
 
 ```rust
 pub struct TaintTracker {
@@ -157,7 +157,7 @@ The policy is configurable per permission set:
 | `Approve` | Require human approval for tainted writes | Normal development |
 | `Allow` | Allow writes even from tainted sessions | Trusted agents, testing |
 
-When no policy is configured, navra defaults to `Deny`. This is fail-closed design: missing configuration means maximum restriction, not no restriction.
+When no policy is configured, noren defaults to `Deny`. This is fail-closed design: missing configuration means maximum restriction, not no restriction.
 
 ### IFC-aware model routing
 
@@ -186,7 +186,7 @@ Labels are not assigned by the agent (that would be asking the untrusted entity 
 
 ```rust
 pub fn is_external_read_tool(tool_name: &str) -> bool {
-    if tool_name.starts_with("navra_var_") || tool_name.starts_with("navra_") {
+    if tool_name.starts_with("noren_var_") || tool_name.starts_with("noren_") {
         return false;  // gateway-internal tools stay Trusted
     }
     true  // everything else is external
@@ -299,7 +299,7 @@ Once an agent has read external data, it no longer sees `file_write`, `file_edit
 
 Sometimes data needs to flow downward legitimately. A PII filter that redacts names from a document is reducing confidentiality — the redacted version is less sensitive than the original. IFC must allow this, but only under controlled conditions.
 
-navra handles this with `declassify()`:
+noren handles this with `declassify()`:
 
 ```rust
 pub fn declassify(
@@ -359,7 +359,7 @@ redaction.
 
 ## The formal guarantees
 
-navra's IFC properties are verified by Kani:
+noren's IFC properties are verified by Kani:
 
 **INV-1 (Taint Monotonicity):** `absorb()` can only raise the session taint, never lower it.
 
@@ -376,4 +376,4 @@ These are not just test cases — they are exhaustive proofs over all possible i
 
 ## What's next
 
-Capabilities, rings, and IFC are enforcement mechanisms. But the question remains: which code is trusted to run these mechanisms? Chapter 9 introduces [the microkernel idea](../the-microkernel/) — the architectural principle that keeps the trusted computing base as small as possible, and how navra's crate structure embodies it.
+Capabilities, rings, and IFC are enforcement mechanisms. But the question remains: which code is trusted to run these mechanisms? Chapter 9 introduces [the microkernel idea](../the-microkernel/) — the architectural principle that keeps the trusted computing base as small as possible, and how noren's crate structure embodies it.

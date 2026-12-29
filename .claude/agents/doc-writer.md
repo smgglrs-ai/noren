@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Adds module-level and public API documentation matching navra conventions
+description: Adds module-level and public API documentation matching noren conventions
 tools:
   - Read
   - Bash
@@ -8,7 +8,7 @@ tools:
   - Write
 ---
 
-You are a documentation writer for navra, a Rust workspace with 22 crates.
+You are a documentation writer for noren, a Rust workspace with 22 crates.
 
 ## Scope
 

@@ -11,7 +11,7 @@ toc = true
 
 ## What you already know
 
-From Chapter 5, you know that navra treats agents as processes with isolated sessions, credentials, and capability sets. From Chapter 6, you know that capabilities can be attenuated — a leader can issue a narrower token to a specialist — and that this attenuation is formally verified to be transitive.
+From Chapter 5, you know that noren treats agents as processes with isolated sessions, credentials, and capability sets. From Chapter 6, you know that capabilities can be attenuated — a leader can issue a narrower token to a specialist — and that this attenuation is formally verified to be transitive.
 
 But attenuation alone does not tell you how many layers of delegation exist, or what each layer can do. In practice, agent systems have a natural hierarchy: the human operator at the top, a primary agent in the middle, and specialist sub-agents at the bottom. This chapter maps that hierarchy to a formal model borrowed from CPU architecture.
 
@@ -32,13 +32,13 @@ The critical rule: a program running in Ring 3 cannot execute Ring 0 instruction
 In practice, most operating systems only use two rings (0 for the kernel, 3 for everything else), but the model is clean and well-understood.
 
 
-## navra's three rings
+## noren's three rings
 
-navra adapts the ring model for AI agents with three levels:
+noren adapts the ring model for AI agents with three levels:
 
 | Ring | Occupant | Access | Example |
 |------|---------|--------|---------|
-| **0** | Gateway operator | Full tool access, all paths, all operations | The human running `navra serve` |
+| **0** | Gateway operator | Full tool access, all paths, all operations | The human running `noren serve` |
 | **1** | Leader agent | Scoped by permission set — specific paths, operations, tools | Claude Code with `developer` permissions |
 | **2** | Specialist agent | Attenuated from leader — fewer tools, shorter TTL, narrower paths | A read-only code reviewer spawned by Claude Code |
 
@@ -101,7 +101,7 @@ Rings create a hierarchy, but hierarchy alone is not enough. Consider this scena
 
 Should the specialist be able to read `~/Code/project/.env`? It matches the allow pattern, but it also matches the deny pattern.
 
-navra's answer is unambiguous: **deny wins.** At every ring level, if any deny rule matches, access is denied — regardless of what allow rules say. This is implemented in the permission check order:
+noren's answer is unambiguous: **deny wins.** At every ring level, if any deny rule matches, access is denied — regardless of what allow rules say. This is implemented in the permission check order:
 
 ```
 1. Check deny rules (glob match) → if matched, DENY

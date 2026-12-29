@@ -1,6 +1,6 @@
 +++
-title = "navra + custom MCP client"
-description = "Connect any MCP client to navra using Streamable HTTP."
+title = "noren + custom MCP client"
+description = "Connect any MCP client to noren using Streamable HTTP."
 weight = 50
 template = "docs/page.html"
 
@@ -10,13 +10,13 @@ toc = true
 
 ## Prerequisites
 
-- navra running (`navra serve` or systemd service)
+- noren running (`noren serve` or systemd service)
 - A bearer token
 - An MCP client that supports Streamable HTTP or SSE transport
 
 ## Protocol
 
-navra exposes a standard MCP endpoint at:
+noren exposes a standard MCP endpoint at:
 
 ```
 http://localhost:9315/mcp
@@ -120,11 +120,11 @@ async fn main() -> anyhow::Result<()> {
 
 Note: the Rust client does not yet support header-based auth on
 Streamable HTTP. Use the token query parameter or configure
-navra with `--dev-mode` for development.
+noren with `--dev-mode` for development.
 
 ## What the client sees
 
-navra merges tools from all registered upstream MCP servers and its
+noren merges tools from all registered upstream MCP servers and its
 own built-in modules. The client sees a single flat tool list.
 Tool names are prefixed with the module name to avoid collisions
 (e.g., `file_read`, `git_status`, `rag_search`).
@@ -137,7 +137,7 @@ All requests must include a bearer token:
 Authorization: Bearer mcd_<token>
 ```
 
-Tokens are created with `navra token create --name my-client` and
+Tokens are created with `noren token create --name my-client` and
 bound to a permission set that controls which tools the client can
 call.
 
@@ -145,7 +145,7 @@ call.
 
 ### "unauthorized" response
 
-1. Check the token is valid: `navra token list`
+1. Check the token is valid: `noren token list`
 2. Verify the `Authorization` header format (must be `Bearer mcd_...`)
 3. Check the agent config in `config.toml` has the correct `token_hash`
 
@@ -154,7 +154,7 @@ call.
 The audit log shows why:
 
 ```bash
-navra audit --limit 10 --detail
+noren audit --limit 10 --detail
 ```
 
 Common reasons: tool not in the `allow` list, path outside allowed
@@ -162,7 +162,7 @@ directories, or tool requires approval.
 
 ### Connection refused
 
-navra defaults to a Unix socket. If your client needs TCP, ensure
+noren defaults to a Unix socket. If your client needs TCP, ensure
 `config.toml` has:
 
 ```toml

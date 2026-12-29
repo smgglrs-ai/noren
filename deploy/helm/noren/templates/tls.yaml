@@ -10,7 +10,7 @@
 #   re-issue them. Delete the three secrets (see NOTES.txt) to
 #   rotate.
 # - Each secret records the sha256 of its issuing CA cert as the
-#   navra.io/tls-ca-sha256 annotation. Upgrades compare the
+#   noren.io/tls-ca-sha256 annotation. Upgrades compare the
 #   recorded fingerprints across the set: a complete-looking set
 #   whose members were issued under different CAs (partial restore,
 #   manual secret swap) is regenerated atomically, exactly like a
@@ -20,7 +20,7 @@
 #   certs approach expiry, rotate by deleting the tls secrets and
 #   re-running helm upgrade.
 {{- if .Values.tls.enabled }}
-{{- $fullname := include "navra.fullname" . }}
+{{- $fullname := include "noren.fullname" . }}
 {{- $ns := .Release.Namespace }}
 {{- $caSecret := lookup "v1" "Secret" $ns (printf "%s-tls-ca" $fullname) }}
 {{- $serverSecret := lookup "v1" "Secret" $ns (printf "%s-tls-server" $fullname) }}
@@ -59,7 +59,7 @@
 {{- $server := genSignedCert $fullname (list "127.0.0.1") $sans 825 $ca }}
 {{- $client := genSignedCert (printf "%s-client" $fullname) nil nil 825 $ca }}
 
-{{- /* Fingerprint of the fresh CA (navra.io/tls-ca-sha256), used
+{{- /* Fingerprint of the fresh CA (noren.io/tls-ca-sha256), used
         both as the annotation on a fresh issue and as the value
         compared against the stored set's recorded fingerprints.
         Recorded as an annotation on all three secrets at issue
@@ -70,9 +70,9 @@
 {{- $annSha := sha256sum $ca.Cert }}
 {{- if $allPresent }}
   {{- $storedCaSha := sha256sum (index $caSecret.data "ca.crt" | b64dec) }}
-  {{- $caAnn := default "" (index $caSecret.metadata.annotations "navra.io/tls-ca-sha256") }}
-  {{- $srvAnn := default "" (index $serverSecret.metadata.annotations "navra.io/tls-ca-sha256") }}
-  {{- $cliAnn := default "" (index $clientSecret.metadata.annotations "navra.io/tls-ca-sha256") }}
+  {{- $caAnn := default "" (index $caSecret.metadata.annotations "noren.io/tls-ca-sha256") }}
+  {{- $srvAnn := default "" (index $serverSecret.metadata.annotations "noren.io/tls-ca-sha256") }}
+  {{- $cliAnn := default "" (index $clientSecret.metadata.annotations "noren.io/tls-ca-sha256") }}
   {{- if and $caAnn $srvAnn $cliAnn }}
     {{- /* Compare each secret's recorded fingerprint against the
             sha256 of the CA cert actually stored in the CA secret.
@@ -126,21 +126,21 @@ kind: Secret
 metadata:
   name: {{ $fullname }}-tls-ca
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
   {{- if $partial }}
   # Marker for operators auditing an unexpected CA change: this
   # upgrade found an incomplete (or CA-generation-mixed) TLS secret
   # set and rotated all three secrets from a fresh CA (see
   # NOTES.txt).
   annotations:
-    navra.io/tls-rotated-from-partial-set: "true"
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-rotated-from-partial-set: "true"
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- else }}
   # Fingerprint of the CA this secret's certificates were issued
   # under — the next upgrade compares it across all three TLS
   # secrets to detect a set drawn from different CA generations.
   annotations:
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- end }}
 type: Opaque
 stringData:
@@ -152,14 +152,14 @@ kind: Secret
 metadata:
   name: {{ $fullname }}-tls-server
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
   {{- if $partial }}
   annotations:
-    navra.io/tls-rotated-from-partial-set: "true"
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-rotated-from-partial-set: "true"
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- else }}
   annotations:
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- end }}
 type: kubernetes.io/tls
 stringData:
@@ -174,14 +174,14 @@ kind: Secret
 metadata:
   name: {{ $fullname }}-tls-client
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
   {{- if $partial }}
   annotations:
-    navra.io/tls-rotated-from-partial-set: "true"
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-rotated-from-partial-set: "true"
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- else }}
   annotations:
-    navra.io/tls-ca-sha256: {{ $annSha | quote }}
+    noren.io/tls-ca-sha256: {{ $annSha | quote }}
   {{- end }}
 type: Opaque
 stringData:

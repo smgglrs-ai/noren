@@ -1,9 +1,9 @@
-# navra — Model Integration Architecture
+# noren — Model Integration Architecture
 
 ## Goal
 
-Integrate local AI models into navra to support a local voice-first
-assistant combining navra (secure tool execution) with navra-flow
+Integrate local AI models into noren to support a local voice-first
+assistant combining noren (secure tool execution) with noren-flow
 (multi-agent orchestration). Models handle RAG, voice I/O, content
 safety, and vision — all self-hosted, all open source.
 
@@ -21,7 +21,7 @@ via vLLM for better quality.
 
 ### CPU Tier (no GPU required)
 
-Models that run inside the navra process via ONNX Runtime (`ort`
+Models that run inside the noren process via ONNX Runtime (`ort`
 crate) or via whisper.cpp bindings. All Apache 2.0 or MIT.
 
 | Role | Model | Params | Runtime | License | Latency |
@@ -33,12 +33,12 @@ crate) or via whisper.cpp bindings. All Apache 2.0 or MIT.
 | ASR | Whisper Large V3 | 1.5B | whisper.cpp (`whisper-rs`) | MIT | ~realtime |
 
 These models total ~2GB RAM (excluding Whisper) or ~4GB with
-Whisper. No GPU, no external serving process. navra loads them at
+Whisper. No GPU, no external serving process. noren loads them at
 startup.
 
 ### GPU Tier (RTX 5090 FE — 32GB GDDR7)
 
-Models served by external processes (vLLM, ollama). navra connects
+Models served by external processes (vLLM, ollama). noren connects
 via OpenAI-compatible API. Higher quality than CPU tier.
 
 The RTX 5090's Blackwell architecture supports **NVFP4** — 4-bit
@@ -136,7 +136,7 @@ for OCR and enterprise document data extraction. Key improvements:
 or similar when GA. Until then, use the 3.3 2B.
 
 This is a GPU-tier model served externally, not an in-process ONNX
-model. It does not belong in `navra model pull`. Configure as:
+model. It does not belong in `noren model pull`. Configure as:
 
 ```toml
 [models.vision]
@@ -151,7 +151,7 @@ locality = "local"
 | | CPU Tier | GPU Tier (RTX 5090) |
 |---|---|---|
 | **Target** | Laptop, desktop without GPU | Workstation with RTX 5090 FE |
-| **Startup** | navra loads models in-process | Separate vLLM/ollama processes |
+| **Startup** | noren loads models in-process | Separate vLLM/ollama processes |
 | **Reasoning** | — | Gemma 4 26B-A4B (88.3% AIME, 256K ctx, multimodal) |
 | **ASR quality** | Whisper V3: ~7.5 WER, 30s windows | Granite Speech: 5.52 WER, arbitrary length |
 | **TTS quality** | Kokoro: natural, 26 preset voices | Voxtral: best quality, voice cloning |
@@ -162,7 +162,7 @@ locality = "local"
 
 ### OCR / Document Understanding Candidates
 
-Models evaluated for document ingestion in navra-rag
+Models evaluated for document ingestion in noren-rag
 (landscape research, April 2026):
 
 | Model | Params | Runtime | Speed | Notes |
@@ -190,7 +190,7 @@ Beyond the existing Guardian HAP 38M (in-process ONNX) and Guardian
 
 Nemotron Content Safety is interesting for multimodal safety (text +
 images), but at 4B parameters it must run as an external server via
-navra-model-runtime (Podman or direct llama-server). Not suitable
+noren-model-runtime (Podman or direct llama-server). Not suitable
 for in-process ONNX. The license (NVIDIA Open Model) should be
 evaluated against our Granite-first / Apache 2.0 preference.
 
@@ -207,18 +207,18 @@ embedding models (landscape research, April 2026):
 
 The Nemotron VL pair could replace or complement Granite Vision 2B
 Embedding for visual RAG. Both are GPU-tier models. Evaluate when
-navra-rag adds multimodal support.
+noren-rag adds multimodal support.
 
 ## Model Serving Architecture
 
 ### Two-Tier Inference Model
 
-navra uses two distinct inference tiers, each with its own crate:
+noren uses two distinct inference tiers, each with its own crate:
 
 ```
 ┌─────────────────────────────────────────────────┐
 │  Tier 1: In-Process (< 200M params)             │
-│  navra-model + ort (ONNX Runtime)              │
+│  noren-model + ort (ONNX Runtime)              │
 │    ├── CPUExecutionProvider  (default)           │
 │    ├── OpenVINOExecutionProvider  (Intel NPU)    │
 │    └── CUDAExecutionProvider  (NVIDIA GPU)       │
@@ -228,7 +228,7 @@ navra uses two distinct inference tiers, each with its own crate:
 
 ┌─────────────────────────────────────────────────┐
 │  Tier 2: Managed External (> 1B params)         │
-│  model-hub + navra-model-runtime                │
+│  model-hub + noren-model-runtime                │
 │    ├── direct  (spawn llama-server, no isolation)│
 │    ├── podman  (rootless container, --network=none)│
 │    └── libkrun  (microVM, future)               │
@@ -255,7 +255,7 @@ Models are addressed by URI, following RamaLama conventions:
 Content-addressed cache at `~/.local/share/navra/models/` with
 deduplication (same content = same blob, multiple refs).
 
-### Model Runtime (`navra-model-runtime` crate)
+### Model Runtime (`noren-model-runtime` crate)
 
 Pluggable isolation backends (feature flags):
 
@@ -271,7 +271,7 @@ AMD/Intel `/sys/class/drm/` vendor IDs).
 ### Managed Model Configuration
 
 ```toml
-# Managed model — hub pulls, runtime serves, navra connects
+# Managed model — hub pulls, runtime serves, noren connects
 [models.reasoning]
 source = "ollama://granite3.3:8b"     # model-hub pulls this
 runtime = "podman"                     # or "direct" for dev
@@ -287,19 +287,19 @@ tokenizer_path = "~/.local/share/navra/models/granite-embedding-r2/tokenizer.jso
 device = "cpu"
 ```
 
-When `source` is present, navra at startup:
+When `source` is present, noren at startup:
 1. Pulls the model via `ModelHub` (if not cached)
 2. Starts a server via `ModelRuntime` (Podman or direct)
 3. Connects via `OpenAiBackend` to the local endpoint
-4. Stops the server on navra shutdown
+4. Stops the server on noren shutdown
 
 ### In-Process Models (CPU tier, via `ort` crate)
 
-Small models load directly into the navra process. No external
+Small models load directly into the noren process. No external
 dependencies, no network calls, no separate processes.
 
 ```
-navra process
+noren process
 ├── ort::Session (Guardian HAP 38M)     ← safety pipeline
 ├── ort::Session (Granite Embedding R2) ← RAG indexing/search
 ├── ort::Session (Kokoro-82M)           ← TTS
@@ -328,7 +328,7 @@ Session::builder()?
     .commit_from_file("model.onnx")?;
 ```
 
-The same navra binary automatically uses the best available
+The same noren binary automatically uses the best available
 accelerator, falling back to CPU:
 
 - **Desktop (RTX 5090):** CUDA EP claims the model
@@ -459,21 +459,21 @@ browser WASM demos. A native Rust wrapper would be needed.
 
 Larger models run as external servers. Two modes:
 
-**Managed (via `model-hub` + `navra-model-runtime`):**
-navra pulls the model, starts a containerized llama-server or vLLM,
+**Managed (via `model-hub` + `noren-model-runtime`):**
+noren pulls the model, starts a containerized llama-server or vLLM,
 and connects automatically. No manual setup. Model lifecycle tied
-to navra.
+to noren.
 
-**Manual (existing):** User runs vLLM/ollama separately, navra
+**Manual (existing):** User runs vLLM/ollama separately, noren
 connects via `OpenAiBackend` to a pre-existing endpoint.
 
 ```
 Managed mode:
-navra ──starts──► Podman container (llama-server + model)
+noren ──starts──► Podman container (llama-server + model)
      ──HTTP────► localhost:<auto-port>/v1
 
 Manual mode:
-navra ──HTTP──► vLLM instance 1 (Granite Speech 1B, Vision 2B, Guardian 8B)
+noren ──HTTP──► vLLM instance 1 (Granite Speech 1B, Vision 2B, Guardian 8B)
            ──► vLLM-Omni instance 2 (Voxtral TTS 4B)
            ──► ollama (Granite 4 Tiny, Ministral 3)
 ```
@@ -566,7 +566,7 @@ ollama pull granite4:tiny
 ollama cannot serve Speech or TTS models, so those still need
 vLLM or the CPU tier.
 
-### Model Backend Trait (navra-model crate)
+### Model Backend Trait (noren-model crate)
 
 The `ModelBackend` trait unifies both in-process (ONNX) and
 external (API) backends behind a single interface.
@@ -650,7 +650,7 @@ pub enum Locality {
 
 OpenVINO `AUTO` and `ort`'s EP fallback only select the best device
 **per model session** — they don't optimize the layout across all
-models. navra needs a **model router** that detects available hardware
+models. noren needs a **model router** that detects available hardware
 at startup and assigns each model to the optimal accelerator.
 
 ```rust
@@ -738,7 +738,7 @@ router auto-selects. Explicit `device` overrides the router.
 **Startup log examples:**
 
 ```
-$ navra mcp serve   # desktop
+$ noren mcp serve   # desktop
 [INFO] Detected: NvidiaGpu { vram: 32GB, cc: 120, nvfp4: true }
 [INFO] guardian-hap → CPU (in-process ONNX, small encoder)
 [INFO] embeddings  → CPU (in-process ONNX, small encoder)
@@ -750,7 +750,7 @@ $ navra mcp serve   # desktop
 ```
 
 ```
-$ navra mcp serve   # laptop
+$ noren mcp serve   # laptop
 [INFO] Detected: IntelCoreUltra { npu: 47 TOPS, igpu: Arc 140V }
 [INFO] guardian-hap → NPU (OpenVINO, small encoder)
 [INFO] embeddings  → NPU (OpenVINO, small encoder)
@@ -845,9 +845,9 @@ TurboQuant extends the laptop from ~64K to 128K context.
 | MLX | Working (`--kv-bits 3.5 --kv-quant-scheme turboquant`). |
 | ONNX Runtime | No support. |
 
-**navra config support is implemented.** The `kv_cache` config accepts
+**noren config support is implemented.** The `kv_cache` config accepts
 asymmetric K/V types including TurboQuant variants. For llama.cpp,
-navra passes `--cache-type-k` and `--cache-type-v` independently.
+noren passes `--cache-type-k` and `--cache-type-v` independently.
 vLLM falls back to `--kv-cache-dtype fp8` with a warning until
 official TurboQuant support lands.
 
@@ -940,7 +940,7 @@ locality = "local"
 
 ### Model Selection Logic
 
-Modules reference models by role, not by name. navra resolves to
+Modules reference models by role, not by name. noren resolves to
 the best available backend at startup:
 
 ```toml
@@ -957,7 +957,7 @@ audio_device = "default"
 This lets users upgrade individual capabilities by uncommenting a
 line, without changing module code.
 
-### Rust Crate Dependencies (navra-model)
+### Rust Crate Dependencies (noren-model)
 
 ```toml
 [dependencies]
@@ -991,15 +991,15 @@ When the reasoning model is remote (e.g. Claude API), the data flow
 is:
 
 ```
-Local files ──► navra ──► navra agent ──► Remote Claude API
+Local files ──► noren ──► noren agent ──► Remote Claude API
                  │                              ▲
                  │ safety filters here     user's data
                  │                         leaves the box
 ```
 
-navra must ensure that sensitive content never leaves the local
+noren must ensure that sensitive content never leaves the local
 perimeter, even when the agent forwarding tool results to a remote
-model is outside navra's control.
+model is outside noren's control.
 
 ### Threat Analysis
 
@@ -1007,34 +1007,34 @@ model is outside navra's control.
 |--------|-----------|---------|-----|
 | Agent reads secrets from files | Outbound (tool → agent) | Regex filters redact before returning | Covered |
 | Agent reads PII from documents | Outbound (tool → agent) | PII filters redact | Covered |
-| Agent bypasses navra for file I/O | Bypass | Not prevented | **Gap 1** |
+| Agent bypasses noren for file I/O | Bypass | Not prevented | **Gap 1** |
 | Document content sent to remote embeddings API | Outbound (embed request) | Not filtered | **Gap 2** |
 | Remote model injects harmful content via write | Inbound (agent → tool) | Not filtered | **Gap 3** |
 | Transcribed speech contains secrets spoken aloud | Outbound (ASR → agent) | Not filtered | **Gap 4** |
 
 ### Solution: Bidirectional Safety + Perimeter Enforcement
 
-#### Gap 1 — navra-flow's Own File Tools Bypass navra
+#### Gap 1 — noren-flow's Own File Tools Bypass noren
 
-navra-flow has 22 built-in MCP tools including file I/O (`file_read`,
+noren-flow has 22 built-in MCP tools including file I/O (`file_read`,
 `directory_list`, `environment_variable`). If a specialist uses these
-instead of `file_read`, navra's safety filters never fire.
+instead of `file_read`, noren's safety filters never fire.
 
-**Solution: Tool exclusion in navra-flow config.**
+**Solution: Tool exclusion in noren-flow config.**
 
-When navra is configured as an MCP server, navra-flow should disable its
-overlapping built-in tools for specialists that connect to navra.
-This is a navra-flow-side configuration concern, not an navra change:
+When noren is configured as an MCP server, noren-flow should disable its
+overlapping built-in tools for specialists that connect to noren.
+This is a noren-flow-side configuration concern, not an noren change:
 
 ```yaml
-# navra-flow specialist config when navra is the file gateway
+# noren-flow specialist config when noren is the file gateway
 mcp_servers:
-  navra:
+  noren:
     transport: unix
     socket: "$XDG_RUNTIME_DIR/navra/navra.sock"
     token: "${MCPD_TOKEN}"
 
-# Disable built-in tools that overlap with navra
+# Disable built-in tools that overlap with noren
 disabled_tools:
   - file_read
   - file_write
@@ -1044,12 +1044,12 @@ disabled_tools:
   - environment_variable
 ```
 
-Additionally, navra's systemd hardening (`ProtectHome=read-only`,
+Additionally, noren's systemd hardening (`ProtectHome=read-only`,
 `ReadWritePaths` limited to `~/.local/share/navra`) ensures that even
-if a process tries to access files outside navra, the OS enforces the
-boundary. For navra-flow running in a container (its default deployment),
+if a process tries to access files outside noren, the OS enforces the
+boundary. For noren-flow running in a container (its default deployment),
 the container's filesystem view can be restricted to only expose the
-navra socket.
+noren socket.
 
 #### Gap 2 — Document Content Sent to Remote Embedding APIs
 
@@ -1059,7 +1059,7 @@ document content flows to the remote service before any filtering.
 **Solution: Safety filter before embedding.**
 
 The `rag_index` tool must run the safety pipeline on document content
-*before* sending it to the embedding backend. This is an navra-side
+*before* sending it to the embedding backend. This is an noren-side
 guarantee:
 
 ```rust
@@ -1079,7 +1079,7 @@ async fn handle_rag_index(args, ctx, state) -> CallToolResult {
 ```
 
 **Config enforcement:** The model backend config uses a `locality`
-field. When a backend is `remote`, navra enforces that any content
+field. When a backend is `remote`, noren enforces that any content
 sent to it passes through the safety pipeline first.
 
 When `locality = "local"` (or `base_url` resolves to `127.0.0.1` /
@@ -1088,13 +1088,13 @@ the trust perimeter. When `locality = "remote"`, the `ModelBackend`
 wrapper applies the agent's safety pipeline before any API call.
 
 For the CPU tier, locality is always `local` — models run inside the
-navra process itself.
+noren process itself.
 
 #### Gap 3 — Inbound Content Filtering
 
 A remote model could instruct an agent to `file_write` content that
 includes prompt injection, harmful instructions, or content that
-violates policy. Currently navra only filters *outbound* (tool
+violates policy. Currently noren only filters *outbound* (tool
 responses), not *inbound* (tool arguments).
 
 **Solution: Bidirectional filter pipeline.**
@@ -1132,7 +1132,7 @@ different concerns:
 - **Regex filters**: Less useful inbound (the agent is unlikely to
   write AWS keys), but still catch accidental secret propagation
 
-Implementation in `navra-core`:
+Implementation in `noren-core`:
 
 ```rust
 pub struct FilterPipeline {
@@ -1175,7 +1175,7 @@ already covers this because ASR output is just a tool response.
 │                  (local machine / localhost)                     │
 │                                                                 │
 │  ┌──────────┐    ┌─────────────────────────────────────────┐    │
-│  │ In-proc  │    │              navra                        │    │
+│  │ In-proc  │    │              noren                        │    │
 │  │ Models   │    │                                         │    │
 │  │ (ONNX/   │◄──►│  Inbound ──► Tool ──► Outbound          │    │
 │  │ whisper) │    │  filters     handler   filters           │    │
@@ -1188,7 +1188,7 @@ already covers this because ASR output is just a tool response.
 │                  └────────────────┬────────────────────────┘    │
 │                                   │ MCP (Unix socket)           │
 │                  ┌────────────────▼────────────────────────┐    │
-│                  │           navra agent                   │    │
+│                  │           noren agent                   │    │
 │                  │  (disabled: file_read, file_write, etc.) │    │
 │                  └────────────────┬────────────────────────┘    │
 │                                   │                             │
@@ -1206,7 +1206,7 @@ already covers this because ASR output is just a tool response.
 ```
 
 **Key invariant:** No unfiltered local content crosses the trust
-perimeter. navra enforces this at three points:
+perimeter. noren enforces this at three points:
 
 1. **Outbound tool responses** — existing safety pipeline (regex +
    Guardian models)
@@ -1332,43 +1332,43 @@ pub fn build_pipeline(profile: &str, models: &ModelRegistry) -> FilterPipeline {
 
 ## New Modules
 
-### navra-rag — Vector Search & Document Intelligence
+### noren-rag — Vector Search & Document Intelligence
 
 Upgrades document search from keyword-only (FTS5) to semantic
 similarity + visual document understanding.
 
 ```
-navra-rag (FTS5 keyword + vector semantic)
+noren-rag (FTS5 keyword + vector semantic)
         =
 Hybrid search: keyword recall + semantic precision
 ```
 
-#### Relationship to navra-flow's Existing RAG
+#### Relationship to noren-flow's Existing RAG
 
-navra-flow already has a RAG system (FAISS + all-MiniLM-L6-v2, 384-dim)
-in `/src/navra/cognitive/knowledge/`. The two serve different
+noren-flow already has a RAG system (FAISS + all-MiniLM-L6-v2, 384-dim)
+in `/src/noren/cognitive/knowledge/`. The two serve different
 purposes:
 
-| | navra-rag | navra-flow Knowledge |
+| | noren-rag | noren-flow Knowledge |
 |---|---|---|
 | **What it indexes** | User documents (~/Documents, ~/Code, ~/Notes) | Internal knowledge (heuristics, code snippets, personas) |
-| **Access control** | Path ACLs, deny-wins, approval workflow | None (internal to navra-flow) |
+| **Access control** | Path ACLs, deny-wins, approval workflow | None (internal to noren-flow) |
 | **Safety filtering** | Content filtered before embedding + before returning | None (trusted internal data) |
 | **Embedding model** | Granite Embedding R2 149M (768-dim, in-process ONNX) | all-MiniLM-L6-v2 (384-dim) |
-| **Vector store** | sqlite-vec (single file, aligns with navra's SQLite) | FAISS (in-memory, pre-built indices) |
+| **Vector store** | sqlite-vec (single file, aligns with noren's SQLite) | FAISS (in-memory, pre-built indices) |
 | **Visual docs** | Granite Vision 3.3 2B Embedding (GPU tier) | Text-only |
-| **Persistence** | `$XDG_DATA_HOME/navra/index.db` | `knowledge_index.faiss` |
+| **Persistence** | `$XDG_DATA_HOME/noren/index.db` | `knowledge_index.faiss` |
 
-They are complementary: navra-flow's RAG is the agent's internal memory;
-navra-rag is the agent's view of the user's documents, mediated
-by permissions and safety filters. navra-flow specialists query navra's
+They are complementary: noren-flow's RAG is the agent's internal memory;
+noren-rag is the agent's view of the user's documents, mediated
+by permissions and safety filters. noren-flow specialists query noren's
 `rag_query` tool for user documents, and their own knowledge system
 for heuristics and learned patterns.
 
 #### Dependencies
 
-- `navra-core` — Module trait, permissions
-- `navra-model` — ModelBackend for embeddings (ONNX in-process)
+- `noren-core` — Module trait, permissions
+- `noren-model` — ModelBackend for embeddings (ONNX in-process)
 - `sqlite-vec` — Vector storage in SQLite (aligns with DESIGN.md)
 - `tokenizers` — Text chunking
 
@@ -1386,7 +1386,7 @@ for heuristics and learned patterns.
 #### Data Model
 
 ```sql
--- Extends the existing navra index.db
+-- Extends the existing noren index.db
 
 CREATE TABLE chunks (
     id          INTEGER PRIMARY KEY,
@@ -1425,7 +1425,7 @@ CREATE VIRTUAL TABLE page_vectors USING vec0(
 ```
 User query
     │
-    ├──► FTS5 keyword search (navra-rag) ──► candidates_keyword
+    ├──► FTS5 keyword search (noren-rag) ──► candidates_keyword
     │
     ├──► Embed query (Granite R2 149M, in-process ONNX)
     │    └──► sqlite-vec KNN search ──► candidates_semantic
@@ -1437,15 +1437,15 @@ User query
               └──► Top-K results with scores
 ```
 
-### navra-modal-voice — Speech I/O
+### noren-modal-voice — Speech I/O
 
 Desktop voice interface: microphone input → ASR → process →
 TTS → speaker output.
 
 #### Dependencies
 
-- `navra-core` — Module trait
-- `navra-model` — ModelBackend for ASR + TTS
+- `noren-core` — Module trait
+- `noren-model` — ModelBackend for ASR + TTS
 - `cpal` — Cross-platform audio I/O (PipeWire/PulseAudio/ALSA)
 - `hound` — WAV encoding for audio buffers
 
@@ -1506,20 +1506,20 @@ Speaker (cpal)
 
 #### Desktop Integration
 
-- D-Bus signal `org.navra.Voice.Listening` for UI indicators
+- D-Bus signal `org.noren.Voice.Listening` for UI indicators
 - System tray shows microphone state (idle / listening / processing)
 - PipeWire preferred (Fedora default), fallback to PulseAudio/ALSA
 - Keyboard shortcut activation via D-Bus method call
 
-### navra-modal-vision — Document & Screen Understanding
+### noren-modal-vision — Document & Screen Understanding
 
 Visual understanding for documents, screenshots, and screen capture.
 GPU tier only — no CPU-tier vision model available.
 
 #### Dependencies
 
-- `navra-core` — Module trait
-- `navra-model` — ModelBackend for vision models (OpenAI backend)
+- `noren-core` — Module trait
+- `noren-model` — ModelBackend for vision models (OpenAI backend)
 
 #### Tools
 
@@ -1543,38 +1543,38 @@ GPU tier only — no CPU-tier vision model available.
 ## Crate Structure (updated April 2026)
 
 ```
-navra/
-├── navra-protocol       MCP/A2A/JSON-RPC types, upstream transports
-├── navra-model          Model backend trait + ONNX/OpenAI impls
-├── navra-model-runtime  Serve models (Podman, direct, libkrun)
-├── navra-security       Facade re-exporting navra-auth + navra-safety-hooks
-├── navra-core           Server, module trait, session, transport
-├── navra-rag            Vector search, FTS5, sqlite-vec, semantic chunking
-├── navra-modal-voice    Speech I/O (ASR + TTS via ONNX models)
-├── navra-modal-vision   Image/screen understanding (GPU tier)
-└── navra-server         Binary: CLI, config, module wiring (navra)
+noren/
+├── noren-protocol       MCP/A2A/JSON-RPC types, upstream transports
+├── noren-model          Model backend trait + ONNX/OpenAI impls
+├── noren-model-runtime  Serve models (Podman, direct, libkrun)
+├── noren-security       Facade re-exporting noren-auth + noren-safety-hooks
+├── noren-core           Server, module trait, session, transport
+├── noren-rag            Vector search, FTS5, sqlite-vec, semantic chunking
+├── noren-modal-voice    Speech I/O (ASR + TTS via ONNX models)
+├── noren-modal-vision   Image/screen understanding (GPU tier)
+└── noren-server         Binary: CLI, config, module wiring (noren)
 ```
 
 ### Dependency Graph
 
 ```
-navra-protocol          (no navra deps)
-navra-model             (no navra deps) ──► ort, tokenizers, reqwest
-model-hub               (git dep, no navra deps) ──► reqwest, sha2
-navra-model-runtime     (no navra deps) ──► reqwest, libc
+noren-protocol          (no noren deps)
+noren-model             (no noren deps) ──► ort, tokenizers, reqwest
+model-hub               (git dep, no noren deps) ──► reqwest, sha2
+noren-model-runtime     (no noren deps) ──► reqwest, libc
     ↓
-navra-security          (protocol + model)
+noren-security          (protocol + model)
     ↓
-navra-core              (protocol + model + security)
+noren-core              (protocol + model + security)
     ↓
-navra-rag      ─────┐
-navra-modal-*  ─────┘── (core only)
+noren-rag      ─────┐
+noren-modal-*  ─────┘── (core only)
     ↓
-navra-server            (all + hub + runtime)
+noren-server            (all + hub + runtime)
 ```
 
-The `navra-model-*` crates form a reusable family with no navra
-dependencies — usable by navra agents or any Rust project that needs
+The `noren-model-*` crates form a reusable family with no noren
+dependencies — usable by noren agents or any Rust project that needs
 to pull and serve AI models.
 
 ## Full Configuration Example
@@ -1680,17 +1680,17 @@ locality = "local"
 # --- Agents ---
 
 [[agents]]
-name = "navra-leader"
+name = "noren-leader"
 token_hash = "$blake3$..."
 permissions = "orchestrator"
 
 [[agents]]
-name = "navra-code-specialist"
+name = "noren-code-specialist"
 token_hash = "$blake3$..."
 permissions = "developer"
 
 [[agents]]
-name = "navra-research-specialist"
+name = "noren-research-specialist"
 token_hash = "$blake3$..."
 permissions = "researcher"
 
@@ -1719,11 +1719,11 @@ approve = []
 safety = "standard"
 ```
 
-## navra-flow Integration
+## noren-flow Integration
 
-### Current navra-flow State (March 2026)
+### Current noren-flow State (March 2026)
 
-navra-flow is at Phase 5.5+ with:
+noren-flow is at Phase 5.5+ with:
 
 - **MCP server**: FastMCP-based, 22 production tools (dev, web, data,
   system, file), stdio/SSE/Streamable HTTP transports
@@ -1732,51 +1732,51 @@ navra-flow is at Phase 5.5+ with:
 - **37+ personas**: YAML-defined specialists with per-persona model
   selection (Claude, Gemini, OpenResponses engines)
 - **RAG**: FAISS + all-MiniLM-L6-v2 (384-dim) for internal knowledge
-  (heuristics, code snippets) — distinct from navra's document RAG
+  (heuristics, code snippets) — distinct from noren's document RAG
 - **Validation**: Multi-judge system (9 judges, 3 dimensions),
   anti-drift detection
-- **No voice/speech** — to be provided by navra-modal-voice
-- **No vision** — to be provided by navra-modal-vision
+- **No voice/speech** — to be provided by noren-modal-voice
+- **No vision** — to be provided by noren-modal-vision
 
 ### Integration Architecture
 
-navra-flow connects to navra as an MCP client. Each navra-flow specialist
-maps to an navra agent identity with scoped permissions.
+noren-flow connects to noren as an MCP client. Each noren-flow specialist
+maps to an noren agent identity with scoped permissions.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                        navra-flow                                │
+│                        noren-flow                                │
 │                                                              │
 │  Leader (Claude API, 1M context)                             │
 │    │                                                         │
-│    ├── Code Specialist ──► navra agent "navra-code"          │
+│    ├── Code Specialist ──► noren agent "noren-code"          │
 │    │   ops: read, write, search                              │
 │    │   disabled_tools: file_read, file_write, directory_list │
 │    │                                                         │
-│    ├── Research Specialist ──► navra agent "navra-research"  │
+│    ├── Research Specialist ──► noren agent "noren-research"  │
 │    │   ops: read, search (FTS5 + RAG)                        │
 │    │   disabled_tools: file_read, directory_list             │
 │    │                                                         │
-│    ├── Voice I/O ──► navra agent "navra-leader"              │
+│    ├── Voice I/O ──► noren agent "noren-leader"              │
 │    │   ops: voice.listen, voice.speak                        │
 │    │                                                         │
-│    └── Vision ──► navra agent "navra-leader"                 │
+│    └── Vision ──► noren agent "noren-leader"                 │
 │        ops: vision.describe, vision.ask, vision.screen       │
 │                                                              │
 │  Internal Knowledge (FAISS, all-MiniLM-L6-v2):              │
-│    Heuristics, code snippets, personas — NOT via navra        │
+│    Heuristics, code snippets, personas — NOT via noren        │
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
 ### MCP Client Configuration
 
-navra-flow already has MCP client support. Addition for navra:
+noren-flow already has MCP client support. Addition for noren:
 
 ```yaml
-# navra config
+# noren config
 mcp_servers:
-  navra:
+  noren:
     transport: unix
     socket: "$XDG_RUNTIME_DIR/navra/navra.sock"
     token: "${MCPD_TOKEN}"
@@ -1784,39 +1784,39 @@ mcp_servers:
 # Per-specialist overrides
 specialists:
   code:
-    mcp_server: navra
+    mcp_server: noren
     disabled_tools: [file_read, file_write, file_append,
                      directory_list, directory_create,
                      environment_variable]
   research:
-    mcp_server: navra
+    mcp_server: noren
     disabled_tools: [file_read, directory_list]
 ```
 
 ### A2A Interoperability
 
-navra-flow's A2A implementation and navra's MCP interface are
+noren-flow's A2A implementation and noren's MCP interface are
 complementary:
 
-- **MCP** (navra ↔ navra-flow): Tool invocation. navra-flow calls navra tools
+- **MCP** (noren ↔ noren-flow): Tool invocation. noren-flow calls noren tools
   for file access, RAG, voice, vision.
-- **A2A** (navra-flow ↔ other agents): Task delegation. Other agents
-  on the network discover navra-flow via agent cards and delegate tasks.
+- **A2A** (noren-flow ↔ other agents): Task delegation. Other agents
+  on the network discover noren-flow via agent cards and delegate tasks.
 
-Future: navra could expose an A2A endpoint so external agents
-discover its tools directly, without going through navra-flow. This
-would let any A2A-compatible agent (not just navra-flow) use navra's
+Future: noren could expose an A2A endpoint so external agents
+discover its tools directly, without going through noren-flow. This
+would let any A2A-compatible agent (not just noren-flow) use noren's
 secure file access.
 
 ## Implementation Order
 
 ### Phase 1 — Model backend + safety upgrade
 
-1. Create `navra-model` crate with `ModelBackend` trait
+1. Create `noren-model` crate with `ModelBackend` trait
 2. Implement `OnnxBackend` (Guardian HAP 38M + Embedding R2 on CPU)
 3. Implement `WhisperBackend` (Whisper via whisper-rs)
 4. Implement `OpenAiBackend` (for GPU tier models)
-5. Add `ModelFilter` trait to `navra-core` safety pipeline
+5. Add `ModelFilter` trait to `noren-core` safety pipeline
 6. Add bidirectional filtering (`process_inbound` for write-path ops)
 7. Implement `GuardianHapFilter` using in-process ONNX
 8. Add `"guardian"` and `"guardian-deep"` safety profiles
@@ -1824,17 +1824,17 @@ secure file access.
 
 ### Phase 2 — RAG module
 
-1. Create `navra-rag` crate
+1. Create `noren-rag` crate
 2. Add `sqlite-vec` dependency, vector tables
 3. Implement chunking (paragraph + sentence boundaries)
 4. Implement `rag_index` with pre-embedding safety filter
 5. Implement `rag_query` (embed via in-process ONNX → KNN → results)
 6. Implement hybrid search (FTS5 + vector merge)
-7. Wire into `navra-server`
+7. Wire into `noren-server`
 
 ### Phase 3 — Voice module
 
-1. Create `navra-modal-voice` crate
+1. Create `noren-modal-voice` crate
 2. Audio capture via `cpal`
 3. VAD via in-process silero-vad ONNX
 4. `voice_listen`: record → VAD → transcribe (Whisper or Granite)
@@ -1844,18 +1844,18 @@ secure file access.
 
 ### Phase 4 — Vision module (GPU tier)
 
-1. Create `navra-modal-vision` crate
+1. Create `noren-modal-vision` crate
 2. `vision_describe` / `vision_ocr` / `vision_ask`
 3. Screen capture via XDG portal
 4. Outbound filter on vision model descriptions
 5. Wire into approval workflow
 
-### Phase 5 — navra-flow integration
+### Phase 5 — noren-flow integration
 
-1. Configure navra-flow MCP client to connect to navra
-2. Map specialist roles to navra agent identities
-3. Disable overlapping navra-flow built-in tools per specialist
-4. End-to-end test: voice command → navra-flow → navra → result → voice
+1. Configure noren-flow MCP client to connect to noren
+2. Map specialist roles to noren agent identities
+3. Disable overlapping noren-flow built-in tools per specialist
+4. End-to-end test: voice command → noren-flow → noren → result → voice
 
 ## Platform Profiles
 
@@ -2078,9 +2078,9 @@ As of OpenVINO 2026.1 (April 2026), a preview OpenVINO backend for
 llama.cpp enables optimized inference on Intel CPUs, GPUs, and NPUs.
 Validated on Llama-3.2-1B, Phi-3-mini, Qwen2.5-1.5B, Mistral-7B.
 
-This means managed-tier models served via `navra-model-runtime`
+This means managed-tier models served via `noren-model-runtime`
 (which spawns llama-server) can transparently use Intel NPU
-acceleration if OpenVINO is installed. No navra code changes needed —
+acceleration if OpenVINO is installed. No noren code changes needed —
 llama-server picks up the OpenVINO backend at runtime.
 
 New hardware support: Wildcat Lake SoCs, Intel Arc Pro B70 (32GB).
@@ -2106,7 +2106,7 @@ cd onnxruntime
     --use_openvino AUTO \
     --parallel
 
-# Point navra to the custom build
+# Point noren to the custom build
 export ORT_STRATEGY=system
 export ORT_LIB_LOCATION=/path/to/onnxruntime/build/Release
 ```

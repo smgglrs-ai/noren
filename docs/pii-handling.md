@@ -27,7 +27,7 @@
 | Model reasoning filter | PII detection on agent text output (model reasoning), not just tool results |
 | File path PII detection | `PathPiiFilter` detects PII leaked via file paths (e.g., `/home/jean.dupont/`) |
 | Consent tracking | Per-data-subject consent records; `pii_report` tool for GDPR data subject access requests |
-| PII model download | `navra pii download` CLI command to fetch NER models (protectai, xlm-roberta) |
+| PII model download | `noren pii download` CLI command to fetch NER models (protectai, xlm-roberta) |
 
 ### Detection layers
 

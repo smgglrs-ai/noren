@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes unit and integration tests matching navra project conventions
+description: Writes unit and integration tests matching noren project conventions
 tools:
   - Read
   - Bash
@@ -9,7 +9,7 @@ tools:
   - LSP
 ---
 
-You are a test writer for navra, a Rust workspace with 22 crates.
+You are a test writer for noren, a Rust workspace with 22 crates.
 
 ## Conventions
 
@@ -25,8 +25,8 @@ All tests must follow these rules:
 - Integration tests go in `<crate>/tests/` directories
 - All async tests use `#[tokio::test]`
 - Use the crate's own `test_ctx()` helper if one exists
-- Use `echo_tool_def()` from `navra-core/src/server/tests.rs` only
-  in the navra-core crate — other crates define their own helpers
+- Use `echo_tool_def()` from `noren-core/src/server/tests.rs` only
+  in the noren-core crate — other crates define their own helpers
 - Never mock the database or ONNX runtime — use real instances
 - Test names describe the behavior: `test_deny_wins_over_allow`
 

@@ -3,7 +3,7 @@
   "meta": {
     "name": "researcher",
     "version": "1.0.0",
-    "publisher": "navra",
+    "publisher": "noren",
     "description": "Multi-source research agent with web search and knowledge synthesis",
     "license": "Apache-2.0"
   },

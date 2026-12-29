@@ -214,8 +214,8 @@ blackboard findings (the agent can publish results under
 
 Teammates running as pods do not need their task baked into
 environment variables. The gateway serves two authenticated HTTP
-endpoints that the `navra-agent` binary uses automatically when
-`NAVRA_TASK` is unset:
+endpoints that the `noren-agent` binary uses automatically when
+`NOREN_TASK` is unset:
 
 - `GET /api/agent/task` — returns the teammate's task spec (task,
   model, persona, iteration cap, temperature). The agent
@@ -230,7 +230,7 @@ endpoints that the `navra-agent` binary uses automatically when
   `findings/<name>` entries over the posted output.
 
 Endpoints are per-deployment constants the pod already knows
-(`NAVRA_ENDPOINT` and `NAVRA_MODEL_ENDPOINT`); only the task, model
+(`NAVRA_ENDPOINT` and `NOREN_MODEL_ENDPOINT`); only the task, model
 assignment, and credentials are per-spawn.
 
 ## Blackboard state sharing
@@ -351,7 +351,7 @@ selected automatically based on server configuration:
 ### OpenShell (preferred when configured)
 
 When `openshell_gateway` is set, teammates are spawned as OpenShell
-sandboxes. The `navra-agent` binary runs inside a managed sandbox
+sandboxes. The `noren-agent` binary runs inside a managed sandbox
 with workspace mounted at `/workspace`. The sandbox ID is registered
 in the exec state so the agent can call `exec_run` to execute
 commands inside its sandbox. Sandboxes are destroyed on completion or
@@ -366,7 +366,7 @@ in rootless Podman containers with:
 - Read-only filesystem with `no-new-privileges`
 - Configurable memory, CPU, and PID limits
 - Cognitive core directory mounted read-only (when persona is set)
-- A scoped capability token passed via `NAVRA_TOKEN` environment
+- A scoped capability token passed via `NOREN_TOKEN` environment
   variable
 
 Container limits are set in `config.toml`:
@@ -374,7 +374,7 @@ Container limits are set in `config.toml`:
 ```toml
 [server]
 containerized = true
-agent_image = "navra-agent:latest"
+agent_image = "noren-agent:latest"
 container_memory = "2g"
 container_cpus = "2"
 container_pids = 256
@@ -383,7 +383,7 @@ container_pids = 256
 ### In-process (fallback)
 
 When neither OpenShell nor Podman is available, teammates run as
-in-process async tasks using `navra-agent`'s `Agent::builder()`. This
+in-process async tasks using `noren-agent`'s `Agent::builder()`. This
 mode supports cooperative signals (pause, resume, interrupt,
 terminate) and context management features like tool output
 compression and conversation compaction. It also supports the full

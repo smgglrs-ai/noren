@@ -8,7 +8,7 @@ toc = true
 +++
 
 Agent bundles package an agent's identity, permissions, upstream MCP
-servers, and workflows into an installable unit. navra supports two
+servers, and workflows into an installable unit. noren supports two
 bundle formats: OCI artifacts (v1) for registry distribution and
 directory bundles (v2) for local development.
 
@@ -35,7 +35,7 @@ using the OCI Referrers API. The agent manifest is attached as a
 referrer artifact with type `application/vnd.navra.agent-bundle.v1+json`.
 
 OCI bundles use a JSON manifest format with a slightly different
-structure than directory bundles. navra handles both transparently.
+structure than directory bundles. noren handles both transparently.
 
 ## agent.yaml reference
 
@@ -154,24 +154,24 @@ Credentials are resolved from the OS keyring at runtime.
 ### Install from a local directory
 
 ```bash
-navra agent install ./my-agent/
+noren agent install ./my-agent/
 ```
 
 This copies the bundle to `~/.local/share/navra/agent-bundles/my-agent/`
 and lists available workflows. If a bundle with the same name already
-exists, navra shows a permission diff before replacing it.
+exists, noren shows a permission diff before replacing it.
 
 ### Install from an OCI registry
 
 ```bash
-navra agent install oci://ghcr.io/acme/admin-assistant:1.0
+noren agent install oci://ghcr.io/acme/admin-assistant:1.0
 ```
 
-For OCI installs, navra:
+For OCI installs, noren:
 
 1. Verifies the cosign signature (per `agent_signature_policy`,
    optionally pinned to a signer identity)
-2. Resolves the bundle: either the tag itself is a navra bundle
+2. Resolves the bundle: either the tag itself is a noren bundle
    artifact (direct artifact, the form CI publishes), or a bundle
    artifact attached to the tag via the OCI Referrers API
 3. Compares requested permissions against operator policy
@@ -187,8 +187,8 @@ After installing a bundle, initialize an instance to generate
 per-user configuration with resolved credentials:
 
 ```bash
-navra agent init admin-assistant
-navra agent init admin-assistant --name work-assistant
+noren agent init admin-assistant
+noren agent init admin-assistant --name work-assistant
 ```
 
 This creates `~/.config/navra/agents/<instance>/config.toml` with:
@@ -200,23 +200,23 @@ This creates `~/.config/navra/agents/<instance>/config.toml` with:
 
 ### Upgrade
 
-Re-install from the new source. navra shows a permission diff
+Re-install from the new source. noren shows a permission diff
 automatically:
 
 ```bash
-navra agent install ./my-agent-v2/
+noren agent install ./my-agent-v2/
 ```
 
 For OCI bundles:
 
 ```bash
-navra agent upgrade admin-assistant
+noren agent upgrade admin-assistant
 ```
 
 ### Inspect without installing
 
 ```bash
-navra agent inspect oci://ghcr.io/acme/admin-assistant:1.0
+noren agent inspect oci://ghcr.io/acme/admin-assistant:1.0
 ```
 
 Prints the agent manifest as JSON.
@@ -224,13 +224,13 @@ Prints the agent manifest as JSON.
 ### List and remove
 
 ```bash
-navra agent list
-navra agent remove admin-assistant
+noren agent list
+noren agent remove admin-assistant
 ```
 
 ## Signature verification
 
-navra uses [cosign](https://docs.sigstore.dev/cosign/) to verify
+noren uses [cosign](https://docs.sigstore.dev/cosign/) to verify
 OCI bundle signatures. The behavior is controlled by
 `agent_signature_policy` in `[server]`:
 
@@ -243,7 +243,7 @@ OCI bundle signatures. The behavior is controlled by
 Override per-install with `--allow-unsigned`:
 
 ```bash
-navra agent install oci://ghcr.io/acme/agent:dev --allow-unsigned
+noren agent install oci://ghcr.io/acme/agent:dev --allow-unsigned
 ```
 
 ### Pinning the signer
@@ -269,11 +269,11 @@ complete pin.
 ## Permission checks
 
 OCI bundles include a permissions declaration in the manifest. During
-install, navra compares the requested permissions against the
+install, noren compares the requested permissions against the
 operator's policy:
 
 ```bash
-navra agent install oci://ghcr.io/acme/agent:1.0 --max-permissions developer
+noren agent install oci://ghcr.io/acme/agent:1.0 --max-permissions developer
 ```
 
 The `--max-permissions` flag names a permission set from `config.toml`.
@@ -287,11 +287,11 @@ After installing and initializing a bundle with workflows:
 
 ```bash
 # Run a named workflow
-navra run work-assistant/day-planner
+noren run work-assistant/day-planner
 
 # Run with a specific model
-navra run work-assistant/day-planner --model granite-8b
+noren run work-assistant/day-planner --model granite-8b
 
 # Preview the constructed prompt
-navra run work-assistant/day-planner --dry-run
+noren run work-assistant/day-planner --dry-run
 ```

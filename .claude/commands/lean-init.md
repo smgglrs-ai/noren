@@ -84,7 +84,7 @@ Build: cargo build
 Test:  cargo test --workspace
 Lint:  cargo clippy
 Format: rustfmt (config detected)
-Git: signoff required, remote: github.com/smgglrs-ai/navra
+Git: signoff required, remote: github.com/smgglrs-ai/noren
 License: Apache-2.0
 CI: GitHub Actions (test + clippy)
 CLAUDE.md: exists (363 lines)

@@ -1,7 +1,7 @@
-# Connecting Goose to navra
+# Connecting Goose to noren
 
 Goose is a desktop AI agent that connects to MCP servers as
-extensions. navra speaks MCP Streamable HTTP natively, so Goose
+extensions. noren speaks MCP Streamable HTTP natively, so Goose
 can use it directly as an extension -- no adapters or plugins
 needed.
 
@@ -9,17 +9,17 @@ This guide walks through configuring both sides of the connection.
 
 ## Prerequisites
 
-- **navra** running (systemd or manual). See the main README for
+- **noren** running (systemd or manual). See the main README for
   build and run instructions.
 - **Goose** desktop app installed
   ([goose.ai](https://block.github.io/goose/)).
 
-## 1. Configure navra for Goose
+## 1. Configure noren for Goose
 
 ### Generate a token
 
 ```bash
-navra token generate --name goose --permissions developer
+noren token generate --name goose --permissions developer
 ```
 
 This prints two values:
@@ -27,7 +27,7 @@ This prints two values:
 - **Bearer token** -- give this to Goose (the secret).
 - **BLAKE3 hash** -- store this in `config.toml` (the verifier).
 
-Keep the bearer token somewhere safe. navra does not store it.
+Keep the bearer token somewhere safe. noren does not store it.
 
 ### Add the agent entry
 
@@ -40,62 +40,62 @@ token_hash = "<blake3-hash-from-above>"
 permissions = "developer"
 ```
 
-See `examples/navra-for-goose.toml` for a full example with
+See `examples/noren-for-goose.toml` for a full example with
 permission sets and tool rules.
 
-### Restart navra
+### Restart noren
 
 If running via systemd:
 
 ```bash
-systemctl --user restart navra
+systemctl --user restart noren
 ```
 
 If running manually, stop and restart the process.
 
 ## 2. Configure Goose
 
-Add navra as a Goose extension. Create or edit the file
-`~/.config/goose/extensions/navra.yaml`:
+Add noren as a Goose extension. Create or edit the file
+`~/.config/goose/extensions/noren.yaml`:
 
 ```yaml
-name: navra
+name: noren
 transport: streamable-http
 url: http://127.0.0.1:9315/mcp
 headers:
-  Authorization: "Bearer <your-navra-token>"
+  Authorization: "Bearer <your-noren-token>"
 ```
 
-If navra is listening on a Unix socket instead of TCP:
+If noren is listening on a Unix socket instead of TCP:
 
 ```yaml
-name: navra
+name: noren
 transport: streamable-http
 url: unix:///run/user/1000/navra/navra.sock
 headers:
-  Authorization: "Bearer <your-navra-token>"
+  Authorization: "Bearer <your-noren-token>"
 ```
 
 See `examples/goose-extension.yaml` for a ready-to-use template.
 
 ## 3. Verify the connection
 
-Open Goose and check that navra tools appear. You can verify
+Open Goose and check that noren tools appear. You can verify
 from the Goose CLI as well:
 
 ```bash
 goose extensions list
 ```
 
-You should see `navra` listed with its tools (e.g., `file_read`,
+You should see `noren` listed with its tools (e.g., `file_read`,
 `file_search`, `git_status`, `git_diff`).
 
 Try a simple command in Goose:
 
 > "List my git repositories under ~/Code"
 
-Goose should invoke navra's tools and return results. If modules
-like git or docs are disabled in your navra config, only the
+Goose should invoke noren's tools and return results. If modules
+like git or docs are disabled in your noren config, only the
 enabled modules' tools will appear.
 
 ## Security considerations
@@ -104,13 +104,13 @@ enabled modules' tools will appear.
 
 - The bearer token is a shared secret. Treat it like a password.
 - Rotate tokens periodically: generate a new one, update Goose's
-  config, update the hash in `config.toml`, restart navra.
+  config, update the hash in `config.toml`, restart noren.
 - Each agent (Goose, Claude Code, etc.) should have its own token
   and permission set.
 
 ### Path ACLs
 
-navra enforces deny-wins path ACLs. The permission set assigned to
+noren enforces deny-wins path ACLs. The permission set assigned to
 Goose controls which directories it can access:
 
 ```toml
@@ -151,7 +151,7 @@ policy = "approve"
 
 ### Safety filters
 
-navra runs regex and ML-based safety filters on all tool inputs
+noren runs regex and ML-based safety filters on all tool inputs
 and outputs. Secrets, API keys, and PII are redacted before
 reaching Goose. Configure the safety level per permission set:
 
@@ -161,7 +161,7 @@ safety = "standard"   # all filters, redaction enabled
 
 ### Information flow control (IFC)
 
-navra tracks data provenance across tool calls. If Goose reads a
+noren tracks data provenance across tool calls. If Goose reads a
 file tagged as confidential, IFC prevents that content from
 flowing to lower-trust tools or upstream servers. This works
 transparently -- no Goose-side configuration needed.
@@ -170,7 +170,7 @@ transparently -- no Goose-side configuration needed.
 
 ### Connection refused
 
-- Verify navra is running: `systemctl --user status navra` or
+- Verify noren is running: `systemctl --user status noren` or
   check the process manually.
 - Confirm the address matches. Default TCP is `127.0.0.1:9315`.
   Check `[server]` in your `config.toml`.
@@ -180,12 +180,12 @@ transparently -- no Goose-side configuration needed.
 ### Authentication failure (401)
 
 - Verify the bearer token in Goose's config matches the one
-  generated by `navra token generate`.
+  generated by `noren token generate`.
 - Verify the `token_hash` in `config.toml` is the BLAKE3 hash
   (not the token itself).
 - Check that the `[[agents]]` entry for `goose` exists and has
   no typos.
-- Restart navra after any config change.
+- Restart noren after any config change.
 
 ### Tools not found
 
@@ -208,13 +208,13 @@ transparently -- no Goose-side configuration needed.
 ### Tool call pending approval
 
 - Operations in the `approve` list require human confirmation.
-  Check for a D-Bus notification or run `navra approve <id>`.
+  Check for a D-Bus notification or run `noren approve <id>`.
 - The default approval timeout is 300 seconds (configurable
   via `[approval] timeout_secs`).
 
 ### Timeout or slow responses
 
-- navra runs safety filters on every tool call. If ML filters
+- noren runs safety filters on every tool call. If ML filters
   are enabled, the first call may be slow while the ONNX model
   loads.
 - Large file reads or searches may take time depending on the

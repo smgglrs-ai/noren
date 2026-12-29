@@ -8,7 +8,7 @@ template = "docs/page.html"
 toc = true
 +++
 
-navra provides persistent memory for agents through the `navra-memory`
+noren provides persistent memory for agents through the `noren-memory`
 crate. Two SQLite-backed storage layers give agents short-term recall
 (working memory) and long-term knowledge (knowledge store), with
 temporal decay, entity graphs, and a distillation pipeline that
@@ -26,7 +26,7 @@ The memory system has four components:
 | **DistillationPipeline** | Converts turns into knowledge entries | In-process |
 
 All components use SQLite with WAL journaling. The memory database
-files live alongside the main navra data directory.
+files live alongside the main noren data directory.
 
 ## Working memory
 

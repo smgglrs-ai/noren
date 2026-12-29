@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run navra ASSERT compliance evaluation.
+# Run noren ASSERT compliance evaluation.
 #
 # Modes:
 #   ./run-compliance.sh              # full pipeline for all behaviors
@@ -63,12 +63,12 @@ case "${1:-full}" in
             echo "Collect traces first with OTel export enabled."
             exit 1
         fi
-        for config in "$CONFIGS_DIR"/navra-*.yaml; do
+        for config in "$CONFIGS_DIR"/noren-*.yaml; do
             run_config "$config" traces
         done
         ;;
     --dry-run)
-        for config in "$CONFIGS_DIR"/navra-*.yaml; do
+        for config in "$CONFIGS_DIR"/noren-*.yaml; do
             run_config "$config" dry-run
         done
         ;;
@@ -77,7 +77,7 @@ case "${1:-full}" in
         run_config "$1" full
         ;;
     full|"")
-        for config in "$CONFIGS_DIR"/navra-*.yaml; do
+        for config in "$CONFIGS_DIR"/noren-*.yaml; do
             run_config "$config" full
         done
         ;;

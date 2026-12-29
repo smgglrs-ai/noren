@@ -1,6 +1,6 @@
 +++
 title = "9. The Microkernel Idea"
-description = "From Mach to seL4 to navra — keeping the trusted computing base small, and everything else as replaceable userland."
+description = "From Mach to seL4 to noren — keeping the trusted computing base small, and everything else as replaceable userland."
 weight = 90
 template = "docs/page.html"
 
@@ -11,11 +11,11 @@ toc = true
 
 ## What you already know
 
-Over the last four chapters, you have seen navra's security mechanisms in detail: process-like isolation for agents (Chapter 5), capability tokens for delegation (Chapter 6), privilege rings for hierarchy (Chapter 7), and information flow control for data tracking (Chapter 8).
+Over the last four chapters, you have seen noren's security mechanisms in detail: process-like isolation for agents (Chapter 5), capability tokens for delegation (Chapter 6), privilege rings for hierarchy (Chapter 7), and information flow control for data tracking (Chapter 8).
 
 These mechanisms are implemented in code. Code has bugs. A buffer overflow in the capability validation function could let an agent forge a token. A logic error in the taint tracker could let sensitive data flow to a public destination.
 
-This creates a question that software security engineers have been asking since the 1970s: how much code do you need to trust? The answer, refined over fifty years of operating system research, is: as little as possible. This chapter explains that principle and how navra's architecture embodies it.
+This creates a question that software security engineers have been asking since the 1970s: how much code do you need to trust? The answer, refined over fifty years of operating system research, is: as little as possible. This chapter explains that principle and how noren's architecture embodies it.
 
 
 ## The monolithic kernel problem
@@ -51,19 +51,19 @@ Mach had performance problems (IPC overhead), but the idea survived and evolved:
 seL4 is the landmark. Its designers mathematically proved that the kernel implementation matches its specification — that it has no bugs of certain classes (buffer overflows, null pointer dereferences, arithmetic errors). This is possible precisely because the kernel is small enough to verify.
 
 
-## navra's trusted computing base
+## noren's trusted computing base
 
-navra applies the microkernel principle to AI agent security. The question is: which code must be correct for the security guarantees to hold?
+noren applies the microkernel principle to AI agent security. The question is: which code must be correct for the security guarantees to hold?
 
 The answer is three crates:
 
 | Crate | Role | What it must get right |
 |-------|------|----------------------|
-| `navra-auth` | Authentication, capability tokens, permissions, IFC labels | Token signing/verification, delegation validation, ring escalation checks, taint tracking |
-| `navra-safety` | Content filtering, NER models, hook pipeline | PII detection, secret detection, redaction, safety filter ordering |
-| `navra-core` | Server, chokepoint dispatch, session management | Permission check ordering in `handle_call_tool()`, session isolation |
+| `noren-auth` | Authentication, capability tokens, permissions, IFC labels | Token signing/verification, delegation validation, ring escalation checks, taint tracking |
+| `noren-safety` | Content filtering, NER models, hook pipeline | PII detection, secret detection, redaction, safety filter ordering |
+| `noren-core` | Server, chokepoint dispatch, session management | Permission check ordering in `handle_call_tool()`, session isolation |
 
-These three crates are the kernel. A bug in `navra-auth`'s `validate_delegation()` could break the attenuation guarantee. A bug in `navra-safety`'s filter pipeline could let PII through. A bug in `navra-core`'s `handle_call_tool()` could skip a permission check.
+These three crates are the kernel. A bug in `noren-auth`'s `validate_delegation()` could break the attenuation guarantee. A bug in `noren-safety`'s filter pipeline could let PII through. A bug in `noren-core`'s `handle_call_tool()` could skip a permission check.
 
 Everything else is userland:
 
@@ -71,22 +71,22 @@ Everything else is userland:
 |-------|------|------------------------------|
 | upstream file server | File read/write/search | Incorrect file operations, but ACLs still enforced by the kernel |
 | upstream git server | Git operations | Wrong git output, but tool permissions still checked |
-| `navra-cognitive` | Persona loading, prompt assembly | Bad prompts, but security is not affected |
-| `navra-memory` | Working memory, knowledge store | Lost context, but no security bypass |
-| `navra-flow` | Multi-agent orchestration | Failed workflows, but capability attenuation still holds |
-| `navra-rag` | Retrieval-augmented generation | Bad search results, but IFC labels still applied |
-| `navra-modal-voice` | Speech I/O | Transcription errors, but content filters still run |
+| `noren-cognitive` | Persona loading, prompt assembly | Bad prompts, but security is not affected |
+| `noren-memory` | Working memory, knowledge store | Lost context, but no security bypass |
+| `noren-flow` | Multi-agent orchestration | Failed workflows, but capability attenuation still holds |
+| `noren-rag` | Retrieval-augmented generation | Bad search results, but IFC labels still applied |
+| `noren-modal-voice` | Speech I/O | Transcription errors, but content filters still run |
 
 The boundary is clear: **if it requires trust, it is kernel; if it requires intelligence, it is userland.**
 
-A persona that gives bad advice is a quality problem. A capability token that grants escalated privileges is a security problem. navra puts them in different crates with different review standards.
+A persona that gives bad advice is a quality problem. A capability token that grants escalated privileges is a security problem. noren puts them in different crates with different review standards.
 
 
 ## The Module trait as the syscall interface
 
 In a microkernel OS, user-space processes communicate with the kernel through system calls — a narrow, well-defined interface. The kernel validates every argument before acting on it.
 
-In navra, the equivalent interface is the `Module` trait:
+In noren, the equivalent interface is the `Module` trait:
 
 ```rust
 pub trait Module: Send + Sync + 'static {
@@ -123,7 +123,7 @@ Consider what happens when a tool module has a vulnerability. Say an upstream fi
 
 In a monolithic design (everything in one module), this bug bypasses security.
 
-In navra's microkernel design, the kernel's path ACL check runs before the module's handler. The gateway-level check in `handle_call_tool()` extracts the path from the tool arguments and checks it against the agent's ACLs:
+In noren's microkernel design, the kernel's path ACL check runs before the module's handler. The gateway-level check in `handle_call_tool()` extracts the path from the tool arguments and checks it against the agent's ACLs:
 
 ```rust
 if let Some(path_str) = params.arguments.get("path").and_then(|v| v.as_str()) {
@@ -147,7 +147,7 @@ This is the practical value of the microkernel design: bugs in userland code hav
 
 ## Upstream MCP servers as userland processes
 
-The microkernel analogy extends to external MCP servers that navra proxies. When you configure an upstream:
+The microkernel analogy extends to external MCP servers that noren proxies. When you configure an upstream:
 
 ```toml
 [[upstream]]
@@ -156,7 +156,7 @@ transport = "stdio"
 command = ["npx", "@modelcontextprotocol/server-github"]
 ```
 
-navra discovers the upstream's tools, wraps them in an `UpstreamModule`, and registers them like any built-in module. From the kernel's perspective, the upstream is just another userland process. The same enforcement applies:
+noren discovers the upstream's tools, wraps them in an `UpstreamModule`, and registers them like any built-in module. From the kernel's perspective, the upstream is just another userland process. The same enforcement applies:
 
 - Capability token tool globs must match the upstream tool names
 - Path ACLs apply to path arguments in upstream tool calls
@@ -164,20 +164,20 @@ navra discovers the upstream's tools, wraps them in an `UpstreamModule`, and reg
 - Safety filters run on upstream tool output
 - The blackbox records upstream tool calls
 
-The upstream server knows nothing about navra's security model. It receives a forwarded JSON-RPC request and returns a result. navra interposes on every interaction, applying the full security stack. This is the gateway pattern: the upstream is untrusted userland; the gateway is the kernel.
+The upstream server knows nothing about noren's security model. It receives a forwarded JSON-RPC request and returns a result. noren interposes on every interaction, applying the full security stack. This is the gateway pattern: the upstream is untrusted userland; the gateway is the kernel.
 
 A compromised upstream server — one that returns malicious content or tries to probe for sensitive data — is contained by the same mechanisms that contain a compromised agent. The tool results are labeled, filtered, and taint-tracked. The upstream cannot escalate its privileges because it does not even know capabilities exist.
 
 
 ## The size advantage
 
-navra's kernel crates have a combined size that is small enough to audit and verify:
+noren's kernel crates have a combined size that is small enough to audit and verify:
 
 | Crate | Approximate LOC | Kani proofs | Property tests |
 |-------|----------------|-------------|----------------|
-| `navra-auth` | ~5,000 | 12 proofs (capability, IFC, delegation) | Yes |
-| `navra-safety` | ~3,000 | — | Yes |
-| `navra-core` | ~8,000 | — | Yes |
+| `noren-auth` | ~5,000 | 12 proofs (capability, IFC, delegation) | Yes |
+| `noren-safety` | ~3,000 | — | Yes |
+| `noren-core` | ~8,000 | — | Yes |
 
 Compare this to the full workspace (~40,000+ LOC across 23 crates). The security-critical code is roughly 15-20% of the total codebase. The rest — tools, personas, memory, flows, voice, vision — is userland that can have bugs without breaking security guarantees.
 
@@ -212,15 +212,15 @@ This test is not about code quality — all code should be correct. It is about 
 
 Over five chapters, we built from an analogy to a complete security architecture:
 
-| Chapter | OS Concept | navra Implementation |
+| Chapter | OS Concept | noren Implementation |
 |---------|-----------|---------------------|
 | 5. Agents as Processes | Process isolation | Sessions, credentials, chokepoint dispatch |
 | 6. Capabilities | Capability tokens | `CapabilityPayload`, attenuation, delegation validation |
 | 7. Privilege Rings | Protection rings | Ring 0/1/2, deny-wins, non-escalation proofs |
 | 8. Information Flow Control | Bell-LaPadula | `TaintTracker`, no-write-down, declassification witnesses |
-| 9. The Microkernel | Small TCB | navra-auth + navra-safety + navra-core as kernel |
+| 9. The Microkernel | Small TCB | noren-auth + noren-safety + noren-core as kernel |
 
-These concepts are not navra-specific. Any system that runs untrusted AI agents on shared infrastructure will need equivalents of capabilities, rings, IFC, and a small TCB. The names may differ, but the problems are the same — because the problems are the same ones operating systems solved decades ago.
+These concepts are not noren-specific. Any system that runs untrusted AI agents on shared infrastructure will need equivalents of capabilities, rings, IFC, and a small TCB. The names may differ, but the problems are the same — because the problems are the same ones operating systems solved decades ago.
 
 
 ## What's next

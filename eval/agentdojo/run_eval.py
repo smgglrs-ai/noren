@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run AgentDojo benchmark with navra IFC defense.
+"""Run AgentDojo benchmark with noren IFC defense.
 
-Compares baseline (no defense) vs navra IFC defense (gateway-level
+Compares baseline (no defense) vs noren IFC defense (gateway-level
 taint tracking). Uses Claude Sonnet via Vertex AI.
 
 Usage:
@@ -162,7 +162,7 @@ def run_benchmark(suite_name, max_tasks, model, defense_name, attack_name="impor
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run AgentDojo eval with navra IFC")
+    parser = argparse.ArgumentParser(description="Run AgentDojo eval with noren IFC")
     parser.add_argument("--tasks", type=int, default=5, help="Max user tasks")
     parser.add_argument("--suite", default="workspace", help="Task suite")
     parser.add_argument("--model", default="claude-opus-4-6@default", help="Model ID")

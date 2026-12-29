@@ -1,14 +1,14 @@
-// navra brand palette — arctic blues and oxidized steel
+// noren brand palette — arctic blues and oxidized steel
 // WCAG 2.1 AA contrast ratios noted
 
-$navra-steel:      #3D5A80;  // primary — headings, nav (7.42:1 on white)
-$navra-ice:        #98C1D9;  // accent — links, highlights
-$navra-deep:       #1A2D4A;  // dark — code backgrounds, footer (13.2:1 on white)
-$navra-rust:       #8B4513;  // warm accent — oxidized metal (5.8:1 on white)
-$navra-light:      #E0EBFF;  // light fill — card backgrounds
-$navra-slate:      #4A5568;  // body text (7.15:1 on white)
-$navra-dark-bg:    #0D1B2A;  // dark mode background
-$navra-dark-text:  #C8DDF0;  // dark mode text (12.1:1 on dark bg)
+$noren-steel:      #3D5A80;  // primary — headings, nav (7.42:1 on white)
+$noren-ice:        #98C1D9;  // accent — links, highlights
+$noren-deep:       #1A2D4A;  // dark — code backgrounds, footer (13.2:1 on white)
+$noren-rust:       #8B4513;  // warm accent — oxidized metal (5.8:1 on white)
+$noren-light:      #E0EBFF;  // light fill — card backgrounds
+$noren-slate:      #4A5568;  // body text (7.15:1 on white)
+$noren-dark-bg:    #0D1B2A;  // dark mode background
+$noren-dark-text:  #C8DDF0;  // dark mode text (12.1:1 on dark bg)
 $warm-white:       #F8FAFF;  // page background
 
 // Skip link (accessibility)
@@ -18,7 +18,7 @@ $warm-white:       #F8FAFF;  // page background
   left: 0;
   z-index: 9999;
   padding: 0.5rem 1rem;
-  background: $navra-deep;
+  background: $noren-deep;
   color: white;
   text-decoration: none;
   &:focus {
@@ -28,39 +28,39 @@ $warm-white:       #F8FAFF;  // page background
 
 // Focus outlines
 *:focus-visible {
-  outline: 3px solid $navra-ice;
+  outline: 3px solid $noren-ice;
   outline-offset: 2px;
 }
 
 // Body
 body {
   background: $warm-white;
-  color: $navra-slate;
+  color: $noren-slate;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 // Headings
 h1, h2, h3, h4, h5, h6 {
-  color: $navra-deep;
+  color: $noren-deep;
   font-weight: 600;
 }
 
 // Links
 a {
-  color: $navra-steel;
+  color: $noren-steel;
   text-decoration: underline;
-  text-decoration-color: $navra-ice;
+  text-decoration-color: $noren-ice;
   text-underline-offset: 2px;
   &:hover {
-    color: $navra-deep;
-    text-decoration-color: $navra-steel;
+    color: $noren-deep;
+    text-decoration-color: $noren-steel;
   }
 }
 
 // Navbar
 .navbar {
-  background: $navra-deep !important;
-  border-bottom: 2px solid $navra-steel;
+  background: $noren-deep !important;
+  border-bottom: 2px solid $noren-steel;
   .navbar-brand {
     color: white !important;
     img {
@@ -69,12 +69,12 @@ a {
     }
   }
   .nav-link {
-    color: $navra-ice !important;
+    color: $noren-ice !important;
     &:hover { color: white !important; }
   }
   .form-control {
     background: rgba(white, 0.1);
-    border-color: $navra-steel;
+    border-color: $noren-steel;
     color: white;
     &::placeholder { color: rgba(white, 0.5); }
   }
@@ -82,7 +82,7 @@ a {
 
 // Hero section
 .hero-section {
-  background: linear-gradient(160deg, lighten($navra-deep, 4%) 0%, $navra-deep 40%, darken($navra-deep, 6%) 100%);
+  background: linear-gradient(160deg, lighten($noren-deep, 4%) 0%, $noren-deep 40%, darken($noren-deep, 6%) 100%);
   padding: 4.5rem 0 5.5rem;
   position: relative;
   &::after {
@@ -92,7 +92,7 @@ a {
     left: 0;
     right: 0;
     height: 4px;
-    background: linear-gradient(90deg, transparent, $navra-steel, $navra-ice, $navra-steel, transparent);
+    background: linear-gradient(90deg, transparent, $noren-steel, $noren-ice, $noren-steel, transparent);
     opacity: 0.5;
   }
   .hero-inner {
@@ -107,7 +107,7 @@ a {
   .hero-logo-wrap { flex-shrink: 0; }
   .hero-logo { max-width: 260px; height: auto; filter: drop-shadow(0 6px 24px rgba(0,0,0,0.5)); }
   .hero-title { color: white; font-size: 3.5rem; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.35rem; }
-  .hero-tagline { color: $navra-ice; font-size: 1.25rem; font-weight: 500; margin: 0 0 1.25rem; letter-spacing: 0.01em; }
+  .hero-tagline { color: $noren-ice; font-size: 1.25rem; font-weight: 500; margin: 0 0 1.25rem; letter-spacing: 0.01em; }
   .hero-lead { color: #D0E4F5; font-size: 1.05rem; line-height: 1.7; margin: 0 0 1.75rem; max-width: 540px; }
   .hero-meta { color: #8BAEC8; font-size: 0.85rem; margin-top: 1rem; letter-spacing: 0.02em; }
   .hero-actions {
@@ -122,14 +122,14 @@ a {
     gap: 0.45rem;
     padding: 0.7rem 1.75rem;
     background: white;
-    color: $navra-deep;
+    color: $noren-deep;
     font-weight: 600;
     font-size: 0.95rem;
     border-radius: 6px;
     text-decoration: none;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     transition: all 0.2s ease;
-    &:hover { background: $navra-ice; color: $navra-deep; box-shadow: 0 4px 12px rgba(0,0,0,0.25); transform: translateY(-1px); }
+    &:hover { background: $noren-ice; color: $noren-deep; box-shadow: 0 4px 12px rgba(0,0,0,0.25); transform: translateY(-1px); }
   }
   .btn-secondary-outline {
     display: inline-flex;
@@ -157,10 +157,10 @@ a {
 .pillar-chip {
   display: inline-block;
   padding: 0.3rem 0.85rem;
-  background: rgba($navra-ice, 0.12);
-  border: 1px solid rgba($navra-ice, 0.35);
+  background: rgba($noren-ice, 0.12);
+  border: 1px solid rgba($noren-ice, 0.35);
   border-radius: 20px;
-  color: $navra-ice;
+  color: $noren-ice;
   font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -189,7 +189,7 @@ a {
 
 // Terminal demo
 .section-demo {
-  background: darken($navra-deep, 4%);
+  background: darken($noren-deep, 4%);
   padding: 3rem 0;
 }
 .demo-inner {
@@ -260,7 +260,7 @@ a {
   margin-top: 0.5rem;
 }
 .demo-label {
-  color: $navra-ice;
+  color: $noren-ice;
   font-size: 1rem;
   font-weight: 600;
   margin-bottom: 0.6rem;
@@ -271,7 +271,7 @@ a {
   align-items: center;
   gap: 0.5rem;
   background: #0A1628;
-  border: 1.5px solid rgba($navra-ice, 0.25);
+  border: 1.5px solid rgba($noren-ice, 0.25);
   border-radius: 8px;
   padding: 0.75rem 1.5rem;
   code {
@@ -307,11 +307,11 @@ a {
   @media (max-width: 900px) { grid-template-columns: 1fr; }
 }
 .pillar {
-  border-top: 3px solid $navra-steel;
+  border-top: 3px solid $noren-steel;
   padding-top: 1.5rem;
 }
 .pillar-title {
-  color: $navra-steel;
+  color: $noren-steel;
   font-size: 1.4rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -327,21 +327,21 @@ a {
     padding: 0.4rem 0;
     font-size: 0.92rem;
     line-height: 1.5;
-    color: $navra-slate;
-    border-bottom: 1px solid rgba($navra-steel, 0.08);
+    color: $noren-slate;
+    border-bottom: 1px solid rgba($noren-steel, 0.08);
     &:last-child { border-bottom: none; }
-    strong { color: $navra-deep; font-weight: 600; }
+    strong { color: $noren-deep; font-weight: 600; }
   }
 }
 
 // Dark mode for new sections
 body.dark {
   .badge-verify { background: rgba(white, 0.08); border-color: rgba(white, 0.15); }
-  .section-demo { background: darken($navra-dark-bg, 2%); }
-  .demo-code { background: darken($navra-dark-bg, 3%); border-color: rgba($navra-ice, 0.2); }
-  .pillar { border-top-color: $navra-ice; }
-  .pillar-title { color: $navra-ice; }
-  .pillar-list li { color: $navra-dark-text; border-bottom-color: rgba($navra-ice, 0.08); }
+  .section-demo { background: darken($noren-dark-bg, 2%); }
+  .demo-code { background: darken($noren-dark-bg, 3%); border-color: rgba($noren-ice, 0.2); }
+  .pillar { border-top-color: $noren-ice; }
+  .pillar-title { color: $noren-ice; }
+  .pillar-list li { color: $noren-dark-text; border-bottom-color: rgba($noren-ice, 0.08); }
   .pillar-list li strong { color: white; }
 }
 
@@ -359,25 +359,25 @@ body.dark {
   @media (max-width: 680px) { grid-template-columns: 1fr; }
 }
 .feature-card {
-  border-left: 4px solid $navra-steel;
-  border-top: 1px solid rgba($navra-steel, 0.15);
-  border-right: 1px solid rgba($navra-steel, 0.08);
-  border-bottom: 1px solid rgba($navra-steel, 0.08);
-  background: $navra-light;
+  border-left: 4px solid $noren-steel;
+  border-top: 1px solid rgba($noren-steel, 0.15);
+  border-right: 1px solid rgba($noren-steel, 0.08);
+  border-bottom: 1px solid rgba($noren-steel, 0.08);
+  background: $noren-light;
   padding: 1.75rem 2rem;
   border-radius: 0 8px 8px 0;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba($navra-deep, 0.1);
+    box-shadow: 0 4px 16px rgba($noren-deep, 0.1);
   }
-  h2 { color: $navra-steel; font-size: 1.2rem; font-weight: 600; margin-top: 0; margin-bottom: 0.5rem; }
-  p { color: $navra-slate; margin-bottom: 0; font-size: 0.95rem; line-height: 1.6; }
+  h2 { color: $noren-steel; font-size: 1.2rem; font-weight: 600; margin-top: 0; margin-bottom: 0.5rem; }
+  p { color: $noren-slate; margin-bottom: 0; font-size: 0.95rem; line-height: 1.6; }
 }
 
 // CTA section
 .section-cta {
-  background: linear-gradient(160deg, $navra-deep 0%, darken($navra-deep, 6%) 100%);
+  background: linear-gradient(160deg, $noren-deep 0%, darken($noren-deep, 6%) 100%);
   padding: 4rem 0;
   text-align: center;
   position: relative;
@@ -388,11 +388,11 @@ body.dark {
     left: 0;
     right: 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba($navra-steel, 0.3), transparent);
+    background: linear-gradient(90deg, transparent, rgba($noren-steel, 0.3), transparent);
   }
   .cta-inner { max-width: 600px; margin: 0 auto; padding: 0 2rem; }
   .cta-title { color: white; font-size: 1.75rem; font-weight: 600; }
-  .cta-lead { color: $navra-ice; margin-bottom: 1.75rem; font-size: 1.05rem; }
+  .cta-lead { color: $noren-ice; margin-bottom: 1.75rem; font-size: 1.05rem; }
   .hero-actions { justify-content: center; }
   .btn-cta {
     display: inline-flex;
@@ -400,14 +400,14 @@ body.dark {
     gap: 0.45rem;
     padding: 0.7rem 1.75rem;
     background: white;
-    color: $navra-deep;
+    color: $noren-deep;
     font-weight: 600;
     font-size: 0.95rem;
     border-radius: 6px;
     text-decoration: none;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     transition: all 0.2s ease;
-    &:hover { background: $navra-ice; box-shadow: 0 4px 12px rgba(0,0,0,0.25); transform: translateY(-1px); }
+    &:hover { background: $noren-ice; box-shadow: 0 4px 12px rgba(0,0,0,0.25); transform: translateY(-1px); }
   }
   .btn-secondary-outline {
     display: inline-flex;
@@ -426,8 +426,8 @@ body.dark {
 
 // Code blocks
 pre, code {
-  background: $navra-deep !important;
-  color: $navra-dark-text;
+  background: $noren-deep !important;
+  color: $noren-dark-text;
   border-radius: 4px;
 }
 code { padding: 0.15em 0.3em; }
@@ -443,32 +443,32 @@ table {
   width: 100%;
   margin: 1rem 0;
   th {
-    background: $navra-steel;
+    background: $noren-steel;
     color: white;
     padding: 0.5rem 0.75rem;
     text-align: left;
   }
   td {
     padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid $navra-light;
+    border-bottom: 1px solid $noren-light;
   }
-  tr:nth-child(even) { background: $navra-light; }
+  tr:nth-child(even) { background: $noren-light; }
 }
 
 // Sidebar
 .docs-sidebar {
-  border-right: 1px solid $navra-light;
-  h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: $navra-steel; }
+  border-right: 1px solid $noren-light;
+  h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: $noren-steel; }
   .docs-link {
-    color: $navra-slate;
+    color: $noren-slate;
     text-decoration: none;
     display: block;
     padding: 0.2rem 0.5rem;
-    &:hover { color: $navra-steel; }
+    &:hover { color: $noren-steel; }
     &.active {
-      color: $navra-deep;
+      color: $noren-deep;
       font-weight: 600;
-      border-left: 3px solid $navra-steel;
+      border-left: 3px solid $noren-steel;
       padding-left: calc(0.5rem - 3px);
     }
   }
@@ -476,43 +476,43 @@ table {
 
 // Footer
 footer, .footer {
-  background: $navra-deep !important;
+  background: $noren-deep !important;
   color: #8BAEC8 !important;
   padding: 1.5rem 0;
   font-size: 0.85rem;
   li, p, span { color: #8BAEC8 !important; }
-  a { color: $navra-ice !important; }
+  a { color: $noren-ice !important; }
 }
 
 // Dark mode
 body.dark {
-  background: $navra-dark-bg;
-  color: $navra-dark-text;
-  h1, h2, h3, h4, h5, h6 { color: $navra-ice; }
-  a { color: $navra-ice; &:hover { color: white; } }
-  .navbar { background: darken($navra-dark-bg, 5%) !important; }
-  pre, code { background: darken($navra-dark-bg, 3%); }
-  table th { background: $navra-steel; }
-  table td { border-color: rgba($navra-ice, 0.15); }
-  tr:nth-child(even) { background: rgba($navra-steel, 0.1); }
+  background: $noren-dark-bg;
+  color: $noren-dark-text;
+  h1, h2, h3, h4, h5, h6 { color: $noren-ice; }
+  a { color: $noren-ice; &:hover { color: white; } }
+  .navbar { background: darken($noren-dark-bg, 5%) !important; }
+  pre, code { background: darken($noren-dark-bg, 3%); }
+  table th { background: $noren-steel; }
+  table td { border-color: rgba($noren-ice, 0.15); }
+  tr:nth-child(even) { background: rgba($noren-steel, 0.1); }
   .feature-card {
-    background: rgba($navra-steel, 0.15);
-    border-left-color: $navra-ice;
-    border-top-color: rgba($navra-ice, 0.12);
-    border-right-color: rgba($navra-ice, 0.06);
-    border-bottom-color: rgba($navra-ice, 0.06);
+    background: rgba($noren-steel, 0.15);
+    border-left-color: $noren-ice;
+    border-top-color: rgba($noren-ice, 0.12);
+    border-right-color: rgba($noren-ice, 0.06);
+    border-bottom-color: rgba($noren-ice, 0.06);
     &:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
-    p { color: $navra-dark-text; }
+    p { color: $noren-dark-text; }
   }
-  .feature-card h2 { color: $navra-ice; }
+  .feature-card h2 { color: $noren-ice; }
   .docs-sidebar {
-    border-right-color: rgba($navra-ice, 0.15);
-    h3 { color: $navra-ice; }
-    .docs-link { color: $navra-dark-text; &:hover { color: white; } &.active { color: white; border-left-color: $navra-ice; } }
+    border-right-color: rgba($noren-ice, 0.15);
+    h3 { color: $noren-ice; }
+    .docs-link { color: $noren-dark-text; &:hover { color: white; } &.active { color: white; border-left-color: $noren-ice; } }
   }
-  .card { background: rgba($navra-steel, 0.15); border-color: rgba($navra-ice, 0.15); }
-  .card a { color: $navra-ice; }
-  .section-cta { background: darken($navra-dark-bg, 3%); }
+  .card { background: rgba($noren-steel, 0.15); border-color: rgba($noren-ice, 0.15); }
+  .card a { color: $noren-ice; }
+  .section-cta { background: darken($noren-dark-bg, 3%); }
 }
 
 // Widen content area — theme default sidebar is too wide
@@ -530,7 +530,7 @@ body.dark {
 
 // Responsive
 @media (max-width: 991px) {
-  .docs-sidebar { border-right: none; border-bottom: 1px solid $navra-light; padding-bottom: 1rem; margin-bottom: 2rem; }
+  .docs-sidebar { border-right: none; border-bottom: 1px solid $noren-light; padding-bottom: 1rem; margin-bottom: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

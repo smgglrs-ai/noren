@@ -1,6 +1,6 @@
 +++
 title = "Documentation"
-description = "navra documentation — installation, architecture, security model, and reference."
+description = "noren documentation — installation, architecture, security model, and reference."
 weight = 10
 sort_by = "weight"
 template = "docs/section.html"
@@ -10,20 +10,20 @@ toc = false
 no_card_list = true
 +++
 
-## Use navra
+## Use noren
 
 - [Getting Started](@/docs/getting-started/_index.md) — install and run in 5 minutes
 - [Integrations](@/docs/integrations/_index.md) — connect Claude Code, Goose, OpenAI clients, LangGraph
 - [Guides](@/docs/guides/_index.md) — flows, personas, RAG, memory, model server, agent bundles
 - [Configuration](@/docs/configuration/_index.md) — full config.toml reference
 - [CLI Reference](@/docs/cli/_index.md) — all commands and flags
-- [Agent SDK](@/docs/sdk/_index.md) — build agents in Rust with navra-agent
-- [Comparisons](@/docs/comparisons/_index.md) — navra vs other gateways and agent platforms
+- [Agent SDK](@/docs/sdk/_index.md) — build agents in Rust with noren-agent
+- [Comparisons](@/docs/comparisons/_index.md) — noren vs other gateways and agent platforms
 
 The verification method taught across the org:
 [smgglrs-ai.github.io/org/docs/method/](https://smgglrs-ai.github.io/org/docs/method/)
 
-## Understand navra
+## Understand noren
 
 - [Architecture](@/docs/architecture/_index.md) — microkernel design and crate layering
 - [Security Model](@/docs/security/_index.md) — capability tokens, IFC, privacy pipeline, audit

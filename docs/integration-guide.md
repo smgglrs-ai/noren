@@ -1,14 +1,14 @@
-# Integrating an MCP Server with navra
+# Integrating an MCP Server with noren
 
-This guide covers how to connect any MCP server to navra as an
+This guide covers how to connect any MCP server to noren as an
 upstream, using Syllogis (a French administrative law analysis
 server) as the running example. The same patterns apply to any
 domain-specific MCP server.
 
-## 1. What navra provides to your MCP server
+## 1. What noren provides to your MCP server
 
-navra is a security gateway that sits between AI agents and
-upstream MCP servers. When your server runs behind navra, every
+noren is a security gateway that sits between AI agents and
+upstream MCP servers. When your server runs behind noren, every
 tool call passes through:
 
 - **Authentication** -- BLAKE3 token verification identifies the
@@ -33,7 +33,7 @@ tool call passes through:
 - **Observability** -- Prometheus `/metrics` endpoint and optional
   OTel trace export for every tool call through the gateway.
 
-Your server does not need to implement any of this. navra
+Your server does not need to implement any of this. noren
 applies it uniformly to all upstream traffic.
 
 ### The self-describing MCP server pattern
@@ -46,13 +46,13 @@ The most effective upstream servers expose three things:
    *how* to use the tools. Without this, the agent may ignore your
    tools entirely.
 
-## 2. Making your MCP server navra-compatible
+## 2. Making your MCP server noren-compatible
 
 ### No SDK required
 
-navra proxies standard MCP (JSON-RPC 2.0 over stdio or HTTP).
+noren proxies standard MCP (JSON-RPC 2.0 over stdio or HTTP).
 Any MCP server works as an upstream. Your server does not need to
-import navra crates or implement navra-specific interfaces.
+import noren crates or implement noren-specific interfaces.
 
 ### Expose a persona prompt
 
@@ -62,9 +62,9 @@ your tools exist. The prompt tells the agent what methodology to
 follow and which tools to call.
 
 **Naming convention**: prefix your persona prompt name with
-`persona:` (e.g., `persona:legal_analyst`). navra auto-discovers
+`persona:` (e.g., `persona:legal_analyst`). noren auto-discovers
 prompts with this prefix at startup and registers them as available
-personas -- no YAML configuration needed on the navra side. You
+personas -- no YAML configuration needed on the noren side. You
 can also expose non-persona prompts (without the prefix) for
 injection into other personas via `mcp_prompts`.
 
@@ -127,7 +127,7 @@ Include in your prompt:
 
 ### Tool naming conventions
 
-Prefix all tool names with your server name. navra aggregates
+Prefix all tool names with your server name. noren aggregates
 tools from multiple upstream servers into a single namespace.
 Prefixing prevents collisions:
 
@@ -138,7 +138,7 @@ Prefixing prevents collisions:
 ### Resource exposure
 
 If your server manages domain-specific data (code databases,
-document collections), expose them as MCP resources. navra
+document collections), expose them as MCP resources. noren
 proxies `resources/list` and `resources/read`, applying the same
 ACLs and safety filters as tool calls.
 
@@ -148,7 +148,7 @@ ACLs and safety filters as tool calls.
 
 Edit `~/.config/navra/config.toml`.
 
-**stdio transport** (navra manages the subprocess):
+**stdio transport** (noren manages the subprocess):
 
 ```toml
 [[upstream]]
@@ -212,7 +212,7 @@ permissions = "legal_analyst"
 Generate the token:
 
 ```bash
-navra token generate --name claude-code --permissions legal_analyst
+noren token generate --name claude-code --permissions legal_analyst
 ```
 
 ### Safety profiles
@@ -244,7 +244,7 @@ pattern = "\\b[12]\\s?\\d{2}\\s?\\d{2}\\s?\\d{2}\\s?\\d{3}\\s?\\d{3}\\s?\\d{2}\\
 
 ## 4. MCP-sourced personas
 
-navra's cognitive system (the Weaver) assembles system prompts
+noren's cognitive system (the Weaver) assembles system prompts
 from persona definitions. Personas can come from three sources:
 auto-discovery from upstream prompts (zero config), thin YAML
 pointers, or full local YAML files.
@@ -252,8 +252,8 @@ pointers, or full local YAML files.
 ### Auto-discovery (zero config)
 
 If your MCP server exposes a prompt whose name starts with
-`persona:`, navra auto-discovers it at startup. No YAML file
-is needed on the navra side.
+`persona:`, noren auto-discovers it at startup. No YAML file
+is needed on the noren side.
 
 Name your prompt `persona:<name>` in your `prompts/list` response:
 
@@ -268,7 +268,7 @@ Name your prompt `persona:<name>` in your `prompts/list` response:
 }
 ```
 
-When navra connects to your upstream and calls `prompts/list`,
+When noren connects to your upstream and calls `prompts/list`,
 it scans for prompts with the `persona:` prefix. For each match:
 
 - The part after `persona:` becomes the persona name
@@ -306,7 +306,7 @@ heuristics:
     facets: [evidence_analysis, source_verification]
 ```
 
-When this persona is loaded, navra calls `prompts/get` on the
+When this persona is loaded, noren calls `prompts/get` on the
 `syllogis` upstream with the specified arguments. The returned
 prompt becomes the persona's `core_mandate`. The YAML stays thin
 -- it carries identity and local overrides, but the domain
@@ -401,17 +401,17 @@ for traceability.
 
 ### What happens when an agent connects
 
-1. Agent sends `initialize` to navra with a bearer token.
-2. navra authenticates the token, creates a session.
-3. Agent calls `tools/list`. navra returns tools from all enabled
+1. Agent sends `initialize` to noren with a bearer token.
+2. noren authenticates the token, creates a session.
+3. Agent calls `tools/list`. noren returns tools from all enabled
    modules (built-in + upstream). Your server's tools appear
    alongside docs, git, and other modules.
-4. Agent calls `prompts/list`. navra returns prompts from all
+4. Agent calls `prompts/list`. noren returns prompts from all
    sources, including your upstream's prompts.
 5. If the agent uses a persona with `mcp_prompts` or `source`
-   entries pointing to your upstream, navra calls `prompts/get`
+   entries pointing to your upstream, noren calls `prompts/get`
    on your server and injects the result into the system prompt.
-6. Agent calls your tools via `tools/call`. navra forwards the
+6. Agent calls your tools via `tools/call`. noren forwards the
    call to your server after checking auth, ACLs, tool rules, and
    safety filters. The response passes through safety filters and
    IFC taint tracking before reaching the agent.
@@ -419,7 +419,7 @@ for traceability.
 ### IFC taint tracking on upstream tool calls
 
 When an agent calls one of your tools, the result may carry data
-from your domain. navra assigns an IFC label to the result based
+from your domain. noren assigns an IFC label to the result based
 on the tool's data source. If the agent later tries to write that
 data to a lower-trust destination, the `tainted_write_policy` in
 the permission set controls what happens:
@@ -434,7 +434,7 @@ Options: `allow`, `approve`, `deny`.
 
 ### Using your tools in DAG flows
 
-navra-flow supports DAG execution where multiple specialist
+noren-flow supports DAG execution where multiple specialist
 agents work on tasks with dependencies. Your upstream's tools are
 available to any agent in the flow:
 
@@ -494,7 +494,7 @@ It exposes three tools and a persona prompt.
 ### Persona prompt
 
 Syllogis exposes a `persona:legal_analyst` prompt via
-`prompts/list`. When navra connects, it auto-discovers this
+`prompts/list`. When noren connects, it auto-discovers this
 prompt and registers a `legal_analyst` persona pointing to
 Syllogis. No YAML file is needed.
 
@@ -535,7 +535,7 @@ tool = "syllogis_*"
 policy = "allow"
 ```
 
-At startup, navra connects to Syllogis, calls `prompts/list`,
+At startup, noren connects to Syllogis, calls `prompts/list`,
 finds `persona:legal_analyst`, and registers it as an available
 persona. The agent can use this persona immediately.
 

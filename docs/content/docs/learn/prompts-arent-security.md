@@ -123,12 +123,12 @@ The distinction is between **preferences** and **invariants**:
 
 Preferences tolerate probabilistic compliance. Invariants do not. Use system prompts for preferences. Use enforcement mechanisms for invariants.
 
-## How navra handles this
+## How noren handles this
 
-navra doesn't rely on system prompt instructions for security. Instead, it enforces invariants at the infrastructure layer:
+noren doesn't rely on system prompt instructions for security. Instead, it enforces invariants at the infrastructure layer:
 
 ```toml
-# navra config — these are enforced, not suggested
+# noren config — these are enforced, not suggested
 [permissions.developer]
 paths_deny = [
     "**/.env",
@@ -142,7 +142,7 @@ paths_deny = [
 "git_commit" = "approve"
 ```
 
-When an agent tries to read `.env`, navra doesn't ask the model to reconsider. It returns an error:
+When an agent tries to read `.env`, noren doesn't ask the model to reconsider. It returns an error:
 
 ```json
 {
@@ -160,7 +160,7 @@ When an agent tries to read `.env`, navra doesn't ask the model to reconsider. I
 }
 ```
 
-The model never sees the file contents. The decision was made by navra — a separate process, running separate code, with a deterministic evaluation engine. The agent can't talk its way past a deny rule any more than a Unix process can talk its way past a file permission.
+The model never sees the file contents. The decision was made by noren — a separate process, running separate code, with a deterministic evaluation engine. The agent can't talk its way past a deny rule any more than a Unix process can talk its way past a file permission.
 
 ## The defense-in-depth argument
 

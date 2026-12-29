@@ -1,6 +1,6 @@
 +++
-title = "navra + OpenAI clients"
-description = "Use navra with Python openai, Node openai, or any OpenAI-compatible client."
+title = "noren + OpenAI clients"
+description = "Use noren with Python openai, Node openai, or any OpenAI-compatible client."
 weight = 30
 template = "docs/page.html"
 
@@ -10,15 +10,15 @@ toc = true
 
 ## Prerequisites
 
-- navra running with at least one model configured (Ollama, Mistral,
+- noren running with at least one model configured (Ollama, Mistral,
   or any OpenAI-compatible backend)
 - A bearer token
 
 ## How it works
 
-navra exposes an OpenAI-compatible `/v1/chat/completions` endpoint.
+noren exposes an OpenAI-compatible `/v1/chat/completions` endpoint.
 Any client that speaks the OpenAI Chat API can connect -- the client
-thinks it is talking to OpenAI, but navra routes the request through
+thinks it is talking to OpenAI, but noren routes the request through
 its safety pipeline and model backend.
 
 ## Python (openai SDK)
@@ -67,7 +67,7 @@ response = client.chat.completions.create(
 )
 ```
 
-navra enforces ACLs and safety filters on every tool call, even
+noren enforces ACLs and safety filters on every tool call, even
 when the request comes through the OpenAI-compatible endpoint.
 
 ## Node.js (openai SDK)
@@ -82,7 +82,7 @@ const client = new OpenAI({
 
 const response = await client.chat.completions.create({
   model: "granite3.3:8b",
-  messages: [{ role: "user", content: "What is navra?" }],
+  messages: [{ role: "user", content: "What is noren?" }],
 });
 
 console.log(response.choices[0].message.content);
@@ -103,7 +103,7 @@ curl -s http://localhost:9315/v1/chat/completions \
 ## Streaming
 
 All clients support streaming by setting `stream=True` (Python)
-or `stream: true` (Node/curl). navra proxies the SSE stream from
+or `stream: true` (Node/curl). noren proxies the SSE stream from
 the model backend.
 
 ## Model routing
@@ -117,13 +117,13 @@ model = "granite3.3:8b"
 task = "chat"
 ```
 
-If no model name matches, navra returns a 404.
+If no model name matches, noren returns a 404.
 
 ## Troubleshooting
 
 ### "model not found"
 
-Check `navra status` to see registered models. The model name in
+Check `noren status` to see registered models. The model name in
 the API call must match a key in `[models.*]` in your config.
 
 ### Responses are slow
@@ -133,7 +133,7 @@ model backend (Ollama, llama-server) is running and responsive.
 
 ### Safety filter blocks content
 
-If the response contains `[REDACTED:...]` markers, navra's safety
+If the response contains `[REDACTED:...]` markers, noren's safety
 pipeline detected sensitive content. This is working as intended.
 Adjust the safety profile if the redaction is too aggressive for
 your use case.

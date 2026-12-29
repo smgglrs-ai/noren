@@ -7,7 +7,7 @@ agents, and team members.
 ## 0. Build Machine Rules (ABSOLUTE — no exceptions)
 
 Building and testing this workspace is HEAVY: full builds take
-gigabytes of RAM per rustc/linker process, and the navra-server
+gigabytes of RAM per rustc/linker process, and the noren-server
 test binaries each spawn real server processes. The primary
 development machine is the user's daily-driver workstation —
 running heavy jobs there disrupts the user's desktop and is
@@ -27,26 +27,26 @@ treated as a critical process failure.
 2. **Check resources before and during.** Before starting work on
    the build machine, check `free -g`, `df -h`, current load
    (`uptime`), and that no stray processes from earlier runs are
-   alive (`pgrep -f 'target/debug/navra'` — kill any you find,
+   alive (`pgrep -f 'target/debug/noren'` — kill any you find,
    report them). If memory or disk are tight, or load is already
    high, stop and coordinate instead of piling on. While your jobs
    run, they must stay within the resource envelope below.
-3. **navra-server tests are serialized, EVERYWHERE.** Plain
-   `cargo test -p navra-server` runs every integration binary in
-   parallel and each spawns multiple navra server processes —
-   dozens of navra instances at once, on any machine. This is why
-   `just test-crate navra-server` is blocked. The rule applies on
+3. **noren-server tests are serialized, EVERYWHERE.** Plain
+   `cargo test -p noren-server` runs every integration binary in
+   parallel and each spawns multiple noren server processes —
+   dozens of noren instances at once, on any machine. This is why
+   `just test-crate noren-server` is blocked. The rule applies on
    every machine, including the build machine:
    - Use `just test-server-guarded` (serialized + a watchdog that
-     aborts if more than 10 navra processes are alive at once) —
+     aborts if more than 10 noren processes are alive at once) —
      preferred, or plain `just test-server`, or
    - Run ONE filtered test at a time:
-     `cargo test -p navra-server --test <binary> <name> -- --test-threads=1`
+     `cargo test -p noren-server --test <binary> <name> -- --test-threads=1`
    `cargo test -p <other-crate>` may run in parallel on the build
    machine, but never more than one cargo invocation at a time per
    agent. Never run two test-server invocations concurrently.
-4. **Clean up after yourself**: kill any navra test processes you
-   started (`pkill -f 'target/debug/navra'`), tell the lead which
+4. **Clean up after yourself**: kill any noren test processes you
+   started (`pkill -f 'target/debug/noren'`), tell the lead which
    directory you used on the build machine, and leave no stray
    processes behind.
 
@@ -54,8 +54,8 @@ treated as a critical process failure.
 
 When referencing files, use exact paths relative to the project root.
 
-- `navra-auth/src/permissions/acl.rs:42` — correct
-- `navra-core/tests/session_test.rs` — correct
+- `noren-auth/src/permissions/acl.rs:42` — correct
+- `noren-core/tests/session_test.rs` — correct
 - "the security file" — wrong
 - "acl.rs" — wrong (which crate?)
 
@@ -83,7 +83,7 @@ Before claiming any work is complete:
 1. **Tests pass**: run on the designated build machine per rule 0 —
    `cargo test -p <crate>` for non-server crates, `just
    test-server-guarded` (or one filtered test at a time) for
-   navra-server
+   noren-server
 2. **Clippy clean**: `cargo clippy -p <crate> -- -D warnings` on the
    designated build machine
 3. **No new warnings**: read the full build output, not just the exit code

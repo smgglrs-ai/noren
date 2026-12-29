@@ -1,6 +1,6 @@
 +++
 title = "6. Capabilities"
-description = "Capability-based security from Dennis and Van Horn to Capsicum to navra — unforgeable tokens that travel with the request."
+description = "Capability-based security from Dennis and Van Horn to Capsicum to noren — unforgeable tokens that travel with the request."
 weight = 60
 template = "docs/page.html"
 
@@ -11,9 +11,9 @@ toc = true
 
 ## What you already know
 
-From the previous chapter, you know that navra treats each agent as an untrusted process. You know that every tool call passes through a chokepoint where the kernel checks permissions before executing the handler. You know that agents get sessions, credentials, and capability sets — just like OS processes.
+From the previous chapter, you know that noren treats each agent as an untrusted process. You know that every tool call passes through a chokepoint where the kernel checks permissions before executing the handler. You know that agents get sessions, credentials, and capability sets — just like OS processes.
 
-Now the question is: how are those permissions represented? There are two fundamental approaches in security engineering. The one you are probably familiar with is wrong for AI agents. The one navra uses was invented in 1966 and is only now finding its ideal application.
+Now the question is: how are those permissions represented? There are two fundamental approaches in security engineering. The one you are probably familiar with is wrong for AI agents. The one noren uses was invented in 1966 and is only now finding its ideal application.
 
 
 ## The ACL model and its problems
@@ -70,9 +70,9 @@ Capsicum takes a Unix file descriptor — already a kind of capability (it refer
 This solved the delegation problem elegantly. A parent process opens a directory, restricts the descriptor to read-only, and passes it to a child process in capability mode. The child can read files in that directory but cannot access anything else on the system. No ACLs were modified. The parent made the decision locally.
 
 
-## navra's capability tokens
+## noren's capability tokens
 
-navra applies the same principle to AI agents. Instead of file descriptors, the tokens are cryptographically signed CBOR payloads. Here is the structure:
+noren applies the same principle to AI agents. Instead of file descriptors, the tokens are cryptographically signed CBOR payloads. Here is the structure:
 
 ```rust
 pub struct CapabilityPayload {
@@ -102,7 +102,7 @@ pub struct CapabilitySet {
 }
 ```
 
-The wire format is: `navra_cap_v1.<base64url(cbor)>.<base64url(signature)>`
+The wire format is: `noren_cap_v1.<base64url(cbor)>.<base64url(signature)>`
 
 Three parts, dot-separated. The first is a version prefix. The second is the CBOR-encoded payload. The third is an Ed25519 signature over the raw CBOR bytes.
 
@@ -145,7 +145,7 @@ expires:    10 minutes            (capped to not exceed parent)
 parent:     <leader's nonce>      (delegation chain reference)
 ```
 
-Every field is equal to or more restrictive than the parent. navra enforces this with `validate_delegation()`, which checks:
+Every field is equal to or more restrictive than the parent. noren enforces this with `validate_delegation()`, which checks:
 
 - **Ring**: child ring must be >= parent ring (cannot escalate)
 - **Expiry**: child expiry must be <= parent expiry (cannot outlive parent)
@@ -180,9 +180,9 @@ This proves: if A can delegate to B, and B can delegate to C, then A's constrain
 
 ## Why not JWTs?
 
-JSON Web Tokens (JWTs) are the standard for bearer tokens on the web. navra uses CBOR instead. The reasons are pragmatic:
+JSON Web Tokens (JWTs) are the standard for bearer tokens on the web. noren uses CBOR instead. The reasons are pragmatic:
 
-| Concern | JWT | navra capability token |
+| Concern | JWT | noren capability token |
 |---------|-----|----------------------|
 | **Size** | Base64-encoded JSON. A typical capability JWT would be 400+ bytes | CBOR is a binary format. Same payload encodes in ~200 bytes |
 | **Nonce** | Not standard (must add `jti` claim) | 16-byte random nonce in every token |
@@ -192,14 +192,14 @@ JSON Web Tokens (JWTs) are the standard for bearer tokens on the web. navra uses
 
 The token size matters because agents pass tokens on every request. In a multi-agent flow with nested delegation, a leader's token is included in the specialist's context. CBOR keeps this overhead small.
 
-The signature simplicity matters because algorithm confusion (where an attacker tricks the verifier into using HMAC instead of RSA) is a well-known JWT vulnerability class. navra avoids it entirely by supporting exactly one algorithm.
+The signature simplicity matters because algorithm confusion (where an attacker tricks the verifier into using HMAC instead of RSA) is a well-known JWT vulnerability class. noren avoids it entirely by supporting exactly one algorithm.
 
 
 ## Revocation
 
 Capabilities have a traditional weakness: revocation. If you hand someone a capability, how do you take it back? Unlike ACLs, where removing an entry immediately blocks access, a capability holder still has the token.
 
-navra addresses this with three mechanisms:
+noren addresses this with three mechanisms:
 
 1. **Short TTLs.** Tokens expire. A 10-minute specialist token becomes useless after 10 minutes, regardless of what happens.
 
@@ -214,7 +214,7 @@ In practice, short TTLs handle most cases. A specialist agent runs for 10 minute
 
 The deepest consequence of capability-based security is the elimination of ambient authority. In an ACL system, being logged in as Alice gives you access to all of Alice's resources. You do not need to name the specific permission — your identity is enough.
 
-In navra, identity alone grants nothing. An agent that authenticates with a valid bearer token but does not hold a capability token with the right tool globs gets denied:
+In noren, identity alone grants nothing. An agent that authenticates with a valid bearer token but does not hold a capability token with the right tool globs gets denied:
 
 ```
 Permission denied: tool 'file_write' not in capability token grants

@@ -1,14 +1,14 @@
-# Goose extension config for navra
-# Copy to ~/.config/goose/extensions/navra.yaml
+# Goose extension config for noren
+# Copy to ~/.config/goose/extensions/noren.yaml
 #
 # Generate a token first:
-#   navra token generate --name goose --permissions developer
+#   noren token generate --name goose --permissions developer
 
-name: navra
+name: noren
 transport: streamable-http
 url: http://127.0.0.1:9315/mcp
 headers:
-  Authorization: "Bearer <your-navra-token>"
+  Authorization: "Bearer <your-noren-token>"
 
 # To connect via Unix socket instead of TCP, replace the url above:
 # url: unix:///run/user/1000/navra/navra.sock

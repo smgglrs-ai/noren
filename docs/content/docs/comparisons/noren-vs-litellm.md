@@ -1,6 +1,6 @@
 +++
-title = "navra vs LiteLLM"
-description = "LiteLLM governs model traffic and spend; navra contains what autonomous agents are allowed to do. Different chokepoints, different threat models — and how they compose."
+title = "noren vs LiteLLM"
+description = "LiteLLM governs model traffic and spend; noren contains what autonomous agents are allowed to do. Different chokepoints, different threat models — and how they compose."
 weight = 10
 template = "docs/page.html"
 
@@ -9,22 +9,22 @@ part = "comparisons"
 toc = true
 +++
 
-Both navra and [LiteLLM](https://litellm.ai) are called "AI gateways," but they
+Both noren and [LiteLLM](https://litellm.ai) are called "AI gateways," but they
 secure **different traffic** against **different threat models**:
 
 - **LiteLLM** sits between your *application* and *model providers*. It is
   about unified model access, cost governance, and routing uptime.
-- **navra** sits between an *AI agent* and *the tools and systems that agent
+- **noren** sits between an *AI agent* and *the tools and systems that agent
   can touch*. It is about containing what an autonomous agent is permitted
   to do — enforced by infrastructure, not by trusting the model.
 
-The two compose cleanly: navra's OpenAI-compatible model proxy can point at
+The two compose cleanly: noren's OpenAI-compatible model proxy can point at
 a LiteLLM deployment as one of its model backends, giving you LiteLLM's
-provider fleet behind navra's enforcement pipeline.
+provider fleet behind noren's enforcement pipeline.
 
 ## At a glance
 
-| | **navra** | **LiteLLM** |
+| | **noren** | **LiteLLM** |
 |---|---|---|
 | **One-liner** | Secure agentic AI framework: MCP gateway + agent SDK + multi-agent flow engine (24-crate Rust workspace) | LLM gateway/proxy: one OpenAI-format API over 100+ providers |
 | **Primary job** | Enforce policy on *tool calls and data flows* made by agents | Normalize *model calls* and govern spend and keys |
@@ -35,7 +35,7 @@ provider fleet behind navra's enforcement pipeline.
 
 ## Security model — the biggest difference
 
-navra's reason to exist is infrastructure-level enforcement:
+noren's reason to exist is infrastructure-level enforcement:
 
 - **Information Flow Control** — 2×4 product lattice, Bell-LaPadula
   no-write-down, taint labels tracked across tool calls
@@ -63,14 +63,14 @@ LiteLLM's security is *governance-shaped*, not *containment-shaped*:
   tracking
 - JWT auth, RBAC, SSO in the enterprise tier
 
-## Where navra goes beyond
+## Where noren goes beyond
 
-LiteLLM has no equivalent for most of navra's agent platform surface:
+LiteLLM has no equivalent for most of noren's agent platform surface:
 
-- **Agent SDK** (`navra-agent`) — ReAct tool-use loop, circuit breakers,
+- **Agent SDK** (`noren-agent`) — ReAct tool-use loop, circuit breakers,
   pause/resume/interrupt/terminate signals, hibernation, deterministic
   replay, Podman/OpenShell sandboxed execution
-- **Flow engine** (`navra-flow`) — DAG orchestration with dynamic task
+- **Flow engine** (`noren-flow`) — DAG orchestration with dynamic task
   generation, handoff routing, mesh communication (mailbox, blackboard
   with IFC), event-driven triggers (cron, webhook, file-watch),
   checkpoint/recovery
@@ -82,7 +82,7 @@ LiteLLM has no equivalent for most of navra's agent platform surface:
 
 ## Where LiteLLM goes beyond
 
-navra has nothing comparable for LiteLLM's operational surface:
+noren has nothing comparable for LiteLLM's operational surface:
 
 - **Provider breadth and routing** — 100+ providers, weighted load
   balancing, health-aware failover chains, retries across deployments
@@ -99,7 +99,7 @@ Both provide: an OpenAI-compatible endpoint, authentication in front of
 model calls, rate limiting, audit logging, hot-reloadable configuration,
 and local-model support (Ollama and friends). Within that narrow overlap,
 LiteLLM is far more battle-tested for high-volume production model
-traffic; navra's model proxy is one feature of a security gateway, not a
+traffic; noren's model proxy is one feature of a security gateway, not a
 competing LLM ops platform.
 
 ## When to pick which
@@ -107,9 +107,9 @@ competing LLM ops platform.
 - **Pick LiteLLM** if your problem is "many teams, many providers, no
   control over cost and keys" — the classic platform-engineering LLM
   gateway use case.
-- **Pick navra** if your problem is "autonomous agents with tool access
+- **Pick noren** if your problem is "autonomous agents with tool access
   need enforced limits on what they may read, write, and exfiltrate" —
   a threat model LiteLLM does not address.
-- **Use both** if you want navra's agent containment in front of
-  LiteLLM's provider fleet: point a navra OpenAI-compatible model
+- **Use both** if you want noren's agent containment in front of
+  LiteLLM's provider fleet: point a noren OpenAI-compatible model
   backend at your LiteLLM endpoint.

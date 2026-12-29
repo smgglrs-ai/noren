@@ -1,6 +1,6 @@
 +++
-title = "navra + LangGraph"
-description = "Use navra as a tool provider for LangGraph agents."
+title = "noren + LangGraph"
+description = "Use noren as a tool provider for LangGraph agents."
 weight = 40
 template = "docs/page.html"
 
@@ -10,19 +10,19 @@ toc = true
 
 ## Prerequisites
 
-- navra running with upstream MCP servers configured
+- noren running with upstream MCP servers configured
 - A bearer token
 - Python with `langgraph`, `langchain-openai`, and `openai` installed
 
 ## Architecture
 
-LangGraph agents use LLM tool calling to interact with tools. navra
+LangGraph agents use LLM tool calling to interact with tools. noren
 exposes tools through its OpenAI-compatible `/v1/chat/completions`
-endpoint, so LangGraph agents can call navra-proxied MCP tools
+endpoint, so LangGraph agents can call noren-proxied MCP tools
 through the standard OpenAI function calling protocol.
 
 ```
-LangGraph Agent → OpenAI SDK → navra /v1 → MCP upstream tools
+LangGraph Agent → OpenAI SDK → noren /v1 → MCP upstream tools
                                     ↓
                               Safety filters
                               ACL enforcement
@@ -47,14 +47,14 @@ result = agent.invoke({
 })
 ```
 
-## Using navra's MCP tools
+## Using noren's MCP tools
 
-navra automatically exposes upstream MCP tools through its OpenAI
+noren automatically exposes upstream MCP tools through its OpenAI
 endpoint. The model sees them as function calls. No manual tool
-registration is needed -- navra's tool discovery handles it.
+registration is needed -- noren's tool discovery handles it.
 
 If you want to restrict which tools LangGraph can use, configure
-ACLs in navra's permission set:
+ACLs in noren's permission set:
 
 ```toml
 [permissions.langgraph]
@@ -65,9 +65,9 @@ deny = ["file_write", "file_delete"]
 operations = ["read"]
 ```
 
-## With custom LangChain tools alongside navra
+## With custom LangChain tools alongside noren
 
-You can mix navra-proxied tools with native LangChain tools:
+You can mix noren-proxied tools with native LangChain tools:
 
 ```python
 from langchain_core.tools import tool
@@ -83,7 +83,7 @@ agent = create_react_agent(
 )
 ```
 
-The local tools run in-process. navra-proxied tools run through the
+The local tools run in-process. noren-proxied tools run through the
 gateway with full security enforcement.
 
 ## Streaming
@@ -97,7 +97,7 @@ for chunk in agent.stream({
 
 ## Troubleshooting
 
-### LangGraph cannot reach navra
+### LangGraph cannot reach noren
 
 Verify the base URL and token:
 
@@ -107,13 +107,13 @@ client = OpenAI(base_url="http://localhost:9315/v1", api_key="mcd_...")
 print(client.models.list())  # should return available models
 ```
 
-### Tool calls are not routed through navra
+### Tool calls are not routed through noren
 
-Make sure you are using `ChatOpenAI` with navra's base URL, not a
+Make sure you are using `ChatOpenAI` with noren's base URL, not a
 direct OpenAI or Ollama connection. Tools defined as `@tool`
-decorators in LangChain run locally and bypass navra.
+decorators in LangChain run locally and bypass noren.
 
 ### Rate limiting
 
-If running many agent iterations, navra may throttle requests.
-Check `navra status` for rate limit counters.
+If running many agent iterations, noren may throttle requests.
+Check `noren status` for rate limit counters.

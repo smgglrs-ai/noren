@@ -60,7 +60,7 @@
       "Bash(python3 .claude/hooks/*)"
     ],
     "additionalDirectories": [
-      "/home/fdupont/.claude/projects/-home-fdupont-Code-github-com-smgglrs-ai-navra"
+      "/home/fdupont/.claude/projects/-home-fdupont-Code-github-com-smgglrs-ai-noren"
     ]
   },
   "hooks": {
@@ -79,7 +79,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /home/fdupont/Code/github.com/smgglrs-ai/navra/.claude/hooks/guard-cargo-test.py"
+            "command": "python3 /home/fdupont/Code/github.com/smgglrs-ai/noren/.claude/hooks/guard-cargo-test.py"
           }
         ]
       }

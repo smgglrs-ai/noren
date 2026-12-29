@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo/navra-armored-256.png" alt="navra logo" width="192" />
+  <img src="assets/logo/noren-armored-256.png" alt="noren logo" width="192" />
 </p>
 
-<h1 align="center">navra</h1>
+<h1 align="center">noren</h1>
 
 <p align="center">
   Secure agentic AI framework for Rust
@@ -23,7 +23,7 @@
 
 ---
 
-**navra** is a 24-crate Rust workspace that combines an MCP gateway,
+**noren** is a 24-crate Rust workspace that combines an MCP gateway,
 an agent SDK, and a multi-agent flow engine behind a unified security
 layer. Information Flow Control, deny-wins ACLs, content safety
 filters, credential brokering, and human-in-the-loop approval are
@@ -34,7 +34,7 @@ AI Agent (Claude Code, Goose, Rust SDK, ...)
     │
     │  MCP / ACP / OpenAI-compat / WebSocket / stdio
     ▼
-navra gateway
+noren gateway
     ├── Auth (BLAKE3 tokens, Ed25519 capability tokens with delegation)
     ├── Permission engine (path ACLs, domain rules, per-tool policies, privilege rings)
     ├── Information Flow Control (2×4 product lattice, Bell-LaPadula)
@@ -51,13 +51,13 @@ navra gateway
     ├── OpenAPI/Swagger-to-MCP bridge with OAuth
     └── Model proxy (OpenAI-compat /v1/chat/completions + /v1/messages)
 
-navra-agent (Rust SDK)
+noren-agent (Rust SDK)
     ├── ReAct tool-use loop with circuit breakers
     ├── 6 model backends (OpenAI-compat, Anthropic, OGX, ONNX, CLI, safe wrapper)
     ├── Signals (pause/resume/interrupt/terminate), hibernation, replay
     └── Containerized execution (Podman, OpenShell)
 
-navra-flow (orchestration)
+noren-flow (orchestration)
     ├── DAG execution with dynamic task generation
     ├── Handoff routing (model-driven agent transitions)
     ├── Mesh communication (mailbox, blackboard with IFC)
@@ -74,7 +74,7 @@ navra-flow (orchestration)
 - **OpenAI-compatible model proxy** — `/v1/chat/completions` + `/v1/messages` (Anthropic format)
 - **Upstream MCP aggregation** with stdio, HTTP, and SSE transports
 - **OpenAPI/Swagger-to-MCP bridge** — expose any REST API as MCP tools, with OAuth
-- **`navra wrap`** — one command to put a secure gateway around any MCP server
+- **`noren wrap`** — one command to put a secure gateway around any MCP server
 - **System tray** (ksni) + D-Bus notifications for session control
 - **Systemd integration** with socket activation
 - **Config hot-reload**, Prometheus metrics, optional OpenTelemetry traces
@@ -115,7 +115,7 @@ navra-flow (orchestration)
 - Heuristics, directives, specializations, skill cards per persona
 - Per-phase model routing, context budget management
 - Upstream persona auto-discovery
-- `navra persona new/list` CLI commands
+- `noren persona new/list` CLI commands
 - SHA-256 integrity verification
 
 ### Memory
@@ -149,18 +149,18 @@ navra-flow (orchestration)
 ## Quickstart
 
 ```bash
-git clone https://github.com/smgglrs-ai/navra.git && cd navra
+git clone https://github.com/smgglrs-ai/noren.git && cd noren
 cargo build --release
-cp target/release/navra ~/.local/bin/
+cp target/release/noren ~/.local/bin/
 
 # Interactive setup
-navra init
+noren init
 
 # Start the gateway
-navra mcp serve
+noren mcp serve
 ```
 
-`navra init` detects your agent (Claude Code, Goose), recommends
+`noren init` detects your agent (Claude Code, Goose), recommends
 MCP servers for your project type, generates a token, writes config,
 and optionally installs a systemd service.
 
@@ -168,19 +168,19 @@ and optionally installs a systemd service.
 
 Step-by-step guides for connecting popular agents and clients:
 
-- [navra + Claude Code](docs/content/docs/integrations/claude-code.md)
-- [navra + Goose](docs/content/docs/integrations/goose.md)
-- [navra + OpenAI clients (Python/Node)](docs/content/docs/integrations/openai-clients.md)
-- [navra + LangGraph](docs/content/docs/integrations/langgraph.md)
-- [navra + OpenAPI services](docs/content/docs/integrations/openapi.md)
-- [navra + custom MCP client](docs/content/docs/integrations/custom-mcp.md)
+- [noren + Claude Code](docs/content/docs/integrations/claude-code.md)
+- [noren + Goose](docs/content/docs/integrations/goose.md)
+- [noren + OpenAI clients (Python/Node)](docs/content/docs/integrations/openai-clients.md)
+- [noren + LangGraph](docs/content/docs/integrations/langgraph.md)
+- [noren + OpenAPI services](docs/content/docs/integrations/openapi.md)
+- [noren + custom MCP client](docs/content/docs/integrations/custom-mcp.md)
 
 ## Agent SDK
 
-Build agents in Rust with `navra-agent`:
+Build agents in Rust with `noren-agent`:
 
 ```rust
-use navra_agent::{Agent, OpenAiBackend, Locality};
+use noren_agent::{Agent, OpenAiBackend, Locality};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -236,7 +236,7 @@ Included flows: [review](examples/flows/review.yaml),
 
 ## Model Serving
 
-navra embeds llama.cpp for zero-dependency local inference and
+noren embeds llama.cpp for zero-dependency local inference and
 manages models through a unified hub supporting `ollama://`, `hf://`,
 `oci://`, and `file://` URIs. Hardware is auto-detected (NVIDIA, AMD,
 Intel GPU/NPU, RAM) to select the right runtime. Four isolation modes
@@ -245,11 +245,11 @@ sandboxing.
 
 ```bash
 # Pull and serve a model
-navra model pull ollama://granite3.3:8b
-navra model serve
+noren model pull ollama://granite3.3:8b
+noren model serve
 
 # Or use the gateway's embedded model server
-navra mcp serve   # models configured in config.toml are served automatically
+noren mcp serve   # models configured in config.toml are served automatically
 ```
 
 ## Architecture
@@ -257,20 +257,20 @@ navra mcp serve   # models configured in config.toml are served automatically
 24-crate Rust workspace organized in strict dependency layers:
 
 ```
-navra-protocol          (no internal deps)
-navra-model             (protocol)
-navra-auth              (protocol)
-navra-safety-hooks      (auth)
-navra-memory            (protocol)
-navra-rag               (protocol + model + memory)
-navra-core              (protocol + model + auth + safety + rag)
-navra-server            (all crates)
+noren-protocol          (no internal deps)
+noren-model             (protocol)
+noren-auth              (protocol)
+noren-safety-hooks      (auth)
+noren-memory            (protocol)
+noren-rag               (protocol + model + memory)
+noren-core              (protocol + model + auth + safety + rag)
+noren-server            (all crates)
 ```
 
-The agent runtime (navra-agent, navra-flow, navra-cognitive, the
+The agent runtime (noren-agent, noren-flow, noren-cognitive, the
 adapters) graduated to the [konro repo](https://github.com/smgglrs-ai/konro)
-(konro #1 step 3); navra-server consumes them as git dependencies.
-Within navra-server, the cut-list integrations (voice, vision, tui,
+(konro #1 step 3); noren-server consumes them as git dependencies.
+Within noren-server, the cut-list integrations (voice, vision, tui,
 memory tools, RAG) are feature-gated default-off — see TESTING.md
 for the gated battery.
 
@@ -299,9 +299,9 @@ and design decisions.
 ## Agent Bundles
 
 ```bash
-navra agent install oci://quay.io/navra/researcher:latest
-navra agent inspect oci://quay.io/navra/code-reviewer:latest
-navra agent list
+noren agent install oci://quay.io/noren/researcher:latest
+noren agent inspect oci://quay.io/noren/code-reviewer:latest
+noren agent list
 ```
 
 See [examples/agent-bundles/](examples/agent-bundles/) for reference
@@ -310,27 +310,27 @@ manifests.
 ## CLI
 
 ```
-navra init             Interactive setup (agent detection, config, systemd)
-navra mcp serve        Start the MCP gateway (Streamable HTTP)
-navra mcp stdio        Start the MCP gateway (stdio transport)
-navra wrap             Secure-wrap any MCP server in one command
-navra agent run        Run an agent from a bundle or inline
-navra flow run         Execute a multi-agent flow
-navra persona new      Create a new persona from a prompt
-navra persona list     List available personas
-navra model serve      Start the standalone model server
-navra model pull       Download a model from the hub
-navra eval             Run evaluation benchmarks
-navra self-harness     Self-assessment harness
-navra tui              Terminal UI for session monitoring (--features tui)
-navra demo             Interactive demo mode
+noren init             Interactive setup (agent detection, config, systemd)
+noren mcp serve        Start the MCP gateway (Streamable HTTP)
+noren mcp stdio        Start the MCP gateway (stdio transport)
+noren wrap             Secure-wrap any MCP server in one command
+noren agent run        Run an agent from a bundle or inline
+noren flow run         Execute a multi-agent flow
+noren persona new      Create a new persona from a prompt
+noren persona list     List available personas
+noren model serve      Start the standalone model server
+noren model pull       Download a model from the hub
+noren eval             Run evaluation benchmarks
+noren self-harness     Self-assessment harness
+noren tui              Terminal UI for session monitoring (--features tui)
+noren demo             Interactive demo mode
 ```
 
 ## Documentation
 
 - [Getting Started](docs/content/docs/getting-started/) — installation and first run
 - [Configuration](docs/content/docs/configuration/_index.md) — complete config reference
-- [SDK Guide](docs/content/docs/sdk/) — building agents with navra-agent
+- [SDK Guide](docs/content/docs/sdk/) — building agents with noren-agent
 - [Security](docs/content/docs/security/_index.md) — security model deep-dive
 
 Guides:

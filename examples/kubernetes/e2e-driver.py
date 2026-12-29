@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end teammate-spawn driver for a navra gateway running in
+"""End-to-end teammate-spawn driver for a noren gateway running in
 Kubernetes (see deploy/k8s/README.md).
 
 Drives the MCP tool sequence team_create -> team_add -> team_message
@@ -9,11 +9,11 @@ team_status until the teammate completes or fails.
 
 Usage:
     python3 e2e-driver.py --endpoint http://localhost:9315/mcp \
-        --token <navra-token> [--model qwen2.5:0.5b] \
+        --token <noren-token> [--model qwen2.5:0.5b] \
         [--task "Summarize the repository structure"]
 
 Port-forward the gateway first:
-    kubectl -n navra port-forward svc/navra-gateway 9315:9315
+    kubectl -n noren port-forward svc/noren-gateway 9315:9315
 
 Requires Python 3 (stdlib only).
 """
@@ -90,7 +90,7 @@ def main():
             "coordinator-owned state forwards across replicas (NAVRA-194)"
         ),
     )
-    ap.add_argument("--token", required=True, help="navra agent token")
+    ap.add_argument("--token", required=True, help="noren agent token")
     ap.add_argument("--model", default="qwen2.5:0.5b", help="teammate model")
     ap.add_argument("--task", default="Say hello and report the single word: ready")
     ap.add_argument("--poll-secs", type=int, default=5, help="status poll interval")

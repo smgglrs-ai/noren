@@ -9,7 +9,7 @@ toc = true
 +++
 
 The cognitive system gives agents identity, domain expertise, and
-behavioral guardrails. It is implemented in the `navra-cognitive`
+behavioral guardrails. It is implemented in the `noren-cognitive`
 crate and consists of three components: the **Forge** (loads and
 indexes cognitive artifacts), the **Weaver** (assembles them into
 structured prompts), and the **context budget** (manages token
@@ -35,7 +35,7 @@ cognitive_core/
   checksums.sha256
 ```
 
-navra loads this directory at startup via `ForgeService::load()`.
+noren loads this directory at startup via `ForgeService::load()`.
 Missing subdirectories are silently skipped.
 
 ## Persona YAML
@@ -256,7 +256,7 @@ and **dynamic context** (changes per invocation).
 ### Usage
 
 ```rust
-use navra_cognitive::{ForgeService, assemble};
+use noren_cognitive::{ForgeService, assemble};
 use std::path::Path;
 
 let forge = ForgeService::load(Path::new("cognitive_core"))?;
@@ -345,7 +345,7 @@ prevents prompt injection via oversized upstream content.
 
 ### Auto-discovered personas
 
-When an upstream MCP server exposes prompts named `persona:*`, navra
+When an upstream MCP server exposes prompts named `persona:*`, noren
 auto-registers them as personas at startup. Local YAML definitions
 take precedence over auto-discovered ones.
 
@@ -368,7 +368,7 @@ content: |
 Load and select skill cards:
 
 ```rust
-use navra_cognitive::{load_skill_cards, select_skill_cards, format_skill_cards};
+use noren_cognitive::{load_skill_cards, select_skill_cards, format_skill_cards};
 
 let cards = load_skill_cards(Path::new("skills/"));
 let selected = select_skill_cards(&cards, "Read the config file", 2, 500);
@@ -389,7 +389,7 @@ priority-ordered slots:
 3. **Retrieved context** (40% of remaining, truncated first)
 
 ```rust
-use navra_cognitive::{ContextBudget, truncate_to_budget, estimate_tokens};
+use noren_cognitive::{ContextBudget, truncate_to_budget, estimate_tokens};
 
 let mut budget = ContextBudget::new(4096);
 budget.set_system_prompt(&system_prompt);
@@ -417,7 +417,7 @@ best to different compaction strategies:
 | Unknown | `Summary` | Default to summary compaction |
 
 ```rust
-use navra_cognitive::{recommended_strategy, apply_compaction};
+use noren_cognitive::{recommended_strategy, apply_compaction};
 
 let strategy = recommended_strategy("granite");
 let compacted = apply_compaction(&conversation_turns, &strategy, 3);
@@ -449,7 +449,7 @@ The cognitive core supports SHA-256 checksum verification of YAML
 files. Generate checksums after authoring or modifying artifacts:
 
 ```rust
-use navra_cognitive::generate_checksums;
+use noren_cognitive::generate_checksums;
 
 generate_checksums(Path::new("cognitive_core"))?;
 ```
@@ -485,7 +485,7 @@ Validation checks:
 
 ## Config integration
 
-Point navra at your cognitive core directory in `config.toml`:
+Point noren at your cognitive core directory in `config.toml`:
 
 ```toml
 [server]
@@ -512,5 +512,5 @@ model = "gemma4:26b"
 
 ```bash
 # CLI
-navra agent run --persona security_auditor "Audit src/"
+noren agent run --persona security_auditor "Audit src/"
 ```

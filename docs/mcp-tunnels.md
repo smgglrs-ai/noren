@@ -1,7 +1,7 @@
 # MCP Tunnel Compatibility
 
-navra works as the private MCP server behind both Anthropic and
-OpenAI MCP tunnels. The tunnels handle transport security; navra
+noren works as the private MCP server behind both Anthropic and
+OpenAI MCP tunnels. The tunnels handle transport security; noren
 handles content-level governance (IFC, ACLs, safety filters, audit).
 
 ## Architecture
@@ -15,7 +15,7 @@ Tunnel Client (on-premise)
     |
     | HTTP/SSE to localhost
     v
-navra (MCP gateway)
+noren (MCP gateway)
     |-- Auth, ACLs, IFC, safety filters
     |-- Tool scanning, integrity monitoring
     v
@@ -23,7 +23,7 @@ Local resources (files, git, exec, upstream MCP servers)
 ```
 
 The tunnel client connects outbound to the cloud provider and
-forwards MCP requests to navra on localhost. navra processes
+forwards MCP requests to noren on localhost. noren processes
 them through its full security pipeline before executing tools.
 
 ## Anthropic MCP Tunnel
@@ -42,8 +42,8 @@ sandbox via the tunnel.
 ### Setup
 
 ```bash
-# 1. Start navra
-navra serve --config config.toml
+# 1. Start noren
+noren serve --config config.toml
 
 # 2. Install and configure cloudflared
 # (Anthropic provides the tunnel token)
@@ -53,7 +53,7 @@ cloudflared tunnel --url http://localhost:9315
 # (via Claude dashboard or API)
 ```
 
-### navra config for tunnel mode
+### noren config for tunnel mode
 
 ```toml
 [server]
@@ -62,11 +62,11 @@ tcp = "127.0.0.1:9315"
 # Auth: tunnel client authenticates with a capability token
 [[agents]]
 name = "claude-tunnel"
-token_hash = "..."  # BLAKE3 hash from: navra token generate --name tunnel --permissions dev
+token_hash = "..."  # BLAKE3 hash from: noren token generate --name tunnel --permissions dev
 permissions = "developer"
 ```
 
-No changes to navra config are needed beyond standard agent
+No changes to noren config are needed beyond standard agent
 setup. The tunnel is transparent to the MCP protocol.
 
 ## OpenAI MCP Tunnel
@@ -78,13 +78,13 @@ locally, returns responses.
 ### Setup
 
 ```bash
-# 1. Start navra
-navra serve --config config.toml
+# 1. Start noren
+noren serve --config config.toml
 
 # 2. Install OpenAI tunnel client
 pip install openai-tunnel-client
 
-# 3. Run tunnel client pointing at navra
+# 3. Run tunnel client pointing at noren
 openai-tunnel-client \
   --target http://localhost:9315/mcp \
   --api-key $OPENAI_API_KEY
@@ -92,7 +92,7 @@ openai-tunnel-client \
 
 ### Harpoon pattern alignment
 
-navra's explicit upstream declarations in `config.toml` match
+noren's explicit upstream declarations in `config.toml` match
 the Harpoon pattern: named targets with bounded request types,
 not arbitrary open proxying. Each upstream is declared with its
 transport and credentials:
@@ -103,15 +103,15 @@ name = "local-tools"
 command = ["npx", "@modelcontextprotocol/server-filesystem", "/home"]
 ```
 
-This means navra never proxies to unknown servers — the set of
+This means noren never proxies to unknown servers — the set of
 reachable backends is fixed in configuration.
 
-## What navra adds beyond tunnels
+## What noren adds beyond tunnels
 
 Tunnels provide **transport security** (encrypted channel between
-cloud and on-premise). navra provides **content-level governance**:
+cloud and on-premise). noren provides **content-level governance**:
 
-| Layer | Tunnel | navra |
+| Layer | Tunnel | noren |
 |-------|--------|---------|
 | Transport encryption | Yes (TLS/mTLS) | N/A (localhost) |
 | Tool-level ACLs | No | Deny-wins path ACLs |
@@ -122,8 +122,8 @@ cloud and on-premise). navra provides **content-level governance**:
 | Capability delegation | No | Ring-attenuated tokens |
 | Cognitive file integrity | No | SHA-256 + semantic drift |
 
-A tunnel + navra combination provides both transport security
-and content-level governance. Without navra, the tunnel forwards
+A tunnel + noren combination provides both transport security
+and content-level governance. Without noren, the tunnel forwards
 MCP requests directly to tools with no inspection.
 
 ## MCP method coverage

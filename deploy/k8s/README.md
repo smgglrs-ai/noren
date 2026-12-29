@@ -1,8 +1,8 @@
-# navra gateway on Kubernetes
+# noren gateway on Kubernetes
 
-Runs the navra gateway (MCP server, OpenAI-compatible model proxy,
+Runs the noren gateway (MCP server, OpenAI-compatible model proxy,
 team orchestration, web UI) in-cluster via the Helm chart at
-[`deploy/helm/navra`](../helm/navra/), with teammate agents spawned
+[`deploy/helm/noren`](../helm/noren/), with teammate agents spawned
 as `agents.x-k8s.io/v1beta1` Sandbox CRs and an optional
 `SandboxWarmPool` of pre-warmed agent pods.
 
@@ -22,7 +22,7 @@ as `agents.x-k8s.io/v1beta1` Sandbox CRs and an optional
   pool needs; the core-only `sandbox.yaml` is enough if you disable
   the pool (`warmPool.enabled=false`).
 
-- The `navra-server` and `navra-agent` images reachable by the
+- The `noren-server` and `noren-agent` images reachable by the
   cluster (defaults are `ghcr.io/smgglrs-ai/*`; override via
   `image.*` / `warmPool.image.*`, and set `image.pullSecrets` for
   private registries).
@@ -30,7 +30,7 @@ as `agents.x-k8s.io/v1beta1` Sandbox CRs and an optional
 ## Deploy
 
 ```bash
-helm install navra deploy/helm/navra -n navra --create-namespace \
+helm install noren deploy/helm/noren -n noren --create-namespace \
   --set extraConfig='
 [models."qwen2.5:0.5b"]
 task = "chat"
@@ -52,7 +52,7 @@ Application config (models, permissions, agents) is raw TOML in
 `extraConfig` — see the chart's `values.yaml` for the full example.
 The `[server]` section is chart-managed.
 
-No-Helm escape hatch: `helm template navra deploy/helm/navra |
+No-Helm escape hatch: `helm template noren deploy/helm/noren |
 kubectl apply -f -` (upgrades then require re-applying the rendered
 output; prefer Helm for anything long-lived).
 
@@ -68,7 +68,7 @@ only authenticates the poll. When the pool is drained, the gateway
 falls back to cold-create transparently.
 
 Agent pods run with `automountServiceAccountToken: false`; their
-only credential is a navra capability token, and their only
+only credential is a noren capability token, and their only
 interface to the outside world is MCP through the gateway's
 permission/IFC/safety pipeline.
 
@@ -90,7 +90,7 @@ state externalization (Redis or equivalent) is future work.
 ## Multiple deployments
 
 Every resource is release-scoped — `helm install staging ... -n
-navra-staging` and `helm install prod ... -n navra-prod` coexist in
+noren-staging` and `helm install prod ... -n noren-prod` coexist in
 one cluster. Each deployment is an independent trust domain: its
 own root identity (delegated tokens do not verify across
 deployments), teams, sessions, and warm pool. Separate namespaces
@@ -103,14 +103,14 @@ With the gateway deployed and a model reachable, port-forward and
 run the example driver with an agent token:
 
 ```bash
-kubectl -n navra port-forward svc/navra-navra 9315:9315 &
+kubectl -n noren port-forward svc/noren-noren 9315:9315 &
 python3 examples/kubernetes/e2e-driver.py \
   --endpoint http://localhost:9315/mcp \
   --token <agent-token> \
   --model qwen2.5:0.5b
 ```
 
-(The Service name is `{release}-navra` — check `helm status` or the
+(The Service name is `{release}-noren` — check `helm status` or the
 NOTES output.) The two-replica scenario (create on the coordinator,
 collect on a worker) uses `--second-endpoint`; see the chart NOTES.
 

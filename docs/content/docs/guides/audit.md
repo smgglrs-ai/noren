@@ -9,8 +9,8 @@ toc = true
 
 ## Overview
 
-navra records every tool call that passes through the MCP gateway.
-There is no opt-in and no configuration toggle -- if navra runs, it
+noren records every tool call that passes through the MCP gateway.
+There is no opt-in and no configuration toggle -- if noren runs, it
 records. The audit trail serves two purposes: operational debugging
 (what did an agent do and why was it blocked?) and compliance
 evidence (provable, tamper-evident records of AI-driven actions).
@@ -19,8 +19,8 @@ Two subsystems work together:
 
 | Subsystem | Scope | Storage |
 |-----------|-------|---------|
-| **Blackbox** (`navra-core`) | Every MCP tool call at the gateway chokepoint | `~/.local/share/navra/blackbox.db` |
-| **Structured audit log** (`navra-memory`) | Per-run tracking of agent runs, tool calls, model calls, flow tasks, and findings | `~/.local/share/navra/audit.db` |
+| **Blackbox** (`noren-core`) | Every MCP tool call at the gateway chokepoint | `~/.local/share/navra/blackbox.db` |
+| **Structured audit log** (`noren-memory`) | Per-run tracking of agent runs, tool calls, model calls, flow tasks, and findings | `~/.local/share/navra/audit.db` |
 
 Both are SQLite databases in WAL mode. They survive server restarts
 and work without network access.
@@ -89,7 +89,7 @@ detection, preimage field independence, and truncation safety.
 ### Tabular summary (last 20 entries)
 
 ```bash
-navra audit
+noren audit
 ```
 
 Shows a compact table with sequence number, timestamp, agent, tool,
@@ -98,7 +98,7 @@ outcome, and duration.
 ### Full detail with arguments and results
 
 ```bash
-navra audit --detail --limit 50
+noren audit --detail --limit 50
 ```
 
 The `--detail` flag includes the full (truncated) tool arguments and
@@ -108,20 +108,20 @@ are shown (default: 20).
 ### Filtered view
 
 ```bash
-navra audit --agent claude --tool file_read
+noren audit --agent claude --tool file_read
 ```
 
 Both `--agent` and `--tool` accept substring matches. They can be
 combined to narrow results further:
 
 ```bash
-navra audit --detail --agent my-agent
+noren audit --detail --agent my-agent
 ```
 
 ### Hash chain integrity check
 
 ```bash
-navra audit --verify
+noren audit --verify
 ```
 
 Walks the entire chain from the first entry to the last, recomputing
@@ -179,7 +179,7 @@ Without a `run_id`, the tool returns the latest run metadata.
 
 ## Structured audit log
 
-The structured audit log (`navra-memory`) tracks higher-level
+The structured audit log (`noren-memory`) tracks higher-level
 constructs beyond individual tool calls.
 
 ### Runs
@@ -274,14 +274,14 @@ the unsanitized value.
 
 Patterns redacted by the standard pipeline include email addresses,
 social security numbers, credit card numbers, and other PII
-identified by the NER model (when installed via `navra pii download`).
+identified by the NER model (when installed via `noren pii download`).
 
 ## Compliance mapping
 
 The blackbox and audit log together address recording requirements
 in several compliance frameworks:
 
-| Framework | Requirement | How navra addresses it |
+| Framework | Requirement | How noren addresses it |
 |-----------|-------------|----------------------|
 | **EU AI Act, Article 14** | Human oversight: ability to understand and trace AI decisions | Every tool call is recorded with agent identity, outcome, IFC label, and delegation chain. Hash chain provides tamper evidence. |
 | **SOC2 CC6.1** | Logical access controls produce audit trails | All access decisions (allowed, denied_acl, denied_ifc, denied_rate) are recorded with timestamps and agent identity. |

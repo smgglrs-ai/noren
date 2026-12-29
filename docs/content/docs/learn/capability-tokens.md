@@ -1,6 +1,6 @@
 +++
 title = "12. Capability Tokens"
-description = "CBOR-encoded capability tokens — structure, lifecycle, and why navra chose CBOR over JWT for compact, unambiguous security tokens."
+description = "CBOR-encoded capability tokens — structure, lifecycle, and why noren chose CBOR over JWT for compact, unambiguous security tokens."
 weight = 120
 template = "docs/page.html"
 
@@ -17,17 +17,17 @@ If Part II's capability concept was the theory, this chapter is the implementati
 
 ## What's in a token
 
-A navra capability token is a string that looks like this:
+A noren capability token is a string that looks like this:
 
 ```
-navra_cap_v1.qWNjYXCkZW9wc4....<base64url>....RoYXQ.<base64url signature>
+noren_cap_v1.qWNjYXCkZW9wc4....<base64url>....RoYXQ.<base64url signature>
 ```
 
 Three parts, dot-separated:
 
 | Part | Content | Purpose |
 |------|---------|---------|
-| `navra_cap_v1` | Version prefix | Identifies the token format |
+| `noren_cap_v1` | Version prefix | Identifies the token format |
 | Middle | Base64url-encoded CBOR | The payload — permissions, expiry, identity |
 | Last | Base64url-encoded signature | Ed25519 signature over the CBOR bytes |
 
@@ -71,7 +71,7 @@ Building and signing a token is a three-step process:
 
 ```rust
 let cap = CapabilitySet {
-    paths: vec!["/home/user/projects/navra/**".to_string()],
+    paths: vec!["/home/user/projects/noren/**".to_string()],
     operations: vec!["read".to_string(), "write".to_string()],
     tools: vec!["file_*".to_string(), "git_status".to_string()],
     credentials: vec![],
@@ -92,7 +92,7 @@ The `build_payload` helper fills in the current time for `iat`, computes `exp` f
 
 ```rust
 let token_string = encode_token(&payload, &signer)?;
-// => "navra_cap_v1.qWNjYXCk....<cbor>....RoYXQ.<sig>"
+// => "noren_cap_v1.qWNjYXCk....<cbor>....RoYXQ.<sig>"
 ```
 
 Inside `encode_token`:
@@ -128,7 +128,7 @@ pub fn decode_token(
     // 1. Split into parts
     let parts: Vec<&str> = token.splitn(3, '.').collect();
     if parts.len() != 3 { return Err(InvalidFormat); }
-    if parts[0] != "navra_cap_v1" { return Err(InvalidFormat); }
+    if parts[0] != "noren_cap_v1" { return Err(InvalidFormat); }
 
     // 2. Decode from base64
     let cbor_bytes = URL_SAFE_NO_PAD.decode(parts[1])?;
@@ -171,11 +171,11 @@ The `TokenRevocationList` is a set of 16-byte nonces. Revoking a token adds its 
 
 ## Why CBOR, not JWT
 
-JWT (JSON Web Token) is the standard choice for security tokens. navra deliberately chose CBOR (Concise Binary Object Representation) instead. Here's why:
+JWT (JSON Web Token) is the standard choice for security tokens. noren deliberately chose CBOR (Concise Binary Object Representation) instead. Here's why:
 
 ### Size
 
-JWTs are JSON text, base64-encoded, with a separate JSON header. A typical navra-equivalent JWT would be 1,000+ bytes. The same information in CBOR is 375-773 bytes depending on the number of permissions.
+JWTs are JSON text, base64-encoded, with a separate JSON header. A typical noren-equivalent JWT would be 1,000+ bytes. The same information in CBOR is 375-773 bytes depending on the number of permissions.
 
 ```rust
 #[test]
@@ -196,7 +196,7 @@ JWT has a header (`{"alg": "EdDSA", "typ": "JWT"}`) that tells the verifier whic
 - **Algorithm confusion attacks**: an attacker changes the header to `"alg": "none"`, and a buggy verifier skips signature checking entirely.
 - **RSA/HMAC confusion**: an attacker changes the header from `"alg": "RS256"` to `"alg": "HS256"`, causing the verifier to use the public key as an HMAC secret — which the attacker knows.
 
-navra's tokens have no algorithm header. The token format is `navra_cap_v1`, and the verifier knows which key to use because it *is* the gateway. There's no negotiation, no algorithm field to manipulate.
+noren's tokens have no algorithm header. The token format is `noren_cap_v1`, and the verifier knows which key to use because it *is* the gateway. There's no negotiation, no algorithm field to manipulate.
 
 ### Canonical encoding
 
@@ -206,7 +206,7 @@ CBOR with deterministic encoding (which `ciborium` provides) produces exactly on
 
 ### What JWT does better
 
-JWT has one advantage: universality. Every programming language has JWT libraries. CBOR is less common, though well-supported in Rust via `ciborium` and `serde`. For navra, this trade-off is acceptable — tokens are produced and consumed by the gateway, not by third-party services.
+JWT has one advantage: universality. Every programming language has JWT libraries. CBOR is less common, though well-supported in Rust via `ciborium` and `serde`. For noren, this trade-off is acceptable — tokens are produced and consumed by the gateway, not by third-party services.
 
 ## Audience validation
 

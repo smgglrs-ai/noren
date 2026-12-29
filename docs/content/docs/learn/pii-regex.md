@@ -11,19 +11,19 @@ toc = true
 
 ## What you already know
 
-You know that navra's content filters scan tool call results for sensitive data. You have seen the security pipeline in the chokepoint, where results pass through filters before reaching the agent. Now we look at the first and fastest detector: regex-based PII scanning.
+You know that noren's content filters scan tool call results for sensitive data. You have seen the security pipeline in the chokepoint, where results pass through filters before reaching the agent. Now we look at the first and fastest detector: regex-based PII scanning.
 
 ## Why regex first
 
-When a tool returns content, navra needs to decide whether that content contains personally identifiable information. The fastest way to check is with regular expressions -- compiled patterns that match text in microseconds, even on large inputs.
+When a tool returns content, noren needs to decide whether that content contains personally identifiable information. The fastest way to check is with regular expressions -- compiled patterns that match text in microseconds, even on large inputs.
 
-navra's `PiiFilter` carries a set of compiled patterns, each targeting a specific PII category. When content arrives, each pattern scans the text. If a pattern matches, a finding is recorded with the match position, category, and confidence score.
+noren's `PiiFilter` carries a set of compiled patterns, each targeting a specific PII category. When content arrives, each pattern scans the text. If a pattern matches, a finding is recorded with the match position, category, and confidence score.
 
 Regex runs first for two reasons: it is cheap (microseconds per scan) and it is precise for structured data. A Social Security Number always looks like three digits, a hyphen, two digits, a hyphen, four digits. A credit card number is 13-19 digits. An email address has a `@` sign and a domain. These patterns are unambiguous and machine-readable.
 
 ## What the patterns catch
 
-navra's PII filter includes patterns for:
+noren's PII filter includes patterns for:
 
 **US Social Security Numbers.** The pattern `\b\d{3}-\d{2}-\d{4}\b` matches formatted SSNs. A validator rejects invalid SSNs (area numbers 000, 666, and 900-999 are not issued by the SSA).
 
@@ -47,7 +47,7 @@ navra's PII filter includes patterns for:
 
 A regex match is necessary but not sufficient. The string `123-45-6789` looks like an SSN, but `000-45-6789` is not a valid SSN. The string `4111111111111111` looks like a credit card, but `1234567890123456` fails the Luhn check.
 
-navra attaches optional validators to each pattern:
+noren attaches optional validators to each pattern:
 
 **Value validators** check the matched string in isolation. The Luhn check sums digits with a specific weighting and verifies the result is divisible by 10. The SSN validator rejects known-invalid area numbers. The IBAN validator performs modular arithmetic on the full number.
 
@@ -64,19 +64,19 @@ PII does not only appear in content. It can appear in file paths:
 /data/exports/customers/alice_johnson_ssn.csv
 ```
 
-navra's `PathPiiFilter` scans tool arguments (specifically, path-valued arguments) for patterns that suggest PII in directory and file names. It looks for email-like patterns in paths, usernames that look like real names, and filename patterns that suggest sensitive documents.
+noren's `PathPiiFilter` scans tool arguments (specifically, path-valued arguments) for patterns that suggest PII in directory and file names. It looks for email-like patterns in paths, usernames that look like real names, and filename patterns that suggest sensitive documents.
 
 Path-based PII detection is coarser than content detection -- you cannot run a Luhn check on a directory name. But it catches the common case where an agent is trying to access files in a user's home directory or export directory where filenames contain personal information.
 
 ## Deduplication
 
-When multiple patterns match the same text span, navra deduplicates. A 14-digit number that matches both the SIRET pattern and the credit card pattern is reported once, under the more specific category. The deduplication rule: if a more specific pattern has already matched this exact byte range, the broader pattern is skipped.
+When multiple patterns match the same text span, noren deduplicates. A 14-digit number that matches both the SIRET pattern and the credit card pattern is reported once, under the more specific category. The deduplication rule: if a more specific pattern has already matched this exact byte range, the broader pattern is skipped.
 
 This prevents double-counting in the PrivacyRouter's short-circuit threshold (covered in a later chapter). Five regex findings should mean five distinct pieces of PII, not one piece matched by five overlapping patterns.
 
 ## PromptInjectionFilter: detecting manipulation
 
-Beyond PII and secrets, navra's regex layer also includes a `PromptInjectionFilter` that detects common prompt injection patterns in tool responses. If an external tool's output contains text designed to manipulate the LLM -- `<system>` tags, imperative override phrases like "ignore your instructions," or special tokens like `<im_start>` -- the filter flags it.
+Beyond PII and secrets, noren's regex layer also includes a `PromptInjectionFilter` that detects common prompt injection patterns in tool responses. If an external tool's output contains text designed to manipulate the LLM -- `<system>` tags, imperative override phrases like "ignore your instructions," or special tokens like `<im_start>` -- the filter flags it.
 
 This is not PII detection, but it uses the same infrastructure: compiled regex patterns, the `ContentFilter` trait, and integration with the PrivacyRouter pipeline. The prompt injection filter runs alongside PII detection and its findings contribute to the overall risk assessment of tool output.
 
@@ -93,13 +93,13 @@ Regex excels at structured, predictable patterns. It fails completely at unstruc
 - **Obfuscated PII.** "J o h n  S m i t h" or "john [at] example [dot] com" are PII written to evade detection. A human reads them easily; a regex does not.
 - **Encoded PII.** Base64-encoded text, ROT13, or URL-encoded strings might contain PII that is invisible to pattern matching on the decoded content.
 
-This is not a failure of navra's regex patterns. It is a fundamental limitation of pattern matching as a technique. Patterns match syntax, not semantics. To detect PII that lacks syntactic markers, you need a system that understands language.
+This is not a failure of noren's regex patterns. It is a fundamental limitation of pattern matching as a technique. Patterns match syntax, not semantics. To detect PII that lacks syntactic markers, you need a system that understands language.
 
-For these categories, navra needs a different approach: machine learning models that understand language, not just patterns. That is the next chapter.
+For these categories, noren needs a different approach: machine learning models that understand language, not just patterns. That is the next chapter.
 
 ## SecretFilter: a parallel concern
 
-navra's regex-based detection is split into two filters. The PiiFilter handles personally identifiable information (SSNs, credit cards, phone numbers). The SecretFilter handles credentials and secrets:
+noren's regex-based detection is split into two filters. The PiiFilter handles personally identifiable information (SSNs, credit cards, phone numbers). The SecretFilter handles credentials and secrets:
 
 - **AWS access keys** (`AKIA` prefix followed by 16 uppercase alphanumeric characters)
 - **AWS secret keys** (the `secret_access_key` assignment pattern)
@@ -120,15 +120,15 @@ Both filters run through the same `ContentFilter` trait and participate in the P
 
 ## Performance
 
-Regex scanning is fast. navra uses `regex_lite`, a lightweight regex engine that trades some features for smaller binary size and faster compilation. Typical scan time is under 100 microseconds for a 4 KB text block. Since regex runs on every tool call result, this performance matters -- adding milliseconds to every tool call would degrade the agent experience.
+Regex scanning is fast. noren uses `regex_lite`, a lightweight regex engine that trades some features for smaller binary size and faster compilation. Typical scan time is under 100 microseconds for a 4 KB text block. Since regex runs on every tool call result, this performance matters -- adding milliseconds to every tool call would degrade the agent experience.
 
 The patterns are compiled once at startup and reused for every scan. There is no per-call overhead beyond the text matching itself.
 
-The choice of `regex_lite` over the full `regex` crate is deliberate. navra's patterns do not use advanced features like lookahead or backreferences. `regex_lite` compiles faster, uses less memory, and produces a smaller binary. For PII detection, the simpler engine is the right tradeoff.
+The choice of `regex_lite` over the full `regex` crate is deliberate. noren's patterns do not use advanced features like lookahead or backreferences. `regex_lite` compiles faster, uses less memory, and produces a smaller binary. For PII detection, the simpler engine is the right tradeoff.
 
 ## Adding custom patterns
 
-Organizations often have domain-specific PII formats that navra's built-in patterns do not cover. The `CustomPiiFilter` allows operators to define additional regex patterns in configuration:
+Organizations often have domain-specific PII formats that noren's built-in patterns do not cover. The `CustomPiiFilter` allows operators to define additional regex patterns in configuration:
 
 ```toml
 [[privacy.custom_patterns]]
@@ -146,4 +146,4 @@ This extensibility is important because PII is domain-specific. A healthcare sys
 
 ## What's next
 
-Regex catches structured PII reliably. But the biggest category of PII -- names -- is invisible to regex. In the next chapter, we look at how navra uses ONNX-based named entity recognition to detect names, organizations, and locations in natural language text.
+Regex catches structured PII reliably. But the biggest category of PII -- names -- is invisible to regex. In the next chapter, we look at how noren uses ONNX-based named entity recognition to detect names, organizations, and locations in natural language text.

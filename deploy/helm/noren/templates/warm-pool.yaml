@@ -1,4 +1,4 @@
-# Warm pool of pre-warmed navra-agent Sandboxes (NAVRA-195).
+# Warm pool of pre-warmed noren-agent Sandboxes (NAVRA-195).
 #
 # The pool keeps warmPool.replicas idle agent pods ready; on
 # teammate spawn the gateway creates a SandboxClaim that adopts the
@@ -34,9 +34,9 @@
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "navra.warmPoolName" . }}-bootstrap-token
+  name: {{ include "noren.warmPoolName" . }}-bootstrap-token
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 type: Opaque
 stringData:
   # Overwritten by the gateway with the real token; the empty
@@ -46,20 +46,20 @@ stringData:
 apiVersion: extensions.agents.x-k8s.io/v1beta1
 kind: SandboxTemplate
 metadata:
-  name: {{ include "navra.warmPoolName" . }}
+  name: {{ include "noren.warmPoolName" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 spec:
   networkPolicyManagement: Unmanaged
   podTemplate:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "navra.name" . }}-agent
+        app.kubernetes.io/name: {{ include "noren.name" . }}-agent
         app.kubernetes.io/instance: {{ .Release.Name }}
-        # Selected by the {{ include "navra.fullname" . }}-sandbox-egress
+        # Selected by the {{ include "noren.fullname" . }}-sandbox-egress
         # NetworkPolicy (NAVRA-196) — same label the cold-create
         # path sets, so one policy isolates both spawn paths.
-        app.kubernetes.io/managed-by: navra
+        app.kubernetes.io/managed-by: noren
     spec:
       automountServiceAccountToken: false
       # Dedicated agent ServiceAccount (serviceaccount.yaml): keeps
@@ -67,7 +67,7 @@ spec:
       # so agents don't share the gateway's (or default) SA identity
       # space. The cold-create path (agent_spawn.rs) derives the
       # same name from the gateway Service.
-      serviceAccountName: {{ include "navra.fullname" . }}-agent
+      serviceAccountName: {{ include "noren.fullname" . }}-agent
       restartPolicy: OnFailure  # task redelivery on crash via the poll endpoint
       # Pod-level seccomp (mirrors the cold-create manifest): the
       # container-level profiles below cover per-container, this
@@ -81,7 +81,7 @@ spec:
       {{- end }}
       containers:
         - name: agent
-          image: {{ include "navra.agentImage" . }}
+          image: {{ include "noren.agentImage" . }}
           # The tag is mutable — always pull (stale cached images
           # under IfNotPresent caused silent old-code runs).
           imagePullPolicy: {{ .Values.warmPool.image.pullPolicy }}
@@ -90,44 +90,44 @@ spec:
             # from the task endpoint.
             - name: NAVRA_ENDPOINT
               {{- if .Values.tls.enabled }}
-              value: https://{{ include "navra.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}/mcp
+              value: https://{{ include "noren.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}/mcp
               {{- else }}
-              value: http://{{ include "navra.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}/mcp
+              value: http://{{ include "noren.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}/mcp
               {{- end }}
-            - name: NAVRA_MODEL_ENDPOINT
+            - name: NOREN_MODEL_ENDPOINT
               {{- if .Values.tls.enabled }}
-              value: https://{{ include "navra.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}/v1
+              value: https://{{ include "noren.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}/v1
               {{- else }}
-              value: http://{{ include "navra.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "navra.gatewayPort" . }}/v1
+              value: http://{{ include "noren.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ include "noren.gatewayPort" . }}/v1
               {{- end }}
             {{- if .Values.tls.enabled }}
             {{- if eq .Values.tls.source "spire" }}
             # Trust the helper-written SPIRE bundle (rotates with the
             # cluster CA): the agent's task-fetch, result-publish,
             # model, and MCP clients honor it.
-            - name: NAVRA_TLS_CA_FILE
+            - name: NOREN_TLS_CA_FILE
               value: /svid/ca.crt
             {{- else }}
             # Trust the chart CA (NAVRA-199): the agent's task-fetch,
             # result-publish, model, and MCP clients honor it.
-            - name: NAVRA_TLS_CA_FILE
+            - name: NOREN_TLS_CA_FILE
               value: /tls/ca.crt
             {{- end }}
             {{- end }}
             # Pool bootstrap token (minted by the gateway)
-            - name: NAVRA_TOKEN
+            - name: NOREN_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "navra.warmPoolName" . }}-bootstrap-token
+                  name: {{ include "noren.warmPoolName" . }}-bootstrap-token
                   key: token
             # Identity for warm-pool adoption: the gateway maps the
             # adopted Sandbox to the teammate registered for it.
-            - name: NAVRA_SANDBOX_NAME
+            - name: NOREN_SANDBOX_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
             # Warm pods may wait a long time before being claimed.
-            - name: NAVRA_TASK_POLL_TIMEOUT_SECS
+            - name: NOREN_TASK_POLL_TIMEOUT_SECS
               value: "3600"
           resources:
             {{- toYaml .Values.warmPool.resources | nindent 12 }}
@@ -195,21 +195,21 @@ spec:
           emptyDir: {}
         - name: spiffe-helper-config
           configMap:
-            name: {{ include "navra.fullname" . }}-spiffe-helper
+            name: {{ include "noren.fullname" . }}-spiffe-helper
         {{- else if .Values.tls.enabled }}
         - name: tls-ca
           secret:
-            secretName: {{ include "navra.fullname" . }}-tls-ca
+            secretName: {{ include "noren.fullname" . }}-tls-ca
       {{- end }}
 ---
 apiVersion: extensions.agents.x-k8s.io/v1beta1
 kind: SandboxWarmPool
 metadata:
-  name: {{ include "navra.warmPoolName" . }}
+  name: {{ include "noren.warmPoolName" . }}
   labels:
-    {{- include "navra.labels" . | nindent 4 }}
+    {{- include "noren.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.warmPool.replicas }}
   sandboxTemplateRef:
-    name: {{ include "navra.warmPoolName" . }}
+    name: {{ include "noren.warmPoolName" . }}
 {{- end }}

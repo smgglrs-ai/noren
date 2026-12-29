@@ -6,7 +6,7 @@ set -euo pipefail
 DOCS_ROOT="$(cd "$(dirname "$0")/../docs" && pwd)"
 CONTENT_DIR="$DOCS_ROOT/content/docs"
 OUT_DIR="$DOCS_ROOT/public"
-BASE_URL="https://navra.smgglrs.ai/docs"
+BASE_URL="https://noren.smgglrs.ai/docs"
 
 mkdir -p "$OUT_DIR"
 
@@ -46,7 +46,7 @@ mapfile -t files < <(find "$CONTENT_DIR" -name "*.md" -type f | sort)
 
 # --- llms.txt (index) ---
 {
-    echo "# navra"
+    echo "# noren"
     echo ""
     echo "> Secure MCP gateway daemon for Linux desktops."
     echo "> Capability tokens, IFC, safety hooks, audit blackbox, multi-agent flows."
@@ -69,7 +69,7 @@ mapfile -t files < <(find "$CONTENT_DIR" -name "*.md" -type f | sort)
 
 # --- llms-full.txt (concatenated) ---
 {
-    echo "# navra — Full Documentation"
+    echo "# noren — Full Documentation"
     echo ""
     echo "Secure MCP gateway daemon for Linux desktops."
     echo ""

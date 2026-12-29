@@ -210,7 +210,7 @@ mod tests {
             assert_eq!(manifest.meta.name, name, "{name}: meta.name mismatch");
             assert_eq!(
                 manifest.meta.publisher.as_deref(),
-                Some("navra"),
+                Some("noren"),
                 "{name}: publisher"
             );
             let parts: Vec<_> = manifest.meta.version.split('.').collect();
