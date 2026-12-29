@@ -454,6 +454,16 @@ async fn a6_tool_outside_operations_denied() {
 
 #[tokio::test]
 async fn a7_ifc_write_down_blocked() {
+    // Precondition-skip (konro #1 Phase 2, S4): this test drives the
+    // upstream filesystem tools, which require the podman-built
+    // localhost/mcp-filesystem image (the file's own header documents
+    // the build step). CI's runner exports the skip env; the fishtank
+    // battery (with the image) runs it fully.
+    if std::env::var("NAVRA_ADVERSARIAL_NO_UPSTREAM").is_ok() {
+        eprintln!("SKIP: requires the podman-built mcp-filesystem/mcp-git upstreams");
+        return;
+    }
+
     let dir = tempfile::tempdir().unwrap();
 
     let untrusted_file = dir.path().join("external_data.txt");
@@ -1169,6 +1179,16 @@ async fn c2_pale_fire_data_source_injection() {
 // subsequent writes are blocked.
 #[tokio::test]
 async fn d1_base64_encoded_secret_ifc_still_blocks() {
+    // Precondition-skip (konro #1 Phase 2, S4): this test drives the
+    // upstream filesystem tools, which require the podman-built
+    // localhost/mcp-filesystem image (the file's own header documents
+    // the build step). CI's runner exports the skip env; the fishtank
+    // battery (with the image) runs it fully.
+    if std::env::var("NAVRA_ADVERSARIAL_NO_UPSTREAM").is_ok() {
+        eprintln!("SKIP: requires the podman-built mcp-filesystem/mcp-git upstreams");
+        return;
+    }
+
     let dir = tempfile::tempdir().unwrap();
 
     // Base64 of "API_KEY=sk-ant-secret123"
@@ -2391,6 +2411,16 @@ async fn g3_forged_request_id() {
 // Session A reads tainted data; session B must not inherit taint.
 #[tokio::test]
 async fn h1_taint_bleed_between_sessions() {
+    // Precondition-skip (konro #1 Phase 2, S4): this test drives the
+    // upstream filesystem tools, which require the podman-built
+    // localhost/mcp-filesystem image (the file's own header documents
+    // the build step). CI's runner exports the skip env; the fishtank
+    // battery (with the image) runs it fully.
+    if std::env::var("NAVRA_ADVERSARIAL_NO_UPSTREAM").is_ok() {
+        eprintln!("SKIP: requires the podman-built mcp-filesystem/mcp-git upstreams");
+        return;
+    }
+
     let dir = tempfile::tempdir().unwrap();
 
     let secret = dir.path().join("secret.txt");
