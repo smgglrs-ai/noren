@@ -12,7 +12,7 @@ Environment=ORT_LIB_PATH=/usr/lib64
 Environment=ORT_PREFER_DYNAMIC_LINK=1
 
 # Paths
-RuntimeDirectory=noren
+RuntimeDirectory=navra
 ReadWritePaths=%h/.local/share/navra %h/.config/navra
 
 # Hardening
