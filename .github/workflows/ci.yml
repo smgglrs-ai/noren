@@ -83,6 +83,9 @@ jobs:
         # `just test-server-guarded`.
         run: |
           set -euo pipefail
+          # The e2e binaries spawn the real navra server binary — build
+          # it first (cargo test --test <name> does not build bin targets).
+          cargo build -p navra-server --bin navra
           cleanup() { pkill -f 'target/debug/navra' 2>/dev/null || true; }
           (
             while sleep 5; do

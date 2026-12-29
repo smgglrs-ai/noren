@@ -723,6 +723,7 @@ async fn memory_query_with_kind_filter() {
     child.kill().await.ok();
 }
 
+#[cfg(feature = "memory")]
 #[tokio::test]
 async fn memory_forget_nonexistent_returns_error() {
     let (mut child, _port, url, _data_dir) = spawn_navra(BASIC_CONFIG).await;
