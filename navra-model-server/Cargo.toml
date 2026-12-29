@@ -20,6 +20,9 @@ navra-model = { path = "../navra-model", default-features = false }
 # TAG pin, never a branch.
 model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.0" }
 navra-model-runtime = { path = "../navra-model-runtime", features = ["direct", "podman"] }
+# The org's shared OpenAI wire layer (org issue #4): strict ChatCompletion
+# request types + the bearer-auth middleware, extracted from tempura.
+openai-wire = { git = "https://github.com/smgglrs-ai/openai-wire", tag = "v0.1.0" }
 axum = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }

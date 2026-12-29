@@ -1,5 +1,79 @@
 # noren status
 
+## 2026-12-29 — org #4 rung 1: navra-model-server ports onto openai-wire (strict typing lands)
+
+The staged, reviewed port patch (openai-wire commit `36cad5a`,
+preserved at `openai-wire/docs/port-navra-model-server.patch`; staged
+on org #4 2026-12-25) applied to main @ dcaf8f3b and landed. The
+crate pin: `openai-wire = { git = ..., tag = "v0.1.0" }` — the tag
+frozen in Cargo.lock at `4c90b50e` (annotated tag → commit 4c90b50,
+the crate's recorded v0.1.0).
+
+**What changed (navra-model-server only, org #4's rung 1 of A–E):**
+
+- `/v1/chat/completions` accepts BOTH its forms as before, but the
+  OpenAI `messages` arm is now parsed STRICTLY via
+  `openai_wire::ChatCompletionRequest` (untagged `Chat | Responses`
+  enum; the `input` form falls through to the passthrough arm
+  byte-identically) and converted to the registry's
+  `CreateResponseRequest` by `chat_form_to_responses_value` —
+  ChatCompletion-only extras ride the target's serde(flatten) exactly
+  as the passthrough kept them. Finding made real by the port: the
+  `messages` form was DEAD before (missing required `input` → 400);
+  it now works end-to-end, pinned by 3 new tests.
+- The local bearer-auth middleware + `constant_time_eq` (~40 LOC)
+  deleted; `router_with_auth` wires `openai_wire::AuthConfig` +
+  the crate's middleware. Recorded behavior deltas (from the staged
+  diff's own review): the 401 body becomes tempura's OpenAI shape
+  (was `{"error":"unauthorized"}`); `x-api-key` is now accepted;
+  constant-time comparison (CWE-208) is carried BY the crate. The
+  four auth tests assert status codes and pass unchanged.
+- Malformed bodies fail closed with 4xx at extraction — pinned by
+  `chat_completions_messages_form_rejects_malformed_bodies` and the
+  crate's loose_parity battery.
+
+**Deviations from the staged diff (all recorded, none semantic):**
+(1) the Cargo.toml hunk resolved by hand — the patch was staged
+against the pre-extraction tree (`navra-model-hub` path dep); the
+dep lands at the patch's intended position, the model-hub git line
+preserved; (2) `openai_wire::auth::auth_middleware` qualified —
+v0.1.0 root-re-exports `AuthConfig` but not the middleware fn, and
+the pinned crate is not this round's to change; (3) rustfmt over the
+patched api.rs (the staged text was not fmt-clean); (4) clippy
+`-D warnings`: the strict enum arm Boxed (`large_enum_variant`, 512
+vs 56 bytes) and the null-filter `if` collapsed; (5) deny.toml
+`[sources] allow-git` += openai-wire — the konro/model-hub
+cross-repo edge class (two recorded precedents), required for the
+deny job to stay green; (6) Cargo.lock seeded from the existing
+resolution: +openai-wire `git+…?tag=v0.1.0#4c90b50e`, +dep edge,
+zero version churn.
+
+**Gates (laptop, this tree):** `cargo fmt -- --check` clean;
+`cargo clippy -- -D warnings` green (workspace); `cargo test
+--workspace --exclude navra-server` **2566 passed / 0 failed**;
+`cargo doc --no-deps` green; `cargo deny check` all four sections
+ok (incl. the new source). navra-model-server **56/0** (54 baseline
++ 3 new − 1 moved to the crate); the excluded suite probed:
+`navra-server --bin navra` **533/1** — byte-identical to the
+recorded baseline (the 1 = `v1_chat_completions`, the undeclared
+localhost:11434 proxy dependency, navra-server's own ui.rs — the
+port touches nothing it reads; filed for Phase 2 with the
+mock-upstream fix). The openai-wire battery re-run at the pinned
+src: **41/0** (10 unit + 10 auth + 18 golden round-trips + 3
+loose_parity). Pre-existing manifest lint warnings (navra-protocol
+redundant homepage; unused-dep warnings in navra-auth/model/runtime;
+`publish` in workspace.package) observed, unchanged from main.
+navra-server's Trivy image-CVE class stays red on every push since
+2026-12-25 — not this round's (recorded on konro #1).
+
+**tempura stays the semantic authority** (org #4's founding rule):
+the crate follows tempura, never the reverse; nothing here changes
+a wire shape tempura defines. Rungs B (navra-model-runtime/
+embedded.rs), C (navra-model/chat.rs — the strict-vs-tolerant
+decision point), D (tools/bench), E (CI adoption) are NOT started;
+the pin resolving through noren's lock + the serde-only core
+(`default-features = false`, 29 tests) is what rung B inherits.
+
 ## 2026-12-28 — org #6: model-hub graduates to its own repo (the extraction, noren side)
 
 The owner's amended home ruling (org #6, 2026-12-28) supersedes the

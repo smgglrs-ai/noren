@@ -90,6 +90,10 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
     "https://github.com/smgglrs-ai/konro",
     "https://github.com/smgglrs-ai/model-hub",
+    # org #4 rung 1: navra-model-server's openai-wire dep (the shared
+    # OpenAI wire layer, tag-pinned) — same cross-repo edge class as the
+    # konro/model-hub entries above.
+    "https://github.com/smgglrs-ai/openai-wire",
 ]
 
 [advisories]

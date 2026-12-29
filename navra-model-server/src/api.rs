@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
-    extract::{Request, State},
-    http::{HeaderMap, StatusCode},
+    extract::State,
+    http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
 };
@@ -40,48 +40,26 @@ pub fn router(state: ServerState) -> Router {
 /// Router with bearer-token auth on all inference routes.
 ///
 /// `/health` stays open for readiness/liveness probes; everything
-/// else requires `Authorization: Bearer <token>`.
+/// else requires `Authorization: Bearer <token>`. The middleware is
+/// the org's shared `openai-wire` bearer-auth layer (org issue #4):
+/// tempura's wire semantics — `Bearer` or `x-api-key`, OpenAI-shaped
+/// 401 body — with this server's constant-time comparison (now
+/// carried by the crate). The 401 body changes shape from
+/// `{"error": "unauthorized"}` to tempura's
+/// `{"error": {"message", "type", "code"}}` — the consolidation
+/// point; the auth tests assert status codes and keep passing.
 pub fn router_with_auth(state: ServerState, token: &str) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(
             core_routes(state).route_layer(axum::middleware::from_fn_with_state(
-                Arc::new(token.to_string()),
-                token_auth_middleware,
+                openai_wire::AuthConfig::new(token),
+                // Qualified path: v0.1.0 root-re-exports AuthConfig but not the
+                // middleware fn itself — the staged diff's root path assumed a
+                // re-export the pinned tag lacks (recorded deviation).
+                openai_wire::auth::auth_middleware,
             )),
         )
-}
-
-/// Constant-time byte comparison (CWE-208): no early exit on the
-/// first differing byte.
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
-}
-
-async fn token_auth_middleware(
-    State(expected): State<Arc<String>>,
-    headers: HeaderMap,
-    request: Request,
-    next: axum::middleware::Next,
-) -> axum::response::Response {
-    let provided = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "));
-    let authorized = provided.is_some_and(|p| constant_time_eq(p.as_bytes(), expected.as_bytes()));
-    if !authorized {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(ApiError {
-                error: "unauthorized".to_string(),
-            }),
-        )
-            .into_response();
-    }
-    next.run(request).await
 }
 
 async fn health() -> impl IntoResponse {
@@ -125,44 +103,225 @@ async fn list_models(State(state): State<ServerState>) -> impl IntoResponse {
 
 // --- /v1/chat/completions ---
 
+/// `/v1/chat/completions` accepts two request forms:
+///
+/// - the **OpenAI ChatCompletion form** (`messages`), parsed
+///   STRICTLY with the org's shared `openai-wire` types (tempura's
+///   wire semantics, org issue #4) and converted to the registry's
+///   Responses-shaped `CreateResponseRequest`;
+/// - navra's native **Responses-style form** (`input`), passed
+///   through unchanged.
 #[derive(Deserialize)]
-struct ChatRequest {
-    model: String,
-    #[serde(flatten)]
-    rest: serde_json::Value,
+#[serde(untagged)]
+enum ChatRequestBody {
+    // Boxed: the strict ChatCompletion form dwarfs the Responses arm
+    // (clippy::large_enum_variant); serde is unaffected.
+    Chat(Box<openai_wire::ChatCompletionRequest>),
+    Responses {
+        model: String,
+        #[serde(flatten)]
+        rest: serde_json::Value,
+    },
+}
+
+/// Convert the strict ChatCompletion form into the Responses-shaped
+/// value the registry consumes. The mapping is a JSON transformation
+/// mirroring `navra_responses`' serde shapes (verified against
+/// `navra-responses/src/{request,item,tool}.rs`); fields
+/// `CreateResponseRequest` does not model ride in its `extra`
+/// (the `serde(flatten)` on that struct keeps them for backends
+/// that read them), exactly as the old passthrough preserved them.
+fn chat_form_to_responses_value(req: &openai_wire::ChatCompletionRequest) -> serde_json::Value {
+    let mut input: Vec<serde_json::Value> = Vec::new();
+    for msg in &req.messages {
+        match msg.role.as_str() {
+            "tool" => input.push(serde_json::json!({
+                "type": "function_call_output",
+                "call_id": msg.tool_call_id.clone().unwrap_or_default(),
+                "output": msg.content_str(),
+            })),
+            "assistant" if msg.tool_calls.is_some() => {
+                // function-call history first, then the assistant text
+                // (mirrors navra-model's `responses_to_chat` reverse
+                // mapping, where FunctionCall items become
+                // assistant_tool_calls)
+                for tc in msg.tool_calls.iter().flatten() {
+                    input.push(serde_json::json!({
+                        "type": "function_call",
+                        "call_id": tc.id,
+                        "name": tc.function.name,
+                        "arguments": tc.function.arguments,
+                    }));
+                }
+                if msg.content.is_some() {
+                    input.push(serde_json::json!({
+                        "type": "message",
+                        "role": "assistant",
+                        "content": msg.content_str(),
+                    }));
+                }
+            }
+            role => {
+                let role = match role {
+                    "system" => "system",
+                    "developer" => "developer",
+                    "assistant" => "assistant",
+                    _ => "user",
+                };
+                input.push(serde_json::json!({
+                    "type": "message",
+                    "role": role,
+                    "content": msg.content_str(),
+                }));
+            }
+        }
+    }
+
+    let mut value = serde_json::json!({
+        "input": input,
+        "max_output_tokens": req.max_tokens,
+        "temperature": req.temperature,
+        "stream": req.stream,
+    });
+    if let Some(top_p) = req.top_p {
+        value["top_p"] = serde_json::json!(top_p);
+    }
+    if let Some(p) = req.presence_penalty {
+        value["presence_penalty"] = serde_json::json!(p);
+    }
+    if let Some(p) = req.frequency_penalty {
+        value["frequency_penalty"] = serde_json::json!(p);
+    }
+    let tools: Vec<serde_json::Value> = req
+        .tools
+        .iter()
+        .flatten()
+        .map(|t| {
+            serde_json::json!({
+                "type": t.tool_type,
+                "name": t.function.name,
+                "description": t.function.description,
+                "parameters": t.function.parameters,
+            })
+        })
+        .collect();
+    if !tools.is_empty() {
+        value["tools"] = serde_json::json!(tools);
+    }
+    if let Some(tc) = &req.tool_choice {
+        value["tool_choice"] = match tc {
+            openai_wire::ToolChoice::Mode(m) => serde_json::json!(m),
+            openai_wire::ToolChoice::Specific { function, .. } => {
+                serde_json::json!({"type": "function", "name": function.name})
+            }
+        };
+    }
+    if let Some(rf) = &req.response_format {
+        let format = match rf.format_type.as_str() {
+            "json_object" => serde_json::json!({"type": "json_object"}),
+            "json_schema" => {
+                let name = rf
+                    .json_schema
+                    .as_ref()
+                    .map(|s| s.name.clone())
+                    .unwrap_or_default();
+                let schema = rf
+                    .json_schema
+                    .as_ref()
+                    .and_then(|s| s.schema.clone())
+                    .unwrap_or_else(|| serde_json::json!({}));
+                serde_json::json!({
+                    "type": "json_schema",
+                    "name": name,
+                    "schema": schema,
+                })
+            }
+            _ => serde_json::json!({"type": "text"}),
+        };
+        value["text"] = serde_json::json!({ "format": format });
+    }
+    // ChatCompletion-only fields ride in `extra` (CreateResponseRequest
+    // keeps unknown fields via serde(flatten)); null-valued Options are
+    // skipped so they never shadow a real value.
+    let full = serde_json::to_value(req).unwrap_or_default();
+    for key in [
+        "stop",
+        "seed",
+        "n",
+        "top_k",
+        "min_p",
+        "typical_p",
+        "repeat_penalty",
+        "penalty_last_n",
+        "mirostat",
+        "mirostat_tau",
+        "mirostat_eta",
+        "logit_bias",
+        "dry_multiplier",
+        "dry_base",
+        "dry_allowed_length",
+        "cache_salt",
+        "logprobs",
+        "top_logprobs",
+        "enable_thinking",
+        "reasoning_effort",
+        "timeout_secs",
+    ] {
+        if let Some(v) = full.get(key).filter(|v| !v.is_null()) {
+            value[key] = v.clone();
+        }
+    }
+    value
 }
 
 async fn chat_completions(
     State(state): State<ServerState>,
-    Json(req): Json<ChatRequest>,
+    Json(body): Json<ChatRequestBody>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ApiError>)> {
     let registry = state.registry.read().await;
+
+    // Normalize both forms: the requested model name, the message
+    // array the cost router inspects, whether tools are present, and
+    // the Responses-shaped value the backends consume.
+    let (requested_model, messages, tools_present, mut request_value) = match body {
+        ChatRequestBody::Chat(req) => {
+            let messages: Vec<serde_json::Value> = serde_json::to_value(&req)
+                .ok()
+                .and_then(|v| v.get("messages").cloned())
+                .and_then(|m| m.as_array().cloned())
+                .unwrap_or_default();
+            let tools_present = req.tools.as_ref().is_some_and(|t| !t.is_empty());
+            let value = chat_form_to_responses_value(&req);
+            (req.model, messages, tools_present, value)
+        }
+        ChatRequestBody::Responses { model, rest } => {
+            let messages: Vec<serde_json::Value> = rest
+                .get("input")
+                .or_else(|| rest.get("messages"))
+                .and_then(|m| m.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let tools_present = rest
+                .get("tools")
+                .and_then(|t| t.as_array())
+                .is_some_and(|a| !a.is_empty());
+            (model, messages, tools_present, rest)
+        }
+    };
 
     // Within-session cost routing: decide which model actually serves
     // this request. The client keeps requesting the frontier name; the
     // response `model` field is rewritten back so the client context
     // stays consistent, and the actual backend is exposed via the
     // `x-navra-routed-model` header for auditability.
-    let messages: Vec<serde_json::Value> = req
-        .rest
-        .get("input")
-        .or_else(|| req.rest.get("messages"))
-        .and_then(|m| m.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let tools_present = req
-        .rest
-        .get("tools")
-        .and_then(|t| t.as_array())
-        .is_some_and(|a| !a.is_empty());
     let available = registry.list();
     let decision = state
         .router
-        .decide(&req.model, &messages, tools_present, &available);
+        .decide(&requested_model, &messages, tools_present, &available);
 
     if decision.routed {
         tracing::info!(
-            from = %req.model,
+            from = %requested_model,
             to = %decision.model,
             reason = decision.reason,
             "Within-session model routing"
@@ -171,11 +330,9 @@ async fn chat_completions(
 
     let backend = registry
         .get(&decision.model)
-        .ok_or_else(|| model_not_found(&req.model))?;
+        .ok_or_else(|| model_not_found(&requested_model))?;
 
-    // The flattened `rest` no longer carries `model` (captured above),
-    // so re-inject the routed model name before deserializing.
-    let mut request_value = req.rest;
+    // Re-inject the routed model name before deserializing.
     request_value["model"] = serde_json::json!(decision.model);
     let request: navra_model::CreateResponseRequest = serde_json::from_value(request_value)
         .map_err(|e| bad_request(&format!("invalid request: {e}")))?;
@@ -187,7 +344,7 @@ async fn chat_completions(
 
     // Transparency: the client sees the model it requested; the
     // header carries what actually served the request.
-    response.model = Some(req.model.clone());
+    response.model = Some(requested_model.clone());
     let headers = [(
         axum::http::HeaderName::from_static("x-navra-routed-model"),
         decision.model,
@@ -536,6 +693,77 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn chat_completions_accepts_openai_messages_form() {
+        // The OpenAI ChatCompletion form, strictly typed via
+        // openai-wire (org #4): plain string content, sampling
+        // params, an assistant tool-call history, and a tool result.
+        let app = router(routed_state(routing_config()).await);
+        let resp = post_chat(
+            app,
+            serde_json::json!({
+                "model": "frontier",
+                "messages": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "user", "content": "thanks"}
+                ],
+                "max_tokens": 64,
+                "temperature": 0.2
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers()
+                .get("x-navra-routed-model")
+                .and_then(|v| v.to_str().ok()),
+            Some("cheap")
+        );
+    }
+
+    #[tokio::test]
+    async fn chat_completions_messages_form_with_tool_history() {
+        let app = router(routed_state(crate::router::RoutingConfig::default()).await);
+        let resp = post_chat(
+            app,
+            serde_json::json!({
+                "model": "frontier",
+                "messages": [
+                    {"role": "user", "content": "weather?"},
+                    {"role": "assistant", "content": null, "tool_calls": [
+                        {"id": "call_1", "type": "function",
+                         "function": {"name": "get_weather", "arguments": "{}"}}
+                    ]},
+                    {"role": "tool", "tool_call_id": "call_1", "content": "sunny"}
+                ],
+                "tools": [{"type": "function", "function": {
+                    "name": "get_weather", "parameters": {"type": "object"}}}]
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn chat_completions_messages_form_rejects_malformed_bodies() {
+        // Strict typing: payloads the old Value passthrough swallowed
+        // now fail closed with a 4xx at extraction (pinned in
+        // openai-wire's loose_parity battery at the type level).
+        let app = router(test_state().await);
+        for body in [
+            serde_json::json!({"model": "frontier", "messages": "hello"}),
+            serde_json::json!({"model": "frontier", "messages": [{"role": 42, "content": "x"}]}),
+            serde_json::json!({"model": "frontier", "messages": [], "max_tokens": "8"}),
+        ] {
+            let resp = post_chat(app.clone(), body).await;
+            assert!(
+                resp.status().is_client_error(),
+                "malformed body must be rejected, got {}",
+                resp.status()
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn chat_completions_tools_keep_frontier_model() {
         let app = router(routed_state(routing_config()).await);
         let resp = post_chat(
@@ -685,13 +913,5 @@ mod tests {
     async fn auth_keeps_health_open() {
         let app = router_with_auth(test_state().await, "sekrit");
         assert_eq!(get_status(app, "/health", None).await, StatusCode::OK);
-    }
-
-    #[test]
-    fn constant_time_compare() {
-        assert!(constant_time_eq(b"abc", b"abc"));
-        assert!(!constant_time_eq(b"abc", b"abd"));
-        assert!(!constant_time_eq(b"abc", b"abcd"));
-        assert!(constant_time_eq(b"", b""));
     }
 }

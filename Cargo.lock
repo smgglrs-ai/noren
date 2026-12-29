@@ -3995,6 +3995,7 @@ dependencies = [
  "model-hub",
  "navra-model",
  "navra-model-runtime",
+ "openai-wire",
  "reqwest 0.13.4",
  "schemars 1.2.2",
  "serde",
@@ -4546,6 +4547,16 @@ name = "oorandom"
 version = "11.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
+
+[[package]]
+name = "openai-wire"
+version = "0.1.0"
+source = "git+https://github.com/smgglrs-ai/openai-wire?tag=v0.1.0#4c90b50efcf48eb50e59649284785aafd57f2f37"
+dependencies = [
+ "axum",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "openapiv3"
