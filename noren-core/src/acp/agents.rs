@@ -70,7 +70,7 @@ pub fn build_manifest(server: &McpServer) -> AgentManifest {
 
     AgentManifest {
         name: agent_name,
-        description: format!("noren gateway agent (v{})", version),
+        description: format!("navra gateway agent (v{})", version),
         input_content_types: vec!["text/plain".to_string(), "application/json".to_string()],
         output_content_types: vec!["text/plain".to_string(), "application/json".to_string()],
         metadata: Some(AgentMetadata {
