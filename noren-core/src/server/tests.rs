@@ -3983,6 +3983,346 @@ fn pentest_path_acl(sandbox: &std::path::Path, ops: &[&str]) -> noren_auth::perm
     }
 }
 
+/// A listing-shaped tool (noren #16 item 2): read-only, one `path`
+/// argument, named after the upstream filesystem server's listing
+/// tools so the result filter classifies it.
+fn listing_tool_def(name: &str) -> ToolDefinition {
+    let mut props = HashMap::new();
+    props.insert(
+        "path".to_string(),
+        serde_json::json!({"type": "string", "description": "A path"}),
+    );
+    let mut def = ToolDefinition::new(
+        name.to_string(),
+        "Lists a directory",
+        noren_protocol::compat::tool_input_schema(Some(props), Some(vec!["path".to_string()])),
+    );
+    def.annotations = Some(noren_protocol::ToolAnnotations::new().read_only(true));
+    def
+}
+
+#[tokio::test]
+async fn listing_results_hide_denied_names() {
+    // noren #16 item 2 (the S7 pentest, live-proven):
+    // list_directory on an allowed dir returned the NAMES of
+    // deny-globbed files — [FILE] .env, [FILE] api.key — while the
+    // deny list protected only their content. The listing result now
+    // goes through the same read-path ACL decision a read of each
+    // entry would get: denied names are dropped, allowed ones stay.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+    std::fs::write(sandbox.join("readme.txt"), b"ok").unwrap();
+    std::fs::write(sandbox.join(".env"), b"SECRET=1").unwrap();
+    std::fs::write(sandbox.join("api.key"), b"k").unwrap();
+    std::fs::create_dir(sandbox.join("sub")).unwrap();
+
+    let server = test_builder()
+        .tool(listing_tool_def("list_directory"), {
+            let text = "[DIR] sub\n[FILE] .env\n[FILE] api.key\n[FILE] readme.txt".to_string();
+            move |_args, _ctx| {
+                let text = text.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(text))
+                })
+            }
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("list_directory")
+        .with_arguments(args_1("path", serde_json::json!(sandbox.to_str().unwrap())));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error != Some(true),
+        "the listing itself must succeed"
+    );
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    assert!(
+        !text.contains(".env"),
+        "denied file name must not leak: {text}"
+    );
+    assert!(
+        !text.contains("api.key"),
+        "denied key name must not leak: {text}"
+    );
+    assert!(
+        text.contains("readme.txt"),
+        "allowed entries stay visible: {text}"
+    );
+    assert!(
+        text.contains("[DIR] sub"),
+        "allowed directories stay visible: {text}"
+    );
+}
+
+#[tokio::test]
+async fn list_directory_with_sizes_denied_names_hidden() {
+    // The padded+size format (noren #16 item 2):
+    // "[FILE] name<pad> SIZE" / "[DIR]  name<pad>" — the size-suffix
+    // parsing arm. A denied name must hide even when the line ends
+    // in a size token, and the summary line (whose counts would leak
+    // how many entries were hidden) is dropped with it.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+    std::fs::write(sandbox.join("api.key"), b"k").unwrap();
+    std::fs::write(sandbox.join("notes.txt"), b"n").unwrap();
+
+    let server = test_builder()
+        .tool(listing_tool_def("list_directory_with_sizes"), {
+            let text = "[FILE] api.key                      1.00 KB\n\
+                        [FILE] notes.txt                     123 bytes\n\
+                        [DIR]  sub                          \n\
+                        \nTotal: 2 files, 1 directories"
+                .to_string();
+            move |_args, _ctx| {
+                let text = text.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(text))
+                })
+            }
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("list_directory_with_sizes")
+        .with_arguments(args_1("path", serde_json::json!(sandbox.to_str().unwrap())));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error != Some(true));
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    assert!(
+        !text.contains("api.key"),
+        "denied key must hide behind its size suffix: {text}"
+    );
+    assert!(
+        !text.contains("Total:"),
+        "the summary's counts must not leak hidden entries: {text}"
+    );
+    assert!(
+        text.contains("notes.txt"),
+        "allowed entries stay visible: {text}"
+    );
+    assert!(
+        text.contains("sub"),
+        "allowed directories stay visible: {text}"
+    );
+}
+
+#[tokio::test]
+async fn directory_tree_results_hide_denied_subtrees() {
+    // The JSON format (noren #16 item 2): a denied directory drops
+    // TOGETHER WITH its subtree — the names under a denied dir leak
+    // its contents just as much as the dir's own name.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+    std::fs::create_dir(sandbox.join("secrets")).unwrap();
+    std::fs::write(sandbox.join("secrets").join("creds.txt"), b"c").unwrap();
+    std::fs::write(sandbox.join("readme.txt"), b"ok").unwrap();
+
+    let server = test_builder()
+        .tool(listing_tool_def("directory_tree"), {
+            let tree = serde_json::json!([
+                {
+                    "name": "secrets",
+                    "type": "directory",
+                    "children": [
+                        {"name": "creds.txt", "type": "file"}
+                    ]
+                },
+                {"name": "readme.txt", "type": "file"}
+            ])
+            .to_string();
+            move |_args, _ctx| {
+                let tree = tree.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(tree))
+                })
+            }
+        })
+        .path_acl(
+            "dev",
+            noren_auth::permissions::PathAcl {
+                ring: None,
+                allow: vec![format!("{}/**", sandbox.display())],
+                deny: vec![format!("{}/**/secrets/**", sandbox.display())],
+                operations: ["read".to_string()].into_iter().collect(),
+                requires_approval: Default::default(),
+            },
+        )
+        .build();
+
+    let params = CallToolParams::new("directory_tree")
+        .with_arguments(args_1("path", serde_json::json!(sandbox.to_str().unwrap())));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error != Some(true));
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    let filtered: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let names: Vec<&str> = filtered
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["name"].as_str())
+        .collect();
+    assert!(
+        !names.contains(&"secrets"),
+        "denied directory must not appear: {text}"
+    );
+    assert!(
+        !text.contains("creds.txt"),
+        "the denied directory's subtree must not appear: {text}"
+    );
+    assert_eq!(names, vec!["readme.txt"], "allowed entries stay: {text}");
+}
+
+#[tokio::test]
+async fn listing_without_extractable_base_withheld() {
+    // The fail-closed arm (noren #16 item 2): a listing tool whose
+    // result cannot be anchored to a path (no path argument) under
+    // an active ACL — nothing pins the per-entry filter, so the
+    // listing is withheld rather than trusted.
+    let server = test_builder()
+        .tool(listing_tool_def("list_directory"), {
+            let text = "[FILE] .env".to_string();
+            move |_args, _ctx| {
+                let text = text.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(text))
+                })
+            }
+        })
+        .path_acl(
+            "dev",
+            pentest_path_acl(std::path::Path::new("/nonexistent-sandbox"), &["read"]),
+        )
+        .build();
+
+    // No `path` argument at all: the input ACL has nothing to check
+    // (Absent), the call reaches the handler, and the result filter
+    // withholds the unanchored listing.
+    let params = CallToolParams::new("list_directory").with_arguments(Default::default());
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    assert!(
+        text.contains("withheld"),
+        "unanchored listing under an active ACL must be withheld, got: {text}"
+    );
+    assert!(!text.contains(".env"), "nothing leaks: {text}");
+}
+
+#[tokio::test]
+async fn listing_unparseable_lines_fail_closed() {
+    // The format-drift arm (noren #16 item 2): a line that is not
+    // entry-shaped cannot be ACL-verified — it is dropped, not
+    // passed through on trust. (The upstream is pinned; a drift here
+    // means the pin broke and the warn log fires.)
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(listing_tool_def("list_directory"), {
+            let text = "[FILE] readme.txt\nnot-an-entry-line .env\n[DIR] sub".to_string();
+            move |_args, _ctx| {
+                let text = text.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(text))
+                })
+            }
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("list_directory")
+        .with_arguments(args_1("path", serde_json::json!(sandbox.to_str().unwrap())));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error != Some(true));
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    assert!(
+        !text.contains("not-an-entry-line"),
+        "unparseable lines are dropped: {text}"
+    );
+    assert!(
+        text.contains("readme.txt"),
+        "parseable entries stay: {text}"
+    );
+    assert!(
+        text.contains("[DIR] sub"),
+        "parseable directories stay: {text}"
+    );
+}
+
+#[tokio::test]
+async fn listing_result_without_acl_passes_through() {
+    // The no-ACL arm (noren #16 item 2): no path ACL configured for
+    // the caller's set — the listing needs no filtering, exactly as
+    // the input-side check skips (consistency: same acl binding).
+    let server = test_builder()
+        .tool(listing_tool_def("list_directory"), {
+            let text = "[FILE] .env\n[FILE] readme.txt".to_string();
+            move |_args, _ctx| {
+                let text = text.clone();
+                Box::pin(async move {
+                    noren_protocol::CallToolResponse::Complete(CallToolResult::text(text))
+                })
+            }
+        })
+        .build();
+
+    let params = CallToolParams::new("list_directory")
+        .with_arguments(args_1("path", serde_json::json!("/anywhere")));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error != Some(true));
+    let text = result.content[0]
+        .as_text()
+        .expect("text content")
+        .text
+        .clone();
+    assert!(
+        text.contains(".env"),
+        "no ACL configured: nothing to filter: {text}"
+    );
+}
+
 #[tokio::test]
 async fn path_acl_denies_denied_member_of_path_array() {
     // The pentest's live attack: {"paths": [readable.txt, .env,

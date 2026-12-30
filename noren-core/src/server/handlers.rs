@@ -192,6 +192,245 @@ fn resolve_for_acl(path: &std::path::Path) -> AclPathResolution {
     }
 }
 
+/// Listing tools whose RESULTS are directory listings (noren #16
+/// item 2, the S7 pentest): the upstream filesystem server's
+/// `[FILE] name` / `[DIR] name` text formats (`list_directory`,
+/// `list_directory_with_sizes` — the latter pads names and appends
+/// sizes) and the `directory_tree` JSON. Anything else passes the
+/// result through untouched.
+fn is_listing_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "list_directory" | "list_directory_with_sizes" | "directory_tree"
+    )
+}
+
+/// Whether the path ACL would deny a READ of `base/name` (noren #16
+/// item 2). This is the exact decision a `read_text_file` of the
+/// entry would get: canonicalizing resolution first, then the
+/// deny-wins engine. `NeedsApproval` entries stay VISIBLE — approval
+/// gates the read, not the name; only a hard deny hides the entry.
+fn listing_entry_denied(
+    acl: &noren_auth::permissions::PathAcl,
+    base: &std::path::Path,
+    name: &str,
+) -> bool {
+    let entry_path = base.join(name);
+    let checked = match resolve_for_acl(&entry_path) {
+        AclPathResolution::Resolved(p) => p,
+        // A dangling symlink entry resolves to its (missing) target;
+        // a read would fail there, so the lexical target is what the
+        // deny globs must see. Unresolvable: check the lexical path.
+        AclPathResolution::DanglingSymlink(p) | AclPathResolution::Unresolvable => {
+            entry_path.clone()
+        }
+    };
+    matches!(
+        noren_auth::permissions::PermissionEngine::check_acl(acl, "read", &checked),
+        noren_auth::permissions::PermissionResult::DeniedPath
+            | noren_auth::permissions::PermissionResult::DeniedOperation
+    )
+}
+
+/// Candidate name readings for one `[FILE]`/`[DIR]` listing line
+/// (noren #16 item 2). The upstream formats are
+/// `list_directory`: `[FILE] name` / `[DIR] name` (names may contain
+/// spaces), and `list_directory_with_sizes`: `[DIR]  name<pad>` /
+/// `[FILE] name<pad> SIZE` with `SIZE` from `format_bytes`
+/// (`"123 bytes"`, `"1.50 KB"`, ...). A deny on ANY candidate drops
+/// the line: over-filtering is fail-closed, under-filtering leaks.
+fn flat_listing_name_candidates(rest: &str) -> Vec<String> {
+    let mut candidates = vec![rest.to_string()];
+    let trimmed = rest.trim_end();
+    if trimmed != rest {
+        candidates.push(trimmed.to_string());
+    }
+    // Strip a trailing size token ("<number> bytes", "1.50 KB", ...).
+    if let Some((head, tail)) = trimmed.rsplit_once(' ') {
+        let unit_stripped = tail
+            .strip_suffix("bytes")
+            .or_else(|| tail.strip_suffix("KB"))
+            .or_else(|| tail.strip_suffix("MB"))
+            .or_else(|| tail.strip_suffix("GB"))
+            .or_else(|| tail.strip_suffix("TB"));
+        if let Some(num) = unit_stripped
+            && num.trim().chars().all(|c| c.is_ascii_digit() || c == '.')
+            && !num.trim().is_empty()
+        {
+            candidates.push(head.trim_end().to_string());
+        }
+    }
+    candidates
+}
+
+/// Filter a flat `[FILE]`/`[DIR]` listing through the path ACL
+/// (noren #16 item 2). Denied entries are dropped; lines that do not
+/// parse as entries are dropped too (fail-closed: the upstream is
+/// pinned, and a drifted format cannot be verified — including the
+/// `Total:` summary line of `list_directory_with_sizes`, whose counts
+/// would leak how many entries were hidden).
+fn filter_flat_listing(
+    text: &str,
+    base: &std::path::Path,
+    acl: &noren_auth::permissions::PathAcl,
+) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        // Order matters: the with_sizes `[DIR]  ` double space must be
+        // tried before `[DIR] ` or the name keeps a leading space that
+        // no deny glob can match.
+        let rest = line
+            .strip_prefix("[DIR]  ")
+            .or_else(|| line.strip_prefix("[DIR] "))
+            .or_else(|| line.strip_prefix("[FILE] "));
+        let Some(rest) = rest else {
+            tracing::warn!(
+                line = %line,
+                "listing filter: dropping unparseable line (fail-closed)"
+            );
+            continue;
+        };
+        if flat_listing_name_candidates(rest)
+            .iter()
+            .any(|name| listing_entry_denied(acl, base, name))
+        {
+            tracing::info!("listing filter: dropped denied entry from listing result");
+            continue;
+        }
+        kept.push(line);
+    }
+    kept.join("\n")
+}
+
+/// Filter a `directory_tree` JSON listing through the path ACL
+/// (noren #16 item 2). Entries are `{name, type: file|directory,
+/// children: [...]}`; a denied entry — or one too malformed to
+/// classify — is dropped TOGETHER WITH its subtree: everything
+/// nested under a denied directory leaks its contents' names.
+/// Returns `None` when the payload is not valid JSON (fail-closed:
+/// unverifiable output is withheld, never passed through on trust).
+fn filter_tree_listing(
+    value: &serde_json::Value,
+    base: &std::path::Path,
+    acl: &noren_auth::permissions::PathAcl,
+) -> Option<serde_json::Value> {
+    match value {
+        serde_json::Value::Array(entries) => {
+            let mut kept: Vec<serde_json::Value> = Vec::new();
+            for entry in entries {
+                // Per-entry malformation drops THAT entry (and its
+                // subtree with it) — the rest of the listing stays
+                // verifiable, so it stays visible.
+                let Some(name) = entry.get("name").and_then(|v| v.as_str()) else {
+                    tracing::warn!("listing filter: dropped nameless tree entry (fail-closed)");
+                    continue;
+                };
+                let Some(entry_type) = entry.get("type").and_then(|v| v.as_str()) else {
+                    tracing::warn!("listing filter: dropped untyped tree entry (fail-closed)");
+                    continue;
+                };
+                let is_dir = match entry_type {
+                    "directory" => true,
+                    "file" => false,
+                    // Unknown type: cannot know whether the entry
+                    // hides a subtree — drop it (fail-closed).
+                    _ => {
+                        tracing::warn!(
+                            "listing filter: dropped unknown-type tree entry (fail-closed)"
+                        );
+                        continue;
+                    }
+                };
+                if listing_entry_denied(acl, base, name) {
+                    tracing::info!("listing filter: dropped denied tree entry");
+                    continue;
+                }
+                if is_dir {
+                    let child_base = base.join(name);
+                    match entry.get("children").and_then(|v| v.as_array()) {
+                        Some(children) => {
+                            let filtered_children = filter_tree_listing(
+                                &serde_json::Value::Array(children.clone()),
+                                &child_base,
+                                acl,
+                            )?;
+                            let mut kept_entry = entry.clone();
+                            kept_entry
+                                .as_object_mut()?
+                                .insert("children".to_string(), filtered_children);
+                            kept.push(kept_entry);
+                        }
+                        None => {
+                            // A directory entry without its children
+                            // array: malformed — drop it.
+                            tracing::warn!(
+                                "listing filter: dropped childless directory entry (fail-closed)"
+                            );
+                            continue;
+                        }
+                    }
+                } else {
+                    kept.push(entry.clone());
+                }
+            }
+            Some(serde_json::Value::Array(kept))
+        }
+        // A single-entry object (some upstream builds wrap the root):
+        // treat it as a one-element tree.
+        serde_json::Value::Object(_) => {
+            filter_tree_listing(&serde_json::Value::Array(vec![value.clone()]), base, acl)
+        }
+        // Scalars/strings cannot be verified — withhold (fail-closed).
+        _ => None,
+    }
+}
+
+/// Filter a listing tool's RESULT through the path ACL (noren #16
+/// item 2): the deny list stopped protecting only content — the
+/// NAMES of denied files leaked through listings. Every text content
+/// block of the result is filtered; non-text blocks from a listing
+/// tool are dropped (the pinned upstream returns text only —
+/// anything else is drift, unverifiable, fail-closed).
+fn filter_listing_result(
+    mut result: CallToolResult,
+    tool_name: &str,
+    base: &std::path::Path,
+    acl: &noren_auth::permissions::PathAcl,
+) -> CallToolResult {
+    let mut filtered_content = Vec::new();
+    for content in result.content.drain(..) {
+        match &content {
+            crate::protocol::RawContent::Text(text) => {
+                let filtered = if tool_name == "directory_tree" {
+                    match serde_json::from_str::<serde_json::Value>(&text.text) {
+                        Ok(tree) => match filter_tree_listing(&tree, base, acl) {
+                            Some(filtered) => serde_json::to_string_pretty(&filtered)
+                                .unwrap_or_else(|_| text.text.clone()),
+                            None => "Listing withheld: the directory tree could not be \
+                                     verified against the path ACL"
+                                .to_string(),
+                        },
+                        Err(_) => "Listing withheld: the directory tree could not be \
+                                   verified against the path ACL"
+                            .to_string(),
+                    }
+                } else {
+                    filter_flat_listing(&text.text, base, acl)
+                };
+                filtered_content.push(Content::text(filtered));
+            }
+            _ => {
+                tracing::warn!(
+                    tool = tool_name,
+                    "listing filter: dropped non-text content block (fail-closed)"
+                );
+            }
+        }
+    }
+    result.content = filtered_content;
+    result
+}
+
 /// Collision-free encoding of a (permission set, agent name) identity
 /// pair, used for session keys and rate-limit buckets.
 ///
@@ -1523,6 +1762,56 @@ impl McpServer {
             // (the upstream forwarding fails those closed); flatten
             // defensively if one ever does.
             other => return flatten_tool_response(other).into(),
+        };
+
+        // noren #16 item 2 (the S7 pentest, live-proven): listing
+        // tools leaked denied-file NAMES — the deny list protected
+        // content; existence and names leaked through
+        // list_directory/directory_tree results. Every entry a
+        // listing surfaces now gets the same read-path ACL decision a
+        // read of that entry would get: denied entries are dropped,
+        // a dropped directory drops everything nested under it, and
+        // unverifiable listing output is withheld — never passed
+        // through on trust.
+        let result = if result.is_error == Some(true) || !is_listing_tool(&params.name) {
+            result
+        } else if let Some(acl) = acl {
+            match &path_args {
+                ExtractedPathArgs::Paths(paths) => match paths.first() {
+                    Some(base) => {
+                        filter_listing_result(result, &params.name, std::path::Path::new(base), acl)
+                    }
+                    // A listing tool whose path argument vanished
+                    // between the input check and here (it cannot:
+                    // the input check required it extractable) —
+                    // still fail closed rather than guess a base.
+                    None => {
+                        tracing::warn!(
+                            tool = %params.name,
+                            "listing withheld: no path argument to anchor the ACL filter"
+                        );
+                        CallToolResult::error_msg(
+                            "Listing withheld: no path argument to anchor the path-ACL filter",
+                        )
+                    }
+                },
+                // A listing result with no extractable base path under
+                // an active ACL: nothing anchors the per-entry filter,
+                // so the listing cannot be verified — withhold it.
+                ExtractedPathArgs::Absent | ExtractedPathArgs::Unextractable { .. } => {
+                    tracing::warn!(
+                        tool = %params.name,
+                        "listing withheld: no extractable base path for the ACL filter"
+                    );
+                    CallToolResult::error_msg(
+                        "Listing withheld: no extractable base path for the path-ACL filter",
+                    )
+                }
+            }
+        } else {
+            // No path ACL governs this caller: the listing needs no
+            // filtering (consistent with the input-side check).
+            result
         };
         self.metrics
             .tools
