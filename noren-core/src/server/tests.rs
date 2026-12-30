@@ -4160,7 +4160,14 @@ async fn directory_tree_results_hide_denied_subtrees() {
             noren_auth::permissions::PathAcl {
                 ring: None,
                 allow: vec![format!("{}/**", sandbox.display())],
-                deny: vec![format!("{}/**/secrets/**", sandbox.display())],
+                // Deny the directory AND its contents: the dir by
+                // exact path (a mid-pattern `**` cannot match the dir
+                // itself), the subtree via the trailing `/**` (whose
+                // dir-self special case also matches the dir).
+                deny: vec![
+                    format!("{}/secrets", sandbox.display()),
+                    format!("{}/secrets/**", sandbox.display()),
+                ],
                 operations: ["read".to_string()].into_iter().collect(),
                 requires_approval: Default::default(),
             },

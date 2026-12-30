@@ -416,26 +416,24 @@ async fn v1_unknown_model_fails_closed() {
     let hits_for_route = hits.clone();
     let app = axum::Router::new().route(
         "/v1/chat/completions",
-        axum::routing::post(
-            move |axum::Json(body): axum::Json<serde_json::Value>| {
-                let hits = hits_for_route.clone();
-                async move {
-                    hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    let served = body["model"].as_str().unwrap_or("unknown").to_string();
-                    axum::Json(serde_json::json!({
-                        "id": "chatcmpl_mock",
-                        "object": "chat.completion",
-                        "model": served,
-                        "choices": [{
-                            "index": 0,
-                            "message": {"role": "assistant", "content": format!("served:{served}")},
-                            "finish_reason": "stop"
-                        }],
-                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
-                    }))
-                }
-            },
-        ),
+        axum::routing::post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+            let hits = hits_for_route.clone();
+            async move {
+                hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let served = body["model"].as_str().unwrap_or("unknown").to_string();
+                axum::Json(serde_json::json!({
+                    "id": "chatcmpl_mock",
+                    "object": "chat.completion",
+                    "model": served,
+                    "choices": [{
+                        "index": 0,
+                        "message": {"role": "assistant", "content": format!("served:{served}")},
+                        "finish_reason": "stop"
+                    }],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                }))
+            }
+        }),
     );
     tokio::spawn(async move {
         let _ = axum::serve(mock, app).await;

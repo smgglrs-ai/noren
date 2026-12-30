@@ -246,20 +246,16 @@ fn flat_listing_name_candidates(rest: &str) -> Vec<String> {
     if trimmed != rest {
         candidates.push(trimmed.to_string());
     }
-    // Strip a trailing size token ("<number> bytes", "1.50 KB", ...).
-    if let Some((head, tail)) = trimmed.rsplit_once(' ') {
-        let unit_stripped = tail
-            .strip_suffix("bytes")
-            .or_else(|| tail.strip_suffix("KB"))
-            .or_else(|| tail.strip_suffix("MB"))
-            .or_else(|| tail.strip_suffix("GB"))
-            .or_else(|| tail.strip_suffix("TB"));
-        if let Some(num) = unit_stripped
-            && num.trim().chars().all(|c| c.is_ascii_digit() || c == '.')
-            && !num.trim().is_empty()
-        {
-            candidates.push(head.trim_end().to_string());
-        }
+    // Peel a trailing "<number> <unit>" size token (`format_bytes`:
+    // "123 bytes", "1.50 KB", ... — two whitespace-separated tokens,
+    // peeled right-to-left so names containing spaces survive).
+    if let Some((head, unit)) = trimmed.rsplit_once(' ')
+        && matches!(unit, "bytes" | "KB" | "MB" | "GB" | "TB")
+        && let Some((name, num)) = head.rsplit_once(' ')
+        && !num.is_empty()
+        && num.chars().all(|c| c.is_ascii_digit() || c == '.')
+    {
+        candidates.push(name.trim_end().to_string());
     }
     candidates
 }
