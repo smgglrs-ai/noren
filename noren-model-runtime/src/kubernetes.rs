@@ -32,7 +32,7 @@ pub struct KubernetesConfig {
 impl Default for KubernetesConfig {
     fn default() -> Self {
         Self {
-            namespace: "navra".into(),
+            namespace: "noren".into(),
             template: "inference-default".into(),
             warm_pool: None,
             context: None,
@@ -91,7 +91,7 @@ impl KubernetesRuntime {
 
     fn sandbox_labels(config: &ServeConfig) -> Vec<(String, String)> {
         let mut labels = vec![
-            ("app.kubernetes.io/managed-by".into(), "navra".into()),
+            ("app.kubernetes.io/managed-by".into(), "noren".into()),
             ("app.kubernetes.io/component".into(), "inference".into()),
         ];
         let hw = match config.target {
@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn kubernetes_config_defaults() {
         let cfg = KubernetesConfig::default();
-        assert_eq!(cfg.namespace, "navra");
+        assert_eq!(cfg.namespace, "noren");
         assert_eq!(cfg.template, "inference-default");
         assert!(cfg.warm_pool.is_none());
         assert!(cfg.context.is_none());
@@ -385,7 +385,7 @@ mod tests {
         assert_eq!(manifest["apiVersion"], "agents.x-k8s.io/v1alpha1");
         assert_eq!(manifest["kind"], "Sandbox");
         assert_eq!(manifest["metadata"]["name"], "test-sandbox");
-        assert_eq!(manifest["metadata"]["namespace"], "navra");
+        assert_eq!(manifest["metadata"]["namespace"], "noren");
         assert_eq!(manifest["spec"]["templateRef"]["name"], "inference-default");
 
         let env = manifest["spec"]["env"].as_array().unwrap();

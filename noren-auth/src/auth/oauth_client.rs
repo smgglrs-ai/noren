@@ -1204,7 +1204,7 @@ mod tests {
                 "refresh_token".to_string(),
             ],
             response_types: vec!["code".to_string()],
-            client_name: Some("navra".to_string()),
+            client_name: Some("noren".to_string()),
             application_type: "native".to_string(),
             token_endpoint_auth_method: "client_secret_post".to_string(),
             code_challenge_methods_supported: Some(vec!["S256".to_string()]),

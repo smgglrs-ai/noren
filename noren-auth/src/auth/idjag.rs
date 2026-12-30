@@ -411,7 +411,7 @@ mod tests {
     fn test_config() -> IdJagConfig {
         IdJagConfig {
             enabled: true,
-            trusted_providers: vec![test_provider_config("https://test.provider", "navra")],
+            trusted_providers: vec![test_provider_config("https://test.provider", "noren")],
         }
     }
 
@@ -448,7 +448,7 @@ mod tests {
 
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -475,7 +475,7 @@ mod tests {
         // JWT from an unknown issuer
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://unknown.provider","sub":"agent-1","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://unknown.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -500,7 +500,7 @@ mod tests {
 
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
             past_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -540,7 +540,7 @@ mod tests {
         // JWT token should be handled by ID-JAG authenticator
         let jwt_header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let jwt_claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-2","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-2","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let jwt_token = build_test_jwt(jwt_header, &jwt_claims, &signer);
@@ -570,7 +570,7 @@ mod tests {
 
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-3","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-3","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -650,7 +650,7 @@ mod tests {
         // Sign with a different key
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &wrong_signer);
@@ -667,7 +667,7 @@ mod tests {
 
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -711,7 +711,7 @@ mod tests {
         // aud as array containing the expected audience
         let header = r#"{"alg":"EdDSA","kid":"test-key"}"#;
         let claims = format!(
-            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":["navra","other"],"exp":{}}}"#,
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":["noren","other"],"exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -770,7 +770,7 @@ mod tests {
                 name: "mock-idp".to_string(),
                 issuer: "https://idp.example.com".to_string(),
                 jwks_uri: format!("http://127.0.0.1:{port}/.well-known/jwks.json"),
-                audience: "navra".to_string(),
+                audience: "noren".to_string(),
                 default_permissions: "enterprise-agent".to_string(),
             }],
         };
@@ -783,7 +783,7 @@ mod tests {
         // Now verify a JWT signed by the mock IdP
         let header = r#"{"alg":"EdDSA","kid":"idp-key-1"}"#;
         let claims = format!(
-            r#"{{"iss":"https://idp.example.com","sub":"employee@corp.com","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://idp.example.com","sub":"employee@corp.com","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token = build_test_jwt(header, &claims, &signer);
@@ -827,14 +827,14 @@ mod tests {
                     name: "openai".to_string(),
                     issuer: "https://api.openai.com".to_string(),
                     jwks_uri: "https://api.openai.com/.well-known/jwks.json".to_string(),
-                    audience: "navra".to_string(),
+                    audience: "noren".to_string(),
                     default_permissions: "openai-agent".to_string(),
                 },
                 TrustedProvider {
                     name: "anthropic".to_string(),
                     issuer: "https://api.anthropic.com".to_string(),
                     jwks_uri: "https://api.anthropic.com/.well-known/jwks.json".to_string(),
-                    audience: "navra".to_string(),
+                    audience: "noren".to_string(),
                     default_permissions: "anthropic-agent".to_string(),
                 },
             ],
@@ -862,7 +862,7 @@ mod tests {
         // Token from OpenAI
         let header1 = r#"{"alg":"EdDSA","kid":"oai-key"}"#;
         let claims1 = format!(
-            r#"{{"iss":"https://api.openai.com","sub":"gpt-agent","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://api.openai.com","sub":"gpt-agent","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token1 = build_test_jwt(header1, &claims1, &signer1);
@@ -873,7 +873,7 @@ mod tests {
         // Token from Anthropic
         let header2 = r#"{"alg":"EdDSA","kid":"anth-key"}"#;
         let claims2 = format!(
-            r#"{{"iss":"https://api.anthropic.com","sub":"claude-agent","aud":"navra","exp":{}}}"#,
+            r#"{{"iss":"https://api.anthropic.com","sub":"claude-agent","aud":"noren","exp":{}}}"#,
             future_exp()
         );
         let token2 = build_test_jwt(header2, &claims2, &signer2);

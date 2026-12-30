@@ -563,7 +563,7 @@ mod tests {
         let agents = json["agents"].as_array().unwrap();
         assert_eq!(agents.len(), 1);
         assert_eq!(agents[0]["name"], "test-agent");
-        assert!(agents[0]["description"].as_str().unwrap().contains("navra"));
+        assert!(agents[0]["description"].as_str().unwrap().contains("noren"));
     }
 
     #[tokio::test]

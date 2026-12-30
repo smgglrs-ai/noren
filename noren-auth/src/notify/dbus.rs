@@ -103,7 +103,7 @@ impl super::Notifier for DbusNotifier {
 
             let notif_id = proxy
                 .notify(
-                    "navra",
+                    "noren",
                     0,
                     "dialog-password",
                     &summary,

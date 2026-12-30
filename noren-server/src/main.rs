@@ -93,12 +93,12 @@ fn init_tracing() -> anyhow::Result<()> {
                 .with_batch_exporter(exporter)
                 .with_resource(
                     opentelemetry_sdk::Resource::builder()
-                        .with_service_name("navra")
+                        .with_service_name("noren")
                         .build(),
                 )
                 .build();
             use opentelemetry::trace::TracerProvider as _;
-            let tracer = provider.tracer("navra");
+            let tracer = provider.tracer("noren");
             let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
             registry.with(otel_layer).init();
             return Ok(());
@@ -172,7 +172,7 @@ async fn main() -> anyhow::Result<()> {
             no_tray,
             dev_mode,
         } => {
-            eprintln!("hint: `navra serve` is deprecated, use `noren mcp serve`");
+            eprintln!("hint: `noren serve` is deprecated, use `noren mcp serve`");
             let cfg = config::Config::load(config_path.as_deref())?;
             if dev_mode {
                 tracing::warn!(
@@ -553,7 +553,7 @@ async fn main() -> anyhow::Result<()> {
             println!("Target: {}", worktree_path.display());
             println!("Cycles: {cycles}");
             println!();
-            println!("Use 'navra serve' in another terminal, then call:");
+            println!("Use 'noren mcp serve' in another terminal, then call:");
             println!("  flow_start(flow_name=\"self-improve\", prompt=\"Improve the project\",");
             println!(
                 "    parameters={{\"target_dir\": \"{}\", \"cycle\": \"1\"}})",
@@ -1146,7 +1146,7 @@ async fn serve_inner(
     let metrics = std::sync::Arc::new(noren_core::metrics::Metrics::new());
 
     let mut builder = noren_core::McpServer::builder()
-        .name("navra")
+        .name("noren")
         .version(env!("CARGO_PKG_VERSION"))
         .mcp_version(&cfg.server.mcp_version)
         .hook_timeout(std::time::Duration::from_secs(cfg.server.hook_timeout_secs))
@@ -1763,7 +1763,7 @@ mod tests {
         Arc::new(move |uri: String, _ctx| {
             Box::pin(async move {
                 let json = serde_json::json!({
-                    "name": "navra",
+                    "name": "noren",
                     "version": env!("CARGO_PKG_VERSION"),
                     "protocol_version": noren_core::protocol::PROTOCOL_VERSION,
                     "crates": 20,
@@ -1845,7 +1845,7 @@ mod tests {
         assert_eq!(result.contents.len(), 1);
         let text = extract_resource_text(&result.contents[0]);
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(parsed["name"], "navra");
+        assert_eq!(parsed["name"], "noren");
         assert!(parsed["version"].is_string());
         assert_eq!(
             parsed["protocol_version"],

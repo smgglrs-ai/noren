@@ -246,7 +246,7 @@ pub(crate) fn wire_kernel_resources(
             Arc::new(move |uri: String, _ctx| {
                 Box::pin(async move {
                     let json = serde_json::json!({
-                        "name": "navra",
+                        "name": "noren",
                         "version": env!("CARGO_PKG_VERSION"),
                         "protocol_version": noren_core::protocol::PROTOCOL_VERSION,
                         "crates": 20,

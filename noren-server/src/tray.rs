@@ -42,11 +42,11 @@ impl Tray for McpdTray {
     const MENU_ON_ACTIVATE: bool = true;
 
     fn id(&self) -> String {
-        "navra".to_string()
+        "noren".to_string()
     }
 
     fn title(&self) -> String {
-        "navra".to_string()
+        "noren".to_string()
     }
 
     fn category(&self) -> ksni::Category {
@@ -67,7 +67,7 @@ impl Tray for McpdTray {
         if self.paused {
             "media-playback-pause".to_string()
         } else if self.has_custom_icon {
-            "navra".to_string()
+            "noren".to_string()
         } else {
             "security-medium".to_string()
         }
@@ -94,7 +94,7 @@ impl Tray for McpdTray {
             format!("noren — {} pending approval(s)", self.pending.len())
         };
         ToolTip {
-            title: "navra".to_string(),
+            title: "noren".to_string(),
             description: text,
             icon_name: String::new(),
             icon_pixmap: Vec::new(),

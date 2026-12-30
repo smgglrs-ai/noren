@@ -124,7 +124,7 @@ impl McpServer {
             url: endpoint_url.to_string(),
             version: self.version.clone(),
             provider: Some(AgentProvider {
-                organization: "navra".to_string(),
+                organization: "noren".to_string(),
                 url: endpoint_url.to_string(),
             }),
             did: root_did.map(String::from),

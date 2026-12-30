@@ -11,7 +11,7 @@ fn default_cognitive_core_path() -> String {
 
 #[derive(Parser)]
 #[command(
-    name = "navra",
+    name = "noren",
     about = "noren \u{2014} secure MCP gateway for AI agents",
     version
 )]
@@ -653,7 +653,7 @@ mod tests {
     #[test]
     fn cli_run_upstream_prompt_flag() {
         let cli = Cli::try_parse_from([
-            "navra",
+            "noren",
             "run",
             "Analyze this case",
             "--upstream-prompt",
@@ -677,7 +677,7 @@ mod tests {
 
     #[test]
     fn cli_run_no_upstream_prompt() {
-        let cli = Cli::try_parse_from(["navra", "run", "Do something"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "run", "Do something"]).unwrap();
 
         match cli.command {
             Commands::Run {
@@ -694,14 +694,14 @@ mod tests {
         // S2 ruling (2026-12-30): no persona by default — the vanilla
         // model. The old `default_value = "leader"` is gone; the
         // persona appears only when explicitly passed.
-        let cli = Cli::try_parse_from(["navra", "run", "Do something"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "run", "Do something"]).unwrap();
         match cli.command {
             Commands::Run { persona, .. } => assert_eq!(persona, None),
             _ => panic!("Expected Run command"),
         }
 
         let cli =
-            Cli::try_parse_from(["navra", "run", "Do something", "--persona", "leader"]).unwrap();
+            Cli::try_parse_from(["noren", "run", "Do something", "--persona", "leader"]).unwrap();
         match cli.command {
             Commands::Run { persona, .. } => {
                 assert_eq!(persona.as_deref(), Some("leader"));
@@ -717,13 +717,13 @@ mod tests {
         // embedded runtime first, Ollama API as the fallback) is
         // inverted: `--embedded` opts IN; the default is the model
         // API.
-        let cli = Cli::try_parse_from(["navra", "run", "Do something"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "run", "Do something"]).unwrap();
         match cli.command {
             Commands::Run { embedded, .. } => assert!(!embedded),
             _ => panic!("Expected Run command"),
         }
 
-        let cli = Cli::try_parse_from(["navra", "run", "Do something", "--embedded"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "run", "Do something", "--embedded"]).unwrap();
         match cli.command {
             Commands::Run { embedded, .. } => assert!(embedded),
             _ => panic!("Expected Run command"),
@@ -732,7 +732,7 @@ mod tests {
 
     #[test]
     fn cli_init_default() {
-        let cli = Cli::try_parse_from(["navra", "init"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "init"]).unwrap();
         match cli.command {
             Commands::Init {
                 quiet,
@@ -755,7 +755,7 @@ mod tests {
     #[test]
     fn cli_init_quiet() {
         let cli = Cli::try_parse_from([
-            "navra",
+            "noren",
             "init",
             "--quiet",
             "--agent-name",
@@ -792,7 +792,7 @@ mod tests {
 
     #[test]
     fn cli_pii_download_default() {
-        let cli = Cli::try_parse_from(["navra", "pii", "download"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "pii", "download"]).unwrap();
         match cli.command {
             Commands::Pii {
                 action: PiiAction::Download { multilingual },
@@ -805,7 +805,7 @@ mod tests {
 
     #[test]
     fn cli_pii_download_multilingual() {
-        let cli = Cli::try_parse_from(["navra", "pii", "download", "--multilingual"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "pii", "download", "--multilingual"]).unwrap();
         match cli.command {
             Commands::Pii {
                 action: PiiAction::Download { multilingual },
@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn cli_eval_agentdojo_default() {
-        let cli = Cli::try_parse_from(["navra", "eval", "agent-dojo"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "eval", "agent-dojo"]).unwrap();
         match cli.command {
             Commands::Eval {
                 action:
@@ -841,7 +841,7 @@ mod tests {
 
     #[test]
     fn cli_eval_mcptox_default() {
-        let cli = Cli::try_parse_from(["navra", "eval", "mcp-tox"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "eval", "mcp-tox"]).unwrap();
         match cli.command {
             Commands::Eval {
                 action: EvalAction::McpTox { dataset, output },
@@ -856,7 +856,7 @@ mod tests {
     #[test]
     fn cli_eval_report() {
         let cli = Cli::try_parse_from([
-            "navra", "eval", "report", "a.json", "b.json", "-o", "out.md",
+            "noren", "eval", "report", "a.json", "b.json", "-o", "out.md",
         ])
         .unwrap();
         match cli.command {
@@ -872,7 +872,7 @@ mod tests {
 
     #[test]
     fn cli_mcp_serve() {
-        let cli = Cli::try_parse_from(["navra", "mcp", "serve", "--no-tray"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "mcp", "serve", "--no-tray"]).unwrap();
         match cli.command {
             Commands::Mcp {
                 action:
@@ -889,7 +889,7 @@ mod tests {
 
     #[test]
     fn cli_mcp_stdio() {
-        let cli = Cli::try_parse_from(["navra", "mcp", "stdio"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "mcp", "stdio"]).unwrap();
         assert!(matches!(
             cli.command,
             Commands::Mcp {
@@ -900,7 +900,7 @@ mod tests {
 
     #[test]
     fn cli_agent_run() {
-        let cli = Cli::try_parse_from(["navra", "agent", "run", "hello world"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "agent", "run", "hello world"]).unwrap();
         match cli.command {
             Commands::Agent {
                 action:
@@ -923,7 +923,7 @@ mod tests {
 
     #[test]
     fn cli_flow_run() {
-        let cli = Cli::try_parse_from(["navra", "flow", "run", "review.yaml", "-p", "check this"])
+        let cli = Cli::try_parse_from(["noren", "flow", "run", "review.yaml", "-p", "check this"])
             .unwrap();
         match cli.command {
             Commands::Flow {
@@ -938,7 +938,7 @@ mod tests {
 
     #[test]
     fn cli_flow_list() {
-        let cli = Cli::try_parse_from(["navra", "flow", "list"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "flow", "list"]).unwrap();
         assert!(matches!(
             cli.command,
             Commands::Flow {
@@ -949,7 +949,7 @@ mod tests {
 
     #[test]
     fn cli_flow_trigger_list() {
-        let cli = Cli::try_parse_from(["navra", "flow", "trigger", "list"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "flow", "trigger", "list"]).unwrap();
         assert!(matches!(
             cli.command,
             Commands::Flow {
@@ -962,7 +962,7 @@ mod tests {
 
     #[test]
     fn cli_flow_trigger_start() {
-        let cli = Cli::try_parse_from(["navra", "flow", "trigger", "start"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "flow", "trigger", "start"]).unwrap();
         assert!(matches!(
             cli.command,
             Commands::Flow {
@@ -975,20 +975,20 @@ mod tests {
 
     #[test]
     fn cli_deprecated_serve_still_parses() {
-        let cli = Cli::try_parse_from(["navra", "serve", "--no-tray"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "serve", "--no-tray"]).unwrap();
         assert!(matches!(cli.command, Commands::Serve { .. }));
     }
 
     #[test]
     fn cli_deprecated_run_still_parses() {
-        let cli = Cli::try_parse_from(["navra", "run", "do something"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "run", "do something"]).unwrap();
         assert!(matches!(cli.command, Commands::Run { .. }));
     }
 
     #[cfg(feature = "tui")]
     #[test]
     fn cli_tui_default() {
-        let cli = Cli::try_parse_from(["navra", "tui"]).unwrap();
+        let cli = Cli::try_parse_from(["noren", "tui"]).unwrap();
         match cli.command {
             Commands::Tui { endpoint, token } => {
                 assert_eq!(endpoint, "http://127.0.0.1:9315");
@@ -1002,7 +1002,7 @@ mod tests {
     #[test]
     fn cli_tui_with_args() {
         let cli = Cli::try_parse_from([
-            "navra",
+            "noren",
             "tui",
             "--endpoint",
             "http://localhost:8080",

@@ -194,7 +194,7 @@ mod tests {
                 .add_turn(&make_turn(
                     "session-1",
                     Role::Assistant,
-                    "Navra is a secure MCP gateway with IFC, ACLs, and safety hooks.",
+                    "Noren is a secure MCP gateway with IFC, ACLs, and safety hooks.",
                 ))
                 .unwrap();
         }

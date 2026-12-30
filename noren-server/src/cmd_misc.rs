@@ -135,7 +135,7 @@ pub(crate) async fn query_status(addr: &str) -> anyhow::Result<()> {
         }
         Err(_) => {
             println!("Server at {addr} is not reachable.");
-            println!("Is noren running? Start it with: navra serve");
+            println!("Is noren running? Start it with: noren mcp serve");
         }
     }
     Ok(())

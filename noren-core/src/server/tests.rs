@@ -51,7 +51,7 @@ const GATEWAY_TOOLS: usize = 3;
 #[test]
 fn builder_defaults() {
     let server = test_builder().build();
-    assert_eq!(server.name, "navra");
+    assert_eq!(server.name, "noren");
     // Only gateway tools (noren_var_list, noren_var_inspect, noren_var_drop)
     assert_eq!(server.tool_count(), GATEWAY_TOOLS);
 }

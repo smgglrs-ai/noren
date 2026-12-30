@@ -26,7 +26,7 @@ impl Widget for Header<'_> {
             .server_status
             .as_ref()
             .map(|s| s.name.as_str())
-            .unwrap_or("navra");
+            .unwrap_or("noren");
         let version = self
             .state
             .server_status
@@ -75,7 +75,7 @@ mod tests {
     fn header_disconnected_default() {
         let state = AppState::default();
         let out = render_header(&state, 60);
-        assert!(out.contains("navra"));
+        assert!(out.contains("noren"));
         assert!(out.contains("disconnected"));
     }
 
@@ -115,7 +115,7 @@ mod tests {
         let mut state = AppState::default();
         state.connected = true;
         state.server_status = Some(ServerStatus {
-            name: "navra".into(),
+            name: "noren".into(),
             version: "0.3.0".into(),
             status: "running".into(),
             ..Default::default()

@@ -417,7 +417,7 @@ async fn api_status_returns_server_info() {
 
     assert_eq!(resp.status(), 200);
     let json: serde_json::Value = resp.json().await.unwrap();
-    assert_eq!(json["name"], "navra");
+    assert_eq!(json["name"], "noren");
     assert_eq!(json["status"], "running");
 
     child.kill().await.ok();

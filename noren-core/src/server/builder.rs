@@ -98,7 +98,7 @@ pub struct McpServerBuilder {
 impl McpServerBuilder {
     pub(super) fn new() -> Self {
         Self {
-            name: "navra".to_string(),
+            name: "noren".to_string(),
             version: "0.1.0".to_string(),
             tools: HashMap::new(),
             prompts: HashMap::new(),

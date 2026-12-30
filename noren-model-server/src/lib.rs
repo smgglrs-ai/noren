@@ -5,7 +5,7 @@
 //!
 //! - **Standalone**: `noren model serve` — starts an HTTP server on a
 //!   configurable port, auto-detects hardware, manages GPU budget.
-//! - **Embedded**: the gateway (`navra serve`) creates a [`ModelServer`]
+//! - **Embedded**: the gateway (`noren mcp serve`) creates a [`ModelServer`]
 //!   in-process and accesses the [`ModelRegistry`] directly without HTTP.
 //!
 //! The registry is the single source of truth for loaded models. In remote

@@ -1092,7 +1092,7 @@ fn build_sandbox_claim_manifest(claim_name: &str, pool: &str) -> serde_json::Val
         "metadata": {
             "name": claim_name,
             "labels": {
-                "app.kubernetes.io/managed-by": "navra"
+                "app.kubernetes.io/managed-by": "noren"
             }
         },
         "spec": {
@@ -1112,7 +1112,7 @@ fn build_pool_token_secret_manifest(secret_name: &str, token: &str) -> serde_jso
         "metadata": {
             "name": secret_name,
             "labels": {
-                "app.kubernetes.io/managed-by": "navra"
+                "app.kubernetes.io/managed-by": "noren"
             }
         },
         "type": "Opaque",
@@ -1317,7 +1317,7 @@ fn build_agent_sandbox_manifest(
             "name": name,
             "namespace": k8s.namespace,
             "labels": {
-                "app.kubernetes.io/managed-by": "navra",
+                "app.kubernetes.io/managed-by": "noren",
                 "noren.io/component": "agent",
                 "noren.io/team": team_id,
                 "noren.io/agent": teammate_id
@@ -2308,7 +2308,7 @@ mod tests {
     fn test_k8s_config() -> KubernetesAgentConfig {
         KubernetesAgentConfig {
             warm_pool: None,
-            namespace: "navra".into(),
+            namespace: "noren".into(),
             context: None,
             gateway_service: "noren-gateway".into(),
             gateway_port: 9315,
@@ -2378,10 +2378,10 @@ mod tests {
         assert_eq!(manifest["apiVersion"], "agents.x-k8s.io/v1beta1");
         assert_eq!(manifest["kind"], "Sandbox");
         assert_eq!(manifest["metadata"]["name"], "noren-agent-t1-rev");
-        assert_eq!(manifest["metadata"]["namespace"], "navra");
+        assert_eq!(manifest["metadata"]["namespace"], "noren");
         assert_eq!(
             manifest["metadata"]["labels"]["app.kubernetes.io/managed-by"],
-            "navra"
+            "noren"
         );
         assert_eq!(
             manifest["metadata"]["labels"]["noren.io/component"],
@@ -2694,14 +2694,14 @@ mod tests {
             .map(|a| a.to_string_lossy().to_string())
             .collect();
         assert!(args.contains(&"-n".to_string()));
-        assert!(args.contains(&"navra".to_string()));
+        assert!(args.contains(&"noren".to_string()));
     }
 
     #[test]
     fn kubectl_base_includes_context_when_set() {
         let k8s = KubernetesAgentConfig {
             warm_pool: None,
-            namespace: "navra".into(),
+            namespace: "noren".into(),
             context: Some("my-ctx".into()),
             gateway_service: "noren-gateway".into(),
             gateway_port: 9315,
@@ -2745,7 +2745,7 @@ mod tests {
         assert_eq!(manifest["spec"]["warmPoolRef"]["name"], "noren-agents");
         assert_eq!(
             manifest["metadata"]["labels"]["app.kubernetes.io/managed-by"],
-            "navra"
+            "noren"
         );
     }
 
