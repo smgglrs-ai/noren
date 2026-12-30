@@ -1,5 +1,68 @@
 # noren — status
 
+## 2026-12-30 — S7: the agentic pentest (konro #1; findings, no code changes)
+
+**The round.** The owner's 2026-12-29 ruling ("the pentest proceeds
+as the AGENTIC ROUND post-shrink") executed against `ef08088b`
+(vanilla default: no persona configured, no embedded model). A
+dev-mode instance on fishtank plus two gated arms (a shared-namespace
+npx upstream; a konro-module + exec-seam arm with a pentest-controlled
+root key for the KONRO-002 measurement). 60+ live attack cases across
+8 batteries; findings-first per the ruling — no drive-by fixes, no
+code changes. The full record (surface, attacks, grades, numbers) is
+the roll-up on konro #1; this entry is the noren-side summary.
+
+**The verdict in one paragraph.** The deny-wins law held under
+direct assault everywhere it is enforced — normalization,
+dot-tricks, path boundaries, symlink canonicalization (shared
+namespace), the persona fail-closed arms (all five, live-verified
+with weave evidence), dev-mode's anonymous rejection with agents
+configured, foreign-key token rejection. No bypass of the core law
+was found. What the round found is where the law never runs:
+multi-path tool arguments invisible to the path ACL (HIGH —
+`read_multiple_files` leaks deny-globbed files; `copy_file` checks
+only its destination), unvalidated bundle names joined into
+delete/copy paths (HIGH — arbitrary delete + write outside the
+data dir on `agent install`), containerized upstreams degrading the
+path ACL to raw-string matching (MEDIUM — symlink deny-bypass), the
+/api surface treating authentication as authorization (MEDIUM —
+cross-agent session/audit/ACL access), and the migration's
+legacy-file adoption (MEDIUM — a planted `navra/teams.json` became
+a fresh deployment's persistence path, live-proven).
+
+**Issues filed:** #11 (multi-path ACL bypass, HIGH), #12 (bundle
+meta.name traversal, HIGH), #13 (containerized-upstream ACL
+degradation, MEDIUM), #14 (/api multi-agent boundary, MEDIUM), #15
+(legacy navra-file adoption, MEDIUM), #16 (the hardening-gaps
+ledger: weak-token hash bypass, listing name-leakage, the /v1
+localhost:11434 fallback, the ui-agent fixed identity, the keyring
+legacy entry, unwired revocation/audience, the DataLabel
+non-reader, idjag/wimse fallback seams, the over-broad
+filesystem:delete classification — plus the DEFENDED classes
+recorded as positive findings).
+
+**KONRO-002 measured** (the debt's exploitability, recorded on
+konro #2): the orchestrator-shape forgery is live-EXPLOITABLE — a
+root-signed token carrying the persona-exact ops+tools union
+passed the destructive-git shell gate that denied a plain token
+(shape IS authority; provenance ignored; mismatch falls silently
+to default). Queue position confirmed (priority high, 1-2d as
+scoped); evidence upgraded from theoretical to demonstrated.
+
+**Also verified live, positively:** the keyring read-old +
+copy-forward migration executed correctly on the host (the noren
+entry holds the navra seed); the mcp-filesystem image's own
+allowlist is the layer that held when the gateway's boundary was
+bypassed (defense-in-depth earning its keep); the webhook surface
+404s unknown hooks; the embedded runtime has no request-reachable
+activation path.
+
+**Next:** the fix rounds (F1/F2 first — small scope, clear test
+rows), F3 documentation+warning-class, F5/F6 boundary+migration
+rounds. Pentest containment caveat for future adversarial rounds:
+the host keyring is NOT isolated by XDG overrides — the arms shared
+the standing root identity.
+
 ## 2026-12-30 — the S2 ruling executed on the gateway + the full-rename completion (konro #1, noren #4)
 
 **Round 1 — the S2 implementation.** The owner's ruling (2026-12-30),
