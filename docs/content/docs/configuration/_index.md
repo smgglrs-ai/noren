@@ -14,6 +14,31 @@ Default path: `~/.config/noren/config.json` (preferred) or
 configs emit a deprecation warning — run `noren config export` to
 convert to JSON.
 
+## The navra→noren migration (legacy paths)
+
+Deployments upgraded from the pre-rename `navra` era keep working:
+every default path resolves old-and-new per file — the noren path
+when its file exists, else the legacy `navra` path when that
+exists, else the noren path (fresh deployments). Configured paths
+always win and are never migrated.
+
+A legacy **file** adoption migrates forward on first resolution:
+the bytes are copied to the noren path (SQLite `-wal`/`-shm`
+siblings included) and the deployment reads and writes the noren
+file only. A failed copy keeps the legacy resolution so the
+deployment still runs; the startup warning repeats until the copy
+succeeds. Legacy **directory** trees (model trees, bundle trees)
+stay adopted where they are — new downloads and installs land
+under noren — with a startup warning on every adoption.
+
+The legacy `navra` directories are trusted input paths while they
+exist: anything planted there becomes gateway state (teammate
+identities, sandbox bindings, bundle content). After verifying
+provenance, **remove or lock the legacy directories**:
+`chmod 700 ~/.config/navra ~/.local/share/navra` at minimum, or
+delete them once the migrated state is confirmed under
+`~/.config/noren` / `~/.local/share/noren`.
+
 ## Server
 
 ```toml
