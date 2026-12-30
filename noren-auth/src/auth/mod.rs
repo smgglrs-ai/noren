@@ -727,6 +727,36 @@ mod tests {
         let identity = auth.authenticate(&headers).unwrap();
         assert_eq!(identity.name, "test-agent");
     }
+
+    #[test]
+    fn hash_registration_cannot_vet_entropy_the_boundary() {
+        // noren #16 item 1 (the S7 pentest, live-proven): the denylist
+        // sees PLAINTEXT only. The pentest's token — two denylist hits
+        // ("noren", "password") plus a digit run — is REJECTED as
+        // plaintext but its BLAKE3 hash REGISTERS and AUTHENTICATES:
+        // a hash carries no recoverable entropy signal, so
+        // `register_hash` cannot enforce the denylist. This row pins
+        // the boundary honestly (a fix claiming denylist coverage on
+        // hashes would fail here and must confront the design): the
+        // mitigation is the config-path startup warning + operator
+        // discipline — machine-generated 256-bit tokens only.
+        let weak = "noren-password-admin-token-1234567890ab";
+
+        // Plaintext: the denylist denies (two patterns hit).
+        let mut auth = TokenAuthenticator::new();
+        let err = auth.register(weak, test_identity()).unwrap_err();
+        assert!(matches!(err, WeakTokenError::LowEntropy { .. }));
+
+        // Hash: registers (entropy unenforceable), and the weak token
+        // authenticates through it — the exact attack the pentest ran.
+        let hash = TokenAuthenticator::hash_token(weak);
+        let mut auth = TokenAuthenticator::new();
+        auth.register_hash(&hash, test_identity()).unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", format!("Bearer {weak}").parse().unwrap());
+        let identity = auth.authenticate(&headers).unwrap();
+        assert_eq!(identity.name, "test-agent");
+    }
 }
 
 verus! {

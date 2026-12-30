@@ -81,6 +81,24 @@ pub(crate) fn wire_auth(
         }
 
         let mut blake3_auth = noren_core::auth::TokenAuthenticator::new();
+        // noren #16 item 1 (the S7 pentest, live-proven): the weak-token
+        // denylist is PLAINTEXT-only — every config agent registers by
+        // BLAKE3 hash, and a hash carries no entropy signal, so the
+        // denylist cannot vet these values (the pentest registered the
+        // two-denylist-hit token `noren-password-admin-token-1234567890ab`
+        // via its hash and it authenticated). The residual risk is made
+        // LOUD at startup: operators must generate token_hash values
+        // from machine-generated 256-bit tokens (TokenAuthenticator::
+        // hash_token on a fresh random token), never from a memorizable
+        // string.
+        tracing::warn!(
+            agents = cfg.agents.len(),
+            "Registered {} agent(s) by token_hash: the weak-token denylist cannot vet \
+             hashes (no entropy signal) — generate each token_hash from a \
+             machine-generated 256-bit token, or the denylist's protection \
+             does not exist on this path (noren #16 item 1)",
+            cfg.agents.len()
+        );
         for agent in &cfg.agents {
             let perm_set = cfg.permissions.get(&agent.permissions);
             blake3_auth
