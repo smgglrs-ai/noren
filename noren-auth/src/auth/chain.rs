@@ -91,11 +91,22 @@ impl CapabilityAuthenticator {
         self
     }
 
-    /// Require that tokens carrying an `aud` claim match this audience.
+    /// Require that tokens carry a matching `aud` claim (strict,
+    /// fail-closed — NAVRA-177, noren #16 item 6).
     ///
-    /// Tokens without an `aud` claim remain accepted (backwards
-    /// compatibility); tokens with a mismatched audience are rejected,
-    /// preventing replay across servers.
+    /// Configuring an audience is an OPT-IN binding statement: once
+    /// set, every token this server accepts must carry `aud` equal
+    /// to it. A token with a mismatched audience is rejected
+    /// (cross-server replay), and so is a token with NO audience —
+    /// an unbound token bypassing the binding is exactly the
+    /// `aud: None` hole the S7 pentest recorded ("tokens with
+    /// aud: None are accepted by any server"). Absent config keeps
+    /// the historical lenient behavior (no enforcement).
+    ///
+    /// Servers that configure an audience stamp it into every token
+    /// they mint (config agents, the root delegation template,
+    /// delegated children inherit), so the strict check holds
+    /// self-consistently on a configured deployment.
     pub fn with_expected_audience(mut self, audience: impl Into<String>) -> Self {
         self.expected_audience = Some(audience.into());
         self
@@ -143,13 +154,29 @@ impl Authenticator for CapabilityAuthenticator {
             return Err(AuthError::InvalidToken);
         }
 
-        // Audience validation: when the authenticator is configured
-        // with an expected audience, tokens that declare an `aud`
-        // claim must match it. Tokens without `aud` are accepted
-        // for backwards compatibility.
+        // Issuer binding (NAVRA-177, noren #16 item 6): the token
+        // was verified against THIS root verifier, so its `iss`
+        // claim must name the same root DID. Before this check any
+        // root-signed token authenticated regardless of its issuer
+        // claim — a forged `iss` flowed into resolved capabilities
+        // and audit trails unbound. Every mint path stamps
+        // iss = signer.did(), so a mismatch is malformed or forged,
+        // never legitimate.
+        if payload.iss != self.root_verifier.did() {
+            tracing::warn!(
+                token_iss = %payload.iss,
+                root_did = %self.root_verifier.did(),
+                "capability token rejected: issuer claim does not match the verifying root"
+            );
+            return Err(AuthError::InvalidToken);
+        }
+
+        // Audience validation (strict when configured — see
+        // `with_expected_audience`): a token must be bound to THIS
+        // server, by carrying a matching `aud` claim. `aud: None`
+        // is an unbound token and fails closed, not through.
         if let Some(ref expected) = self.expected_audience
-            && let Some(ref aud) = payload.aud
-            && aud != expected
+            && payload.aud.as_deref() != Some(expected.as_str())
         {
             return Err(AuthError::InvalidToken);
         }
@@ -520,7 +547,12 @@ mod tests {
     }
 
     #[test]
-    fn capability_auth_audience_none_accepted_for_compat() {
+    fn capability_auth_audience_none_rejected_when_configured() {
+        // NAVRA-177 / noren #16 item 6: a configured audience is a
+        // binding statement — an unbound token (aud: None) fails
+        // closed instead of bypassing the check. (Pre-fix this row
+        // asserted the opposite: compat acceptance of aud-less
+        // tokens — the exact hole the S7 pentest recorded.)
         let signer = Ed25519Signer::generate();
         // Token without an aud claim
         let token = make_cap_token(&signer);
@@ -530,7 +562,46 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert("authorization", format!("Bearer {token}").parse().unwrap());
 
-        // Backwards compat: no aud claim, no validation
-        assert!(auth.authenticate(&headers).is_ok());
+        assert!(
+            auth.authenticate(&headers).is_err(),
+            "an aud-less token must not authenticate against an audience-configured server"
+        );
+    }
+
+    #[test]
+    fn capability_auth_rejects_forged_issuer_claim() {
+        // Issuer binding (NAVRA-177): the token is signed by the
+        // root verifier but CLAIMS a foreign issuer — the signature
+        // is genuine, the provenance claim is not. Authentication
+        // must fail: iss must name the verifying root.
+        let signer = Ed25519Signer::generate();
+        let mut payload = make_cap_payload(&signer);
+        payload.iss = "did:key:z6MkForgedIssuer".to_string();
+        let token = crate::auth::capability::encode_token(&payload, &signer).unwrap();
+
+        let auth = CapabilityAuthenticator::new(Box::new(signer));
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", format!("Bearer {token}").parse().unwrap());
+
+        assert!(
+            auth.authenticate(&headers).is_err(),
+            "a root-signed token with a forged iss claim must not authenticate"
+        );
+    }
+
+    #[test]
+    fn capability_auth_binds_issuer_to_verifying_root() {
+        // The positive control: iss == the verifying root's DID
+        // authenticates (every mint path stamps this shape).
+        let signer = Ed25519Signer::generate();
+        let token = make_cap_token(&signer);
+        let auth = CapabilityAuthenticator::new(Box::new(signer));
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", format!("Bearer {token}").parse().unwrap());
+
+        let identity = auth.authenticate(&headers).unwrap();
+        assert_eq!(identity.did, Some("did:key:z6MkTestAgent".to_string()));
     }
 }

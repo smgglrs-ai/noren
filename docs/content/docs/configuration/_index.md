@@ -100,6 +100,13 @@ key_path = "~/.config/noren/root.key"   # Ed25519 seed file (or OS keyring)
 token_ttl = 3600                         # capability token TTL in seconds
 max_delegation_depth = 3
 nonce_cache_ttl_secs = 7200
+# Audience binding for capability tokens (opt-in, NAVRA-177): a DID
+# or URL identifying THIS gateway. When set, every token the server
+# mints carries it in `aud`, and authentication requires a matching
+# `aud` — a token minted for another server (or with no audience at
+# all) is rejected. Tokens minted offline must be re-minted with
+# this audience to remain usable.
+audience = "https://tools.example.com/mcp"
 
 [server.discovery]
 url = "https://tools.example.com/mcp"

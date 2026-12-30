@@ -253,6 +253,20 @@ pub struct IdentityConfig {
     /// Nonce cache TTL in seconds for replay tracking (default: 7200 = 2 hours).
     #[serde(default = "default_nonce_cache_ttl")]
     pub nonce_cache_ttl_secs: u64,
+    /// This gateway's audience value (`aud` claim binding —
+    /// NAVRA-177, noren #16 item 6). A DID or URL identifying THIS
+    /// server. When set (opt-in):
+    /// - every token the server mints carries it in `aud`
+    ///   (config-agent tokens, the root delegation template and its
+    ///   delegated children), and
+    /// - authentication is STRICT: a token must carry a matching
+    ///   `aud` to be accepted — mismatched audiences are rejected
+    ///   (cross-server replay) and so are tokens with no `aud`
+    ///   (unbound tokens; the S7 pentest's "accepted by any server"
+    ///   hole). Tokens minted elsewhere (e.g. the offline persona
+    ///   mint) must be re-minted with this audience to be usable.
+    #[serde(default)]
+    pub audience: Option<String>,
 }
 
 fn default_nonce_cache_ttl() -> u64 {

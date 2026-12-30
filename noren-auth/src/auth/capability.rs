@@ -170,6 +170,12 @@ pub struct ResolvedCapabilities {
     pub expires_at: u64,
     /// On-behalf-of human subject identifier, for audit trails.
     pub obo_sub: Option<String>,
+    /// The token's audience claim (`aud`): the server identity this
+    /// token is bound to (NAVRA-177 / noren #16 item 6). Carried
+    /// through resolution so delegation hops RECONSTRUCT the real
+    /// parent (and children inherit the binding) instead of
+    /// laundering it away — the D4 carry.
+    pub aud: Option<String>,
     /// Sandbox profile from the capability token.
     pub sandbox: Option<super::sandbox_profile::SandboxProfile>,
     /// Actor delegation chain from the capability token.
@@ -370,6 +376,7 @@ pub fn resolve_capabilities(payload: &CapabilityPayload) -> ResolvedCapabilities
         credentials: payload.cap.credentials.clone(),
         expires_at: payload.exp,
         obo_sub: payload.obo.as_ref().map(|o| o.sub.clone()),
+        aud: payload.aud.clone(),
         sandbox: payload.sandbox.clone(),
         act_chain: payload.act_chain.clone(),
         persona: payload.persona.clone(),

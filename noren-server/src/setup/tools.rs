@@ -246,6 +246,19 @@ async fn handle_cap_delegate(
 
     let mut child_payload = build_payload(&issuer_did, &subject_did, cap_set, ring, ttl);
 
+    // NAVRA-177 issuer binding at mint: the child is SIGNED by the
+    // server's root signer, so its `iss` claim must name the root
+    // DID (the caller — the delegating parent — is recorded in
+    // act_chain and the parent link, not in `iss`). Authentication
+    // now rejects iss ≠ the verifying root, so a caller-DID `iss`
+    // would mint a token its own gateway refuses.
+    child_payload.iss = signer.did().to_string();
+
+    // NAVRA-177 audience carry (D4): the child inherits the parent's
+    // `aud` — a delegated token must stay bound to the same server
+    // as its parent, never laundered to None at the hop.
+    child_payload.aud = parent_caps.aud.clone();
+
     // The act_chain and sandbox profile carry over from the resolved
     // parent: dropping them would reset the chain-depth limit and the
     // sandbox attenuation check at every hop (found at konro wiring,
@@ -267,7 +280,11 @@ async fn handle_cap_delegate(
         parent: None,
         obo: None,
         sandbox: parent_caps.sandbox.clone(),
-        aud: None,
+        // NAVRA-177 audience carry (D4): the reconstructed parent
+        // carries the REAL audience claim from resolution, so the
+        // child's inherited `aud` validates against the binding its
+        // parent actually had.
+        aud: parent_caps.aud.clone(),
         act_chain: parent_caps.act_chain.clone(),
         // KONRO-002: delegation-validation reconstruction, not the
         // parent token itself — the claims play no part in
@@ -635,6 +652,20 @@ pub(crate) async fn wire_team_tools(
         1,
         ROOT_PAYLOAD_TTL_SECS,
     );
+    // NAVRA-177 audience binding: the root template carries the
+    // configured audience so every token delegated from it
+    // (teammates, pool bootstrap, task-endpoint adoption) INHERITS
+    // the binding via build_delegated_payload — strict
+    // authentication then accepts them.
+    let root_payload = {
+        let mut p = root_payload;
+        p.aud = cfg
+            .server
+            .identity
+            .as_ref()
+            .and_then(|i| i.audience.clone());
+        p
+    };
 
     // ONE shared refresher for every mint site (team_message spawn
     // paths, flow spawns, warm-pool bootstrap secret, task-endpoint
@@ -1420,6 +1451,7 @@ mod tests {
             credentials: Vec::new(),
             expires_at: 4_102_444_800,
             obo_sub: None,
+            aud: None,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -1447,6 +1479,71 @@ mod tests {
             .collect::<Vec<_>>()
             .join(" ");
         assert!(text.contains("DID-shaped"), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn cap_delegate_carries_audience_and_binds_issuer() {
+        // NAVRA-177 / noren #16 item 6: the minted child INHERITS the
+        // parent's audience binding (no laundering to None at the
+        // hop) and carries iss = the ROOT signer's DID (issuer
+        // binding at mint — the child is signed by the root, so its
+        // issuer claim must name the root, not the delegating
+        // caller).
+        let mut agent = noren_core::auth::AgentIdentity::new("did:key:z6MkParent", "dev");
+        agent.capabilities = Some(noren_core::auth::capability::ResolvedCapabilities {
+            issuer_did: "did:key:z6MkRoot".to_string(),
+            subject_did: "did:key:z6MkParent".to_string(),
+            ring: 2,
+            paths: vec!["**".to_string()],
+            operations: ["read".to_string()].into_iter().collect(),
+            tools: vec!["cap_delegate".to_string()],
+            credentials: Vec::new(),
+            expires_at: 4_102_444_800,
+            obo_sub: None,
+            aud: Some("https://noren-test.example.com".to_string()),
+            sandbox: None,
+            act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
+        });
+        let ctx = noren_core::auth::CallContext::new(agent, "test-session");
+        let signer = std::sync::Arc::new(noren_core::identity::Ed25519Signer::generate());
+        use noren_core::identity::CapSigner as _;
+
+        let result = handle_cap_delegate(
+            serde_json::json!({"subject_did": "did:key:z6MkChild"}),
+            ctx,
+            std::sync::Arc::clone(&signer),
+            std::collections::HashMap::new(),
+            3,
+            3600,
+        )
+        .await;
+
+        assert!(
+            result.is_error != Some(true),
+            "the delegation must succeed: {:?}",
+            result.content
+        );
+        let token = result
+            .content
+            .iter()
+            .filter_map(|c| c.as_text())
+            .map(|t| t.text.clone())
+            .next()
+            .expect("the child token in the result");
+        let payload = noren_core::auth::capability::decode_token(&token, signer.as_ref())
+            .expect("child decodes against the root signer");
+        assert_eq!(
+            payload.aud.as_deref(),
+            Some("https://noren-test.example.com"),
+            "the child must inherit the parent's audience binding"
+        );
+        assert_eq!(
+            payload.iss,
+            signer.did(),
+            "the child's iss must name the signing root, not the delegating caller"
+        );
     }
 
     #[test]

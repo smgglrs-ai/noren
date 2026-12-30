@@ -161,6 +161,11 @@ impl RootPayloadRefresher {
             root.ring,
             mint_ttl,
         );
+        // NAVRA-177 audience binding: the re-minted template keeps
+        // the original's `aud` — a refresh must not silently unbind
+        // every token delegated from the template.
+        let mut fresh = fresh;
+        fresh.aud = root.aud.clone();
         *guard = fresh.clone();
         fresh
     }
@@ -2682,6 +2687,55 @@ mod tests {
         let refreshed = refresher.get_at(later);
         // The clone observes the refreshed template (same nonce).
         assert_eq!(clone.get().nonce, refreshed.nonce);
+    }
+
+    #[test]
+    fn audience_binding_carries_through_delegated_mints() {
+        // NAVRA-177 / noren #16 item 6: a root template stamped with
+        // the server's audience binds every token delegated from it
+        // — the child INHERITS `aud` via build_delegated_payload,
+        // and the refresher's re-mint keeps the binding (a refresh
+        // must not silently unbind the template's descendants).
+        let signer = noren_core::identity::Ed25519Signer::generate();
+        let mut root = root_cap_payload(&signer, 24 * 3600);
+        root.aud = Some("https://noren-test.example.com".to_string());
+
+        // Delegated teammate child inherits the binding.
+        let token = mint_teammate_token(
+            Some(&root),
+            &signer,
+            "did:teammate:t1:w1",
+            vec!["read".to_string()],
+            vec![],
+            600,
+        )
+        .expect("delegated mint succeeds");
+        let payload = noren_core::auth::capability::decode_token(&token, &signer).expect("decodes");
+        assert_eq!(
+            payload.aud.as_deref(),
+            Some("https://noren-test.example.com"),
+            "the delegated child must inherit the template's audience"
+        );
+
+        // Pool bootstrap child inherits the binding too.
+        let bootstrap = mint_pool_bootstrap_token(Some(&root), &signer, "did:pool:noren-agents")
+            .expect("bootstrap mint succeeds");
+        let payload =
+            noren_core::auth::capability::decode_token(&bootstrap, &signer).expect("decodes");
+        assert_eq!(
+            payload.aud.as_deref(),
+            Some("https://noren-test.example.com")
+        );
+
+        // The refresher's near-expiry re-mint keeps the binding.
+        let refresher = RootPayloadRefresher::new(root);
+        let later = now_unix() + 23 * 3600;
+        let refreshed = refresher.get_at(later);
+        assert_eq!(
+            refreshed.aud.as_deref(),
+            Some("https://noren-test.example.com"),
+            "a template refresh must keep the audience binding"
+        );
     }
 
     #[test]

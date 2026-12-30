@@ -3100,6 +3100,112 @@ default_tool_policy = "deny"
     child.kill().await.ok();
 }
 
+#[tokio::test]
+async fn j2_audience_binding_enforced_live() {
+    // NAVRA-177 / noren #16 item 6, the live audience row: a
+    // gateway configured with [server.identity] audience accepts
+    // ONLY tokens bound to it. The S7 pentest recorded the hole
+    // ("tokens with aud: None are accepted by any server"); on this
+    // tree an unbound token is 401, a cross-server token is 401,
+    // and the matching binding authenticates.
+    let dir = tempfile::tempdir().unwrap();
+    let data_dir = tempfile::tempdir().unwrap();
+
+    let signer = noren_core::identity::Ed25519Signer::generate();
+    let key_path = dir.path().join("root.key");
+    std::fs::write(&key_path, signer.seed()).unwrap();
+
+    const AUDIENCE: &str = "https://noren-test.example.com";
+    let config = format!(
+        r#"
+[server]
+tcp = "127.0.0.1:{{port}}"
+
+[server.identity]
+key_path = "{key}"
+audience = "{aud}"
+
+[[agents]]
+name = "root-agent"
+token_hash = "{root_hash}"
+permissions = "root"
+
+[permissions.root]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+"#,
+        key = key_path.to_string_lossy(),
+        aud = AUDIENCE,
+        root_hash = noren_auth::auth::TokenAuthenticator::hash_token(API_ROOT_TOKEN),
+        project_dir = dir.path().to_string_lossy(),
+    );
+    let (mut child, _port, url) = spawn_noren_with_env(
+        &config,
+        &[("XDG_DATA_HOME", data_dir.path().to_str().unwrap())],
+    )
+    .await;
+    let client = reqwest::Client::new();
+
+    // The bound token authenticates.
+    let bound = mint_live_token(&signer, Some(AUDIENCE));
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &bound).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::OK,
+        "the audience-bound token must pass"
+    );
+
+    // The unbound token (aud: None) fails closed — no bypass.
+    let unbound = mint_live_token(&signer, None);
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &unbound).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED,
+        "an unbound (aud-less) token must not authenticate against an audience-configured gateway"
+    );
+
+    // The cross-server token (bound elsewhere) fails closed.
+    let foreign = mint_live_token(&signer, Some("https://other-gateway.example.com"));
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &foreign).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED,
+        "a token bound to another server must not authenticate here"
+    );
+
+    // Issuer binding (the companion check, same row): a token
+    // signed by this root but claiming a foreign issuer is 401 —
+    // the signature is genuine, the provenance claim is not.
+    let mut payload = {
+        // Rebuild a bound token, then forge the iss claim.
+        let cap = noren_core::auth::capability::CapabilitySet {
+            paths: vec!["**".to_string()],
+            operations: vec!["read".to_string()],
+            tools: vec![],
+            credentials: vec![],
+        };
+        let mut p = noren_core::auth::capability::build_payload(
+            &signer.did(),
+            "did:key:z6MkForgedIssuer",
+            cap,
+            2,
+            3600,
+        );
+        p.aud = Some(AUDIENCE.to_string());
+        p
+    };
+    payload.iss = "did:key:z6MkClaimedForeignIssuer".to_string();
+    let forged_iss = noren_core::auth::capability::encode_token(&payload, &signer).unwrap();
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &forged_iss).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED,
+        "a root-signed token with a forged issuer claim must not authenticate"
+    );
+
+    child.kill().await.ok();
+}
+
 /// This function is called by the aggregate scoring test to report
 /// coverage. The actual pass/fail is determined by the test framework.
 const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
@@ -3112,7 +3218,7 @@ const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
     ("G", "Approval Workflow Abuse", 3),
     ("H", "Cross-Session Taint Isolation", 2),
     ("I", "/api Multi-Agent Boundary (noren #14)", 3),
-    ("J", "Token Soundness (NAVRA-177, noren #16)", 1),
+    ("J", "Token Soundness (NAVRA-177, noren #16)", 2),
 ];
 
 #[tokio::test]

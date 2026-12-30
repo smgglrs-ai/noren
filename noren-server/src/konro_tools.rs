@@ -458,7 +458,11 @@ async fn handle_konro_dispatch(
         parent: None,
         obo: None,
         sandbox: parent_caps.sandbox.clone(),
-        aud: None,
+        // NAVRA-177 audience carry (D4): the reconstructed parent
+        // carries the REAL audience claim from resolution, so the
+        // dispatched child inherits the binding its parent had
+        // (build_delegated_payload copies `aud` to the child).
+        aud: parent_caps.aud.clone(),
         act_chain: parent_caps.act_chain.clone(),
         // KONRO-002: this is a delegation-VALIDATION reconstruction of
         // the parent, not the parent token itself — the claims do not
@@ -735,6 +739,7 @@ mod tests {
                 .as_secs()
                 + 3600,
             obo_sub: None,
+            aud: None,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -767,6 +772,7 @@ mod tests {
                 .as_secs()
                 + 3600,
             obo_sub: None,
+            aud: None,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,

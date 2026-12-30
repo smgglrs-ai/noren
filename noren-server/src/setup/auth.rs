@@ -58,6 +58,20 @@ pub(crate) fn wire_auth(
     // the Host header against an allowlist (bind host + localhost).
     builder = builder.allowed_http_hosts(allowed_http_hosts(cfg));
 
+    // The audience binding (NAVRA-177, noren #16 item 6): when
+    // [server.identity] carries an audience, every token this
+    // server mints is stamped with it and authentication STRICTLY
+    // requires a matching `aud` (see `with_expected_audience`).
+    // Absent config keeps the historical lenient behavior.
+    let expected_audience = cfg
+        .server
+        .identity
+        .as_ref()
+        .and_then(|i| i.audience.clone());
+    if let Some(ref aud) = expected_audience {
+        tracing::info!(audience = %aud, "Audience binding enabled for capability tokens");
+    }
+
     if !cfg.agents.is_empty() {
         let has_cap_agents = cfg.agents.iter().any(|a| a.capability_token);
 
@@ -118,6 +132,11 @@ pub(crate) fn wire_auth(
         )
         .with_permission_set(capability_default_permission_set(cfg))
         .with_revocation_list(std::sync::Arc::clone(&revocation_list));
+        let cap_auth = if let Some(ref aud) = expected_audience {
+            cap_auth.with_expected_audience(aud.clone())
+        } else {
+            cap_auth
+        };
         let mut chain = noren_core::auth::chain::ChainAuthenticator::new().add(cap_auth);
 
         if let Some(wimse_config) = cfg.server.wimse_auth.clone()
@@ -149,6 +168,11 @@ pub(crate) fn wire_auth(
         )
         .with_permission_set(capability_default_permission_set(cfg))
         .with_revocation_list(std::sync::Arc::clone(&revocation_list));
+        let cap_auth = if let Some(ref aud) = expected_audience {
+            cap_auth.with_expected_audience(aud.clone())
+        } else {
+            cap_auth
+        };
         let mut chain = noren_core::auth::chain::ChainAuthenticator::new().add(cap_auth);
 
         if let Some(wimse_config) = cfg.server.wimse_auth.clone()
@@ -214,6 +238,15 @@ fn issue_capability_tokens(cfg: &config::Config, root_signer: &Arc<Ed25519Signer
         .map(|i| i.token_ttl)
         .unwrap_or(3600);
 
+    // NAVRA-177 audience binding: tokens this server mints carry
+    // its configured audience (strict authentication then requires
+    // the match — see wire_auth).
+    let audience = cfg
+        .server
+        .identity
+        .as_ref()
+        .and_then(|i| i.audience.clone());
+
     for agent in &cfg.agents {
         if !agent.capability_token {
             continue;
@@ -259,6 +292,11 @@ fn issue_capability_tokens(cfg: &config::Config, root_signer: &Arc<Ed25519Signer
             ring,
             ttl,
         );
+        let payload = {
+            let mut p = payload;
+            p.aud = audience.clone();
+            p
+        };
 
         match noren_core::auth::capability::encode_token(&payload, root_signer.as_ref()) {
             Ok(token) => {

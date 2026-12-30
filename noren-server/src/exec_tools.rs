@@ -349,6 +349,7 @@ mod tests {
                     .as_secs()
                     + 3600,
                 obo_sub: None,
+                aud: None,
                 sandbox: None,
                 act_chain: Vec::new(),
                 persona: Some(name.to_string()),
@@ -506,6 +507,7 @@ mod tests {
                 .as_secs()
                 + 3600,
             obo_sub: None,
+            aud: None,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -555,6 +557,7 @@ mod tests {
                 .as_secs()
                 + 3600,
             obo_sub: None,
+            aud: None,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
