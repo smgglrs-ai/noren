@@ -17,6 +17,10 @@ fn agents_dir() -> PathBuf {
 }
 
 pub fn save(agent: &InstalledAgent) -> anyhow::Result<()> {
+    // noren #12: the name is joined into a filesystem path — validate
+    // before the join. The registry receives names from untrusted
+    // manifests (the OCI arm) as well as local installs.
+    super::bundle_dir::validate_component_name(&agent.name)?;
     let dir = agents_dir();
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{}.json", agent.name));
@@ -49,6 +53,9 @@ pub fn list() -> anyhow::Result<Vec<InstalledAgent>> {
 }
 
 pub fn remove(name: &str) -> anyhow::Result<bool> {
+    // noren #12: validate before the join — an unvalidated name makes
+    // this an arbitrary-file-delete primitive.
+    super::bundle_dir::validate_component_name(name)?;
     let path = agents_dir().join(format!("{name}.json"));
     if path.exists() {
         std::fs::remove_file(&path)?;

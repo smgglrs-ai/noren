@@ -6,7 +6,7 @@ pub(crate) async fn agent_install(
     max_permissions: Option<&str>,
     cfg: &crate::config::Config,
 ) -> anyhow::Result<()> {
-    use crate::agent_bundle::{compare, cosign, fetch, install, registry};
+    use crate::agent_bundle::{bundle_dir, compare, cosign, fetch, install, registry};
 
     // Local directory install (v2 bundle format)
     let path = std::path::Path::new(oci_ref);
@@ -38,6 +38,10 @@ pub(crate) async fn agent_install(
 
     match manifest {
         Some(manifest) => {
+            // noren #12: the manifest name flows into registry paths
+            // and the printed config snippet — validate at the load
+            // boundary, before anything joins or prints it.
+            bundle_dir::validate_component_name(&manifest.meta.name)?;
             println!("Agent: {} v{}", manifest.meta.name, manifest.meta.version);
             if let Some(publisher) = &manifest.meta.publisher {
                 println!("Publisher: {publisher}");
@@ -146,6 +150,12 @@ fn agent_install_local(dir: &std::path::Path) -> anyhow::Result<()> {
 pub(crate) fn agent_init(bundle_name: &str, instance_name: Option<&str>) -> anyhow::Result<()> {
     use crate::agent_bundle::bundle_dir;
 
+    // noren #12: the CLI-provided names are joined into filesystem
+    // paths — validate before any join (the exists() probe included).
+    bundle_dir::validate_component_name(bundle_name)?;
+    let instance = instance_name.unwrap_or(bundle_name);
+    bundle_dir::validate_component_name(instance)?;
+
     let bundles_dir = dirs::data_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("noren/agent-bundles")
@@ -160,7 +170,6 @@ pub(crate) fn agent_init(bundle_name: &str, instance_name: Option<&str>) -> anyh
 
     let bundle = bundle_dir::load_bundle(&bundles_dir)?;
     let template = bundle_dir::load_config_template(&bundles_dir)?;
-    let instance = instance_name.unwrap_or(bundle_name);
     let instance_dir = dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join("noren/agents")
@@ -278,6 +287,10 @@ pub(crate) fn agent_init(bundle_name: &str, instance_name: Option<&str>) -> anyh
 
 pub(crate) fn agent_upgrade(bundle_name: &str) -> anyhow::Result<()> {
     use crate::agent_bundle::bundle_dir;
+
+    // noren #12: the CLI-provided name is joined into a path —
+    // validate before the join.
+    bundle_dir::validate_component_name(bundle_name)?;
 
     let bundles_dir = noren_auth::paths::resolve_data_file("agent-bundles").join(bundle_name);
 

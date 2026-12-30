@@ -151,6 +151,33 @@ fn default_true() -> bool {
     true
 }
 
+/// Validate a name that is joined into a filesystem path as a single
+/// component (bundle names, instance names, registry entry names).
+///
+/// The S7 pentest (noren #12) proved `meta.name` traversal: a bundle
+/// whose `agent.yaml` declared `name: "../victim-dir"` made
+/// `install_from_dir` run `remove_dir_all` + a recursive copy on a
+/// path OUTSIDE the agent-bundles dir — arbitrary delete and write in
+/// the operator's home, on the local install path that skips cosign
+/// verification. Names are therefore allowlisted at every join
+/// boundary: a single path component from `[A-Za-z0-9._-]`, non-empty,
+/// no separators, no absolute path, not a dot component.
+pub fn validate_component_name(name: &str) -> anyhow::Result<()> {
+    if name.is_empty() || name.chars().all(|c| c == '.') {
+        anyhow::bail!("name must be a non-empty path component (got {name:?})");
+    }
+    if name.contains('/') || name.contains('\\') {
+        anyhow::bail!("name {name:?} must not contain path separators");
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        anyhow::bail!("name {name:?} may only contain ASCII letters, digits, '.', '-' and '_'");
+    }
+    Ok(())
+}
+
 /// Load an agent bundle from a directory.
 pub fn load_bundle(dir: &Path) -> anyhow::Result<AgentBundle> {
     let agent_yaml = dir.join("agent.yaml");
@@ -162,6 +189,10 @@ pub fn load_bundle(dir: &Path) -> anyhow::Result<AgentBundle> {
     }
     let content = std::fs::read_to_string(&agent_yaml)?;
     let bundle: AgentBundle = serde_yaml::from_str(&content)?;
+    // noren #12: the bundle name is joined into filesystem paths by
+    // every consumer (install target, instance dirs, registry) —
+    // reject traversal-shaped names at the load boundary.
+    validate_component_name(&bundle.meta.name)?;
     Ok(bundle)
 }
 
@@ -200,10 +231,42 @@ pub fn list_workflows(dir: &Path) -> Vec<String> {
     names
 }
 
+/// Compute the install target for a bundle name under the bundles
+/// root, asserting containment (noren #12).
+///
+/// The name allowlist makes traversal impossible; this makes it
+/// structurally impossible: the target must sit DIRECTLY under the
+/// root, and — when it already exists (an upgrade) — its canonical
+/// form must remain under the root, so a planted symlink cannot aim
+/// the `remove_dir_all`/`copy_dir_recursive` outside.
+fn install_target(bundles_root: &Path, name: &str) -> anyhow::Result<PathBuf> {
+    validate_component_name(name)?;
+    let target = bundles_root.join(name);
+    anyhow::ensure!(
+        target.parent() == Some(bundles_root),
+        "install target escapes the bundles dir: {}",
+        target.display()
+    );
+    if target.exists() {
+        let canon_root = std::fs::canonicalize(bundles_root)
+            .map_err(|e| anyhow::anyhow!("cannot resolve the bundles dir: {e}"))?;
+        let canon_target = std::fs::canonicalize(&target)
+            .map_err(|e| anyhow::anyhow!("cannot resolve the install target: {e}"))?;
+        anyhow::ensure!(
+            canon_target.starts_with(&canon_root),
+            "install target escapes the bundles dir (symlinked?): {} -> {}",
+            target.display(),
+            canon_target.display()
+        );
+    }
+    Ok(target)
+}
+
 /// Install a bundle from a local directory to the agent data dir.
 pub fn install_from_dir(source: &Path) -> anyhow::Result<InstalledBundle> {
     let bundle = load_bundle(source)?;
-    let data_dir = agent_bundles_dir().join(&bundle.meta.name);
+    let bundles_root = agent_bundles_dir();
+    let data_dir = install_target(&bundles_root, &bundle.meta.name)?;
 
     if data_dir.exists() {
         std::fs::remove_dir_all(&data_dir)?;
@@ -490,6 +553,98 @@ preferences:
     fn load_bundle_missing_dir() {
         let result = load_bundle(Path::new("/nonexistent"));
         assert!(result.is_err());
+    }
+
+    // --- noren #12 regression rows: bundle-name path traversal ---
+
+    #[test]
+    fn validate_component_name_accepts_legitimate_names() {
+        for name in [
+            "my-agent",
+            "admin_assistant",
+            "agent.v2",
+            "CodeReviewer",
+            "a",
+            "v1.0.0-rc.1",
+        ] {
+            validate_component_name(name)
+                .unwrap_or_else(|e| panic!("{name:?} is a legitimate name: {e}"));
+        }
+    }
+
+    #[test]
+    fn validate_component_name_rejects_traversal() {
+        // The pentest's live attack shapes plus the general class.
+        for name in [
+            "../victim-dir",        // the repro's meta.name
+            "../../../victim-deep", // the repro's data-dir escape
+            "..",
+            ".",
+            "...",
+            "",           // empty
+            "/abs",       // absolute
+            "a/b",        // separator
+            "..\\victim", // windows separator
+            "a\u{0}b",    // NUL
+            "café",       // non-ASCII
+            "a b",        // space
+        ] {
+            assert!(
+                validate_component_name(name).is_err(),
+                "{name:?} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn load_bundle_rejects_traversal_named_bundle() {
+        // The pentest's repro: a bundle declaring `name: "../victim"`
+        // must be rejected at the load boundary — the name is joined
+        // into delete/copy paths by every consumer.
+        let tmp = tempfile::tempdir().unwrap();
+        let bundle_dir = tmp.path().join("malicious-bundle");
+        std::fs::create_dir_all(&bundle_dir).unwrap();
+        std::fs::write(
+            bundle_dir.join("agent.yaml"),
+            "meta:\n  name: \"../victim-dir\"\n  version: '1.0.0'\n",
+        )
+        .unwrap();
+        let result = load_bundle(&bundle_dir);
+        assert!(
+            result.is_err(),
+            "traversal-named bundle must be rejected at load"
+        );
+    }
+
+    #[test]
+    fn install_target_rejects_traversal_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("agent-bundles");
+        std::fs::create_dir_all(&root).unwrap();
+        for name in ["../victim", "..", "", "a/b", "/abs"] {
+            assert!(
+                install_target(&root, name).is_err(),
+                "{name:?} must not be a valid install target"
+            );
+        }
+        install_target(&root, "my-agent").unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_target_rejects_symlink_escape() {
+        // A pre-existing bundle dir that is a symlink pointing
+        // outside the root must not become a remove/copy target.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("agent-bundles");
+        std::fs::create_dir_all(&root).unwrap();
+        let victim = tmp.path().join("victim");
+        std::fs::create_dir(&victim).unwrap();
+        std::os::unix::fs::symlink(&victim, root.join("linked-bundle")).unwrap();
+        assert!(
+            install_target(&root, "linked-bundle").is_err(),
+            "a symlinked install target must fail the containment check"
+        );
     }
 
     #[test]
