@@ -233,12 +233,17 @@ impl IdJagAuthenticator {
         let cache = self.cached_keys.read().unwrap_or_else(|e| e.into_inner());
         let keys = cache.get(&claims.iss).ok_or(AuthError::InvalidToken)?;
 
-        let key = match &header.kid {
-            Some(kid) => keys.iter().find(|k| k.kid == *kid),
-            // If no kid in header, try the first key for this provider
-            None => keys.first(),
-        }
-        .ok_or(AuthError::InvalidToken)?;
+        // noren #16 item 8 (the S7 pentest): the kid is REQUIRED — a
+        // JWT with no kid header used to fall back to the provider's
+        // FIRST cached key, verifying against a key the attacker
+        // chose by omission (with several keys registered, any key
+        // would do; the pentest's shape: a token that names no key
+        // must name no key). Fail closed: no kid, no verification.
+        let kid = header.kid.as_deref().ok_or(AuthError::InvalidToken)?;
+        let key = keys
+            .iter()
+            .find(|k| k.kid == kid)
+            .ok_or(AuthError::InvalidToken)?;
 
         // Verify signature — only EdDSA (Ed25519) supported
         if header.alg != "EdDSA" || key.algorithm != "EdDSA" {
@@ -456,6 +461,42 @@ mod tests {
         let identity = auth.verify_assertion(&token).unwrap();
         assert_eq!(identity.name, "test-provider:agent-1");
         assert_eq!(identity.permissions, "agent-default");
+    }
+
+    #[test]
+    fn idjag_jwt_without_kid_rejected_no_first_key_fallback() {
+        // noren #16 item 8 (the S7 pentest): a JWT with no kid header
+        // used to fall back to the provider's FIRST cached key — a
+        // token that names no key verified against whichever key
+        // happened to be first. Fail closed: no kid, no verification,
+        // even when the signature is genuinely valid for a
+        // registered key.
+        let signer = Ed25519Signer::generate();
+        let auth = IdJagAuthenticator::new(test_config());
+        auth.register_keys(
+            "https://test.provider",
+            vec![JwkKey {
+                kid: "test-key".to_string(),
+                algorithm: "EdDSA".to_string(),
+                public_key_bytes: signer.public_key_bytes(),
+            }],
+        );
+
+        // No kid in the header — the signature below is VALID for the
+        // registered key, which is exactly why the fallback was
+        // reachable.
+        let header = r#"{"alg":"EdDSA"}"#;
+        let claims = format!(
+            r#"{{"iss":"https://test.provider","sub":"agent-1","aud":"noren","exp":{}}}"#,
+            future_exp()
+        );
+        let token = build_test_jwt(header, &claims, &signer);
+
+        let result = auth.verify_assertion(&token);
+        assert!(
+            result.is_err(),
+            "a JWT without a kid must fail closed, not fall back to the first cached key"
+        );
     }
 
     #[test]

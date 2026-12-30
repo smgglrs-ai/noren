@@ -156,6 +156,12 @@ impl WimseAuthenticator {
 
         let key = DecodingKey::from_jwk(jwk).map_err(|_| AuthError::InvalidToken)?;
 
+        // noren #16 item 8 (the S7 pentest): the algorithm must come
+        // from the JWK — trusted key metadata — never from the
+        // untrusted JWT header (the header's alg is attacker-chosen:
+        // a token could declare whatever algorithm its signature
+        // happens to verify under). A JWK without key_algorithm
+        // fails closed.
         let alg = jwk
             .common
             .key_algorithm
@@ -168,7 +174,7 @@ impl WimseAuthenticator {
                 jwk::KeyAlgorithm::EdDSA => Some(Algorithm::EdDSA),
                 _ => None,
             })
-            .unwrap_or(header.alg);
+            .ok_or(AuthError::InvalidToken)?;
 
         let mut validation = Validation::new(alg);
         validation.validate_exp = true;
@@ -214,6 +220,24 @@ impl WimseAuthenticator {
         }
 
         Ok(jwks)
+    }
+
+    /// Test seam (noren #16 item 8): seed the JWKS cache directly so
+    /// the verification path is exercisable without a live JWKS
+    /// endpoint — the cache entry behaves exactly like a fresh fetch
+    /// (300s window).
+    #[cfg(test)]
+    pub(crate) fn seed_jwks_for_test(&self, jwks_uri: &str, keys: jwk::JwkSet) {
+        self.jwks_caches
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                jwks_uri.to_string(),
+                JwksCache {
+                    keys,
+                    fetched_at: Instant::now(),
+                },
+            );
     }
 }
 
@@ -436,5 +460,108 @@ mod tests {
 
         let json = serde_json::to_string(&owner).unwrap();
         assert!(!json.contains("org"));
+    }
+
+    // --- noren #16 item 8 (the S7 pentest): the alg fallback seam ---
+
+    fn test_wimse_provider() -> WimseProviderConfig {
+        WimseProviderConfig {
+            name: "test-wimse".to_string(),
+            issuer: "https://wimse.provider".to_string(),
+            jwks_uri: "https://wimse.provider/.well-known/jwks.json".to_string(),
+            audience: "noren".to_string(),
+            default_permissions: "restricted".to_string(),
+        }
+    }
+
+    fn future_exp() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 3600
+    }
+
+    /// Build an Ed25519 OKP JWK JSON body (optionally carrying the
+    /// `alg` parameter — its absence is the fallback arm) plus the
+    /// signer for the token side.
+    fn ed25519_jwk_json(
+        kid: &str,
+        with_alg: bool,
+    ) -> (serde_json::Value, crate::identity::Ed25519Signer) {
+        let signer = crate::identity::Ed25519Signer::generate();
+        use base64::Engine;
+        let x = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signer.public_key_bytes());
+        let mut jwk = serde_json::json!({
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": x,
+            "kid": kid,
+        });
+        if with_alg {
+            jwk["alg"] = serde_json::json!("EdDSA");
+        }
+        (jwk, signer)
+    }
+
+    fn build_compact_jwt(
+        header_json: &str,
+        claims_json: &str,
+        signer: &crate::identity::Ed25519Signer,
+    ) -> String {
+        use crate::identity::CapSigner as _;
+        use base64::Engine;
+        let engine = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+        let header_b64 = engine.encode(header_json.as_bytes());
+        let claims_b64 = engine.encode(claims_json.as_bytes());
+        let signing_input = format!("{header_b64}.{claims_b64}");
+        let sig_b64 = engine.encode(signer.sign(signing_input.as_bytes()));
+        format!("{signing_input}.{sig_b64}")
+    }
+
+    fn verify_with_jwk(with_alg: bool) -> Result<WimseClaims, AuthError> {
+        let (jwk_json, signer) = ed25519_jwk_json("k-1", with_alg);
+        let jwks: jwk::JwkSet =
+            serde_json::from_value(serde_json::json!({"keys": [jwk_json]})).unwrap();
+        let config = WimseAuthConfig {
+            enabled: true,
+            trusted_providers: vec![test_wimse_provider()],
+            accept_spiffe_svid: true,
+        };
+        let auth = WimseAuthenticator::new(config);
+        auth.seed_jwks_for_test(&test_wimse_provider().jwks_uri, jwks);
+
+        let claims = format!(
+            "{{\"iss\":\"https://wimse.provider\",\"sub\":\"spiffe://example.org/agent/analyst\",\
+             \"aud\":\"noren\",\"exp\":{}}}",
+            future_exp()
+        );
+        // The header ALWAYS declares EdDSA — the arm under test is
+        // whether the JWK's own metadata is required.
+        let token = build_compact_jwt(r#"{"alg":"EdDSA","kid":"k-1"}"#, &claims, &signer);
+        auth.verify_jwt(&token, &test_wimse_provider())
+    }
+
+    #[test]
+    fn wimse_jwk_without_alg_rejected_not_header_fallback() {
+        // noren #16 item 8 (the S7 pentest): when the JWK lacked
+        // `alg`, verification used to fall back to the UNTRUSTED JWT
+        // header's alg — attacker-chosen. Fail closed: the JWK must
+        // carry its algorithm; a signature valid under the declared
+        // header alg is NOT enough.
+        let result = verify_with_jwk(false);
+        assert!(
+            result.is_err(),
+            "a JWK without key_algorithm must fail closed, not borrow the header's alg"
+        );
+    }
+
+    #[test]
+    fn wimse_jwk_with_alg_verifies() {
+        // The control: the same token against a JWK that CARRIES
+        // alg: EdDSA verifies — the requirement is the JWK-carried
+        // algorithm, not a blanket rejection.
+        let claims = verify_with_jwk(true).unwrap();
+        assert_eq!(claims.sub, "spiffe://example.org/agent/analyst");
     }
 }
