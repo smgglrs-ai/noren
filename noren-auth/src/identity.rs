@@ -256,12 +256,20 @@ pub fn load_or_create_file_identity(path: &Path) -> Result<Ed25519Signer, Identi
 #[cfg(feature = "desktop")]
 /// Load identity seed from OS keyring, or generate and store if absent.
 ///
-/// The navra→noren keyring migration (read-old, copy-forward): the
-/// canonical service name is `noren`; a standing root identity stored
-/// under the legacy `navra` service (the pre-rename name) is read and
-/// copied forward to `noren` on the first boot after the upgrade, so
-/// existing deployments keep their identity. The legacy entry is
-/// never deleted.
+/// The navra→noren keyring migration (read-old, copy-forward,
+/// delete-old): the canonical service name is `noren`; a standing
+/// root identity stored under the legacy `navra` service (the
+/// pre-rename name) is read and copied forward to `noren` on the
+/// first boot after the upgrade, so existing deployments keep their
+/// identity — and the legacy entry is then DELETED (noren #16 item
+/// 5, the S7 pentest): both entries held the SAME seed, and the
+/// doubled read surface meant any process that could read either
+/// service name got the root seed. The deletion is best-effort — a
+/// failure warns loudly but does not fail the boot (the seed lives
+/// on under `noren`). Rollback note: a rollback to navra finds no
+/// legacy entry and generates a FRESH identity; the operator who
+/// needs the old identity back re-copies it from `noren` (the seed
+/// survives there).
 pub fn load_or_create_keyring_identity() -> Result<Ed25519Signer, IdentityError> {
     fn seed_signer(seed_bytes: Vec<u8>) -> Result<Ed25519Signer, IdentityError> {
         if seed_bytes.len() != 32 {
@@ -292,6 +300,21 @@ pub fn load_or_create_keyring_identity() -> Result<Ed25519Signer, IdentityError>
             {
                 // Copy forward so noren is canonical from now on.
                 entry.set_secret(&signer.seed())?;
+                // Delete-old (noren #16 item 5): the doubled read
+                // surface closes here — the legacy entry must not
+                // keep serving the same root seed to any process that
+                // knows the old name. Best-effort: a deletion failure
+                // warns loudly (the residual risk is a second
+                // readable copy of the seed) but does not fail the
+                // boot — the identity itself is already canonical.
+                if let Err(e) = legacy.delete_credential() {
+                    tracing::warn!(
+                        error = %e,
+                        "post-migration deletion of the legacy `navra` keyring entry \
+                         failed: the root seed remains readable under BOTH the `noren` \
+                         and `navra` service names until the legacy entry is removed"
+                    );
+                }
                 return Ok(signer);
             }
             // Fresh deployment: generate and store under noren.
