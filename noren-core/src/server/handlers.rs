@@ -70,6 +70,36 @@ enum AclPathResolution {
 /// ELOOP limit) so a symlink cycle cannot spin the resolver.
 const ACL_SYMLINK_LIMIT: usize = 40;
 
+/// Candidate path-argument keys for a tool call, with their
+/// provenance (noren #11).
+///
+/// `schema_declared` is true when the keys came from the tool's
+/// declared input schema — the authority for which arguments are
+/// path-shaped — and false for the legacy heuristic fallback used
+/// when no schema declares any. Extraction strictness depends on it:
+/// a schema-declared path argument that cannot be extracted fails
+/// closed, a fallback-guessed one is merely skipped.
+#[derive(Debug)]
+pub(crate) struct PathArgumentKeys {
+    pub(crate) keys: Vec<String>,
+    pub(crate) schema_declared: bool,
+}
+
+/// The path-shaped arguments extracted from a tool call (noren #11).
+#[derive(Debug)]
+pub(crate) enum ExtractedPathArgs {
+    /// The call carries no path-shaped argument values.
+    Absent,
+    /// Every extractable path value — one per string argument and one
+    /// per string element of array arguments.
+    Paths(Vec<String>),
+    /// A schema-declared path-shaped argument is present but its
+    /// value is neither a string nor an array of strings: the gateway
+    /// cannot check what the upstream will do with it, so the call
+    /// fails closed.
+    Unextractable { key: String },
+}
+
 /// Canonicalize a path for ACL evaluation, following symlinks.
 ///
 /// When the full path does not exist (a write creating a new file, or
@@ -1067,15 +1097,15 @@ impl McpServer {
         // tool call and validate against the agent's allow/deny patterns.
         // This ensures upstream MCP tools respect noren's path ACLs.
         //
-        // Path argument keys are derived from the tool's input schema
-        // (string properties whose name suggests a filesystem path);
-        // the legacy `path`/`file_path`/`repo_path` triple plus common
+        // EVERY path-shaped argument is checked — deny-wins across the
+        // set (noren #11): a denied path anywhere in the call (the
+        // unchecked side of a copy, any member of a `paths` array)
+        // denies the whole call. Path argument keys are derived from
+        // the tool's input schema (string AND array-of-string
+        // properties whose name suggests a filesystem path); the
+        // legacy `path`/`file_path`/`repo_path` triple plus common
         // variants is the fallback when no schema declares any.
-        let path_keys = self.path_argument_keys(&params.name);
-        let path_str = path_keys
-            .iter()
-            .find_map(|key| arguments.get(key.as_str()))
-            .and_then(|v| v.as_str());
+        let path_args = self.extract_path_args(&params.name, &arguments);
         // Unknown permission set with ACLs configured elsewhere:
         // default-deny via a deny-all ACL (empty allow list).
         // Capability-token agents are governed by their token.
@@ -1089,42 +1119,19 @@ impl McpServer {
         let unknown_acl_fallback = !self.path_acls.is_empty()
             && ctx.agent.capabilities.is_none()
             && !self.path_acls.contains_key(&ctx.agent.permissions);
-        if let Some(path_str) = path_str
-            && let Some(acl) = if unknown_acl_fallback {
-                Some(&deny_all_acl)
-            } else {
-                self.path_acls.get(&ctx.agent.permissions)
-            }
-        {
-            let path = std::path::Path::new(path_str);
-            // Classification: operator/heuristic classification in
-            // `tool_operations` wins over upstream-controlled
-            // annotations (a lying `readOnlyHint` must not downgrade
-            // a write to a read for ACL purposes). Fall back to the
-            // annotation-aware heuristic only when unclassified.
-            let annotations = self
-                .tools
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(params.name.as_ref())
-                .and_then(|t| t.definition.annotations.clone());
-            let is_write = self.classify_tool_write(&params.name, annotations.as_ref());
-            // Canonicalize (symlink-following) so ACL patterns match
-            // the real target: every symlink component that exists is
-            // resolved, so a link inside an allowed tree pointing
-            // outside is checked at its real location. Paths that do
-            // not fully exist yet (a write creating a new file, or an
-            // upstream tool's virtual path) resolve via their deepest
-            // existing ancestor. A path that traverses a DANGLING
-            // symlink (link exists, target missing) is denied for
-            // write tools outright — the write would create the file
-            // at the link's target, outside what the lexical name
-            // was checked against. Read tools fall back to checking
-            // the resolved target (the read itself will fail on the
-            // missing file, so no information leaks either way).
-            let checked_path: std::path::PathBuf = match resolve_for_acl(path) {
-                AclPathResolution::Resolved(p) => p,
-                AclPathResolution::DanglingSymlink(resolved) if is_write => {
+        let acl = if unknown_acl_fallback {
+            Some(&deny_all_acl)
+        } else {
+            self.path_acls.get(&ctx.agent.permissions)
+        };
+        if let Some(acl) = acl {
+            match &path_args {
+                ExtractedPathArgs::Absent => {}
+                ExtractedPathArgs::Unextractable { key } => {
+                    // Fail closed (noren #11): a schema-declared
+                    // path-shaped argument the gateway cannot extract
+                    // is a path the deny-wins law cannot see — deny
+                    // rather than let the upstream interpret it.
                     self.process_table.record_denied(
                         &ctx.agent.name,
                         &ctx.agent.permissions,
@@ -1137,68 +1144,35 @@ impl McpServer {
                         .fetch_add(1, Ordering::Relaxed);
                     tracing::info!(
                         tool = %params.name,
-                        path = %path_str,
-                        resolved = %resolved.display(),
-                        "Path ACL denied: write through a dangling symlink (default-deny)"
+                        argument = %key,
+                        "Path ACL denied: unextractable path argument (default-deny)"
                     );
                     return CallToolResult::error_msg(format!(
-                        "Access denied: path '{}' traverses a dangling symlink — \
-                         writes through dangling symlinks are not permitted",
-                        path_str
+                        "Access denied: path argument '{key}' is neither a string nor an \
+                         array of strings — the gateway cannot check it, so the call is denied"
                     ))
                     .into();
                 }
-                AclPathResolution::DanglingSymlink(resolved) => resolved,
-                AclPathResolution::Unresolvable if is_write => {
-                    self.process_table.record_denied(
-                        &ctx.agent.name,
-                        &ctx.agent.permissions,
-                        agent_did,
-                        agent_ring,
-                    );
-                    self.metrics
+                ExtractedPathArgs::Paths(paths) => {
+                    // Classification: operator/heuristic classification in
+                    // `tool_operations` wins over upstream-controlled
+                    // annotations (a lying `readOnlyHint` must not downgrade
+                    // a write to a read for ACL purposes). Fall back to the
+                    // annotation-aware heuristic only when unclassified.
+                    let annotations = self
                         .tools
-                        .calls_denied
-                        .fetch_add(1, Ordering::Relaxed);
-                    tracing::info!(
-                        tool = %params.name,
-                        path = %path_str,
-                        "Path ACL denied: write path cannot be resolved (default-deny)"
-                    );
-                    return CallToolResult::error_msg(format!(
-                        "Access denied: path '{}' cannot be resolved for write access",
-                        path_str
-                    ))
-                    .into();
-                }
-                AclPathResolution::Unresolvable => path.to_path_buf(),
-            };
-            let tool_op = if is_write { "write" } else { "read" };
-            match noren_auth::permissions::PermissionEngine::check_acl(acl, tool_op, &checked_path)
-            {
-                noren_auth::permissions::PermissionResult::Allowed => {}
-                result => {
-                    self.process_table.record_denied(
-                        &ctx.agent.name,
-                        &ctx.agent.permissions,
-                        agent_did,
-                        agent_ring,
-                    );
-                    self.metrics
-                        .tools
-                        .calls_denied
-                        .fetch_add(1, Ordering::Relaxed);
-                    tracing::info!(
-                        tool = %params.name,
-                        path = %path_str,
-                        result = ?result,
-                        "Path ACL denied at gateway"
-                    );
-                    return CallToolResult::error_msg(format!(
-                        "Access denied: path '{}' blocked by ACL policy",
-                        path_str
-                    ))
-                    .into();
+                        .read()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get(params.name.as_ref())
+                        .and_then(|t| t.definition.annotations.clone());
+                    let is_write = self.classify_tool_write(&params.name, annotations.as_ref());
+                    for path_str in paths {
+                        if let Some(denied) =
+                            self.check_path_acl(acl, path_str, is_write, &params.name, &ctx)
+                        {
+                            return denied;
+                        }
+                    }
                 }
             }
         }
@@ -3009,13 +2983,15 @@ impl McpServer {
 
     /// Candidate argument keys that carry filesystem paths for a tool.
     ///
-    /// Derived from the tool's input schema — string properties whose
-    /// name suggests a filesystem path — so gateway path-ACL checks
-    /// cover tools that name the parameter anything (not just the
-    /// legacy `path`/`file_path`/`repo_path` triple). Falls back to
-    /// that triple plus common variants when the tool declares no
+    /// Derived from the tool's input schema — string AND
+    /// array-of-string properties whose name suggests a filesystem
+    /// path (noren #11: `read_multiple_files` carries its paths as an
+    /// array, invisible to a string-only walk) — so gateway path-ACL
+    /// checks cover tools that name the parameter anything (not just
+    /// the legacy `path`/`file_path`/`repo_path` triple). Falls back
+    /// to that triple plus common variants when the tool declares no
     /// usable schema.
-    pub(crate) fn path_argument_keys(&self, tool_name: &str) -> Vec<String> {
+    pub(crate) fn path_argument_keys(&self, tool_name: &str) -> PathArgumentKeys {
         // `url`/`uri` are deliberately NOT in this list: they are not
         // filesystem paths, and routing them through the path ACL
         // would let a path-pattern allowlist accidentally authorize
@@ -3037,7 +3013,10 @@ impl McpServer {
             "source",
             "cwd",
         ];
-        let fallback = || FALLBACK.iter().map(|s| s.to_string()).collect();
+        let fallback = || PathArgumentKeys {
+            keys: FALLBACK.iter().map(|s| s.to_string()).collect(),
+            schema_declared: false,
+        };
         let tools = self.tools.read().unwrap_or_else(|e| e.into_inner());
         let Some(tool) = tools.get(tool_name) else {
             return fallback();
@@ -3053,22 +3032,205 @@ impl McpServer {
         let mut keys: Vec<String> = props
             .iter()
             .filter(|(name, spec)| {
-                let is_string = spec
-                    .get("type")
-                    .and_then(|t| t.as_str())
-                    .is_some_and(|t| t == "string");
+                let prop_type = spec.get("type").and_then(|t| t.as_str());
+                let is_string = prop_type.is_some_and(|t| t == "string");
+                let is_string_array = prop_type.is_some_and(|t| t == "array")
+                    && spec
+                        .get("items")
+                        .and_then(|i| i.get("type"))
+                        .and_then(|t| t.as_str())
+                        .is_some_and(|t| t == "string");
                 let n = name.to_lowercase();
-                is_string && (n.contains("path") || FALLBACK.contains(&n.as_str()))
+                (is_string || is_string_array)
+                    && (n.contains("path") || FALLBACK.contains(&n.as_str()))
             })
             .map(|(name, _)| name.clone())
             .collect();
         if keys.is_empty() {
             return fallback();
         }
-        // Prefer the legacy keys first so behavior is stable for
-        // tools that declare several path-like parameters.
+        // Prefer the legacy keys first so the denied-path reporting
+        // order stays stable for tools that declare several path-like
+        // parameters. Every key is checked (noren #11).
         keys.sort_by_key(|k| FALLBACK.iter().position(|f| f == k).unwrap_or(usize::MAX));
-        keys
+        PathArgumentKeys {
+            keys,
+            schema_declared: true,
+        }
+    }
+
+    /// Extract every filesystem-path argument value from a tool call
+    /// (noren #11).
+    ///
+    /// Complements [`Self::path_argument_keys`]: walks the call's
+    /// arguments and collects every path value the candidate keys
+    /// carry — each string argument, and each element of an
+    /// array-of-strings argument — so the deny-wins check can run
+    /// across the whole set instead of whichever path happened to sit
+    /// under the first matching key.
+    ///
+    /// Fail-closed: when the tool's schema declares a path-shaped
+    /// argument, a value that is neither a string nor an array of
+    /// strings is [`ExtractedPathArgs::Unextractable`] — the gateway
+    /// cannot check a path it cannot extract. Under the legacy
+    /// fallback keys (no schema) a non-string value is merely skipped,
+    /// matching the pre-fix heuristic that never claimed schema
+    /// knowledge; string elements of arrays are checked either way.
+    pub(crate) fn extract_path_args(
+        &self,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> ExtractedPathArgs {
+        let PathArgumentKeys {
+            keys,
+            schema_declared,
+        } = self.path_argument_keys(tool_name);
+        let mut paths: Vec<String> = Vec::new();
+        for key in keys {
+            let Some(value) = arguments.get(key.as_str()) else {
+                continue;
+            };
+            match value {
+                serde_json::Value::Null => continue,
+                serde_json::Value::String(s) => paths.push(s.clone()),
+                serde_json::Value::Array(items) => {
+                    for item in items {
+                        match item {
+                            serde_json::Value::String(s) => paths.push(s.clone()),
+                            _ if schema_declared => {
+                                return ExtractedPathArgs::Unextractable { key };
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ if schema_declared => {
+                    return ExtractedPathArgs::Unextractable { key };
+                }
+                _ => {}
+            }
+        }
+        if paths.is_empty() {
+            ExtractedPathArgs::Absent
+        } else {
+            ExtractedPathArgs::Paths(paths)
+        }
+    }
+
+    /// ACL-check one extracted path argument (noren #11).
+    ///
+    /// Returns `None` when the path is allowed — the caller goes on
+    /// to the next extracted path, deny-wins across the set — and
+    /// `Some(response)` when the call must be denied with this path
+    /// named.
+    ///
+    /// Canonicalize (symlink-following) so ACL patterns match the
+    /// real target: every symlink component that exists is resolved,
+    /// so a link inside an allowed tree pointing outside is checked
+    /// at its real location. Paths that do not fully exist yet (a
+    /// write creating a new file, or an upstream tool's virtual path)
+    /// resolve via their deepest existing ancestor. A path that
+    /// traverses a DANGLING symlink (link exists, target missing) is
+    /// denied for write tools outright — the write would create the
+    /// file at the link's target, outside what the lexical name was
+    /// checked against. Read tools fall back to checking the resolved
+    /// target (the read itself will fail on the missing file, so no
+    /// information leaks either way).
+    fn check_path_acl(
+        &self,
+        acl: &noren_auth::permissions::PathAcl,
+        path_str: &str,
+        is_write: bool,
+        tool_name: &str,
+        ctx: &CallContext,
+    ) -> Option<CallToolResponse> {
+        let agent_ring = ctx.agent.capabilities.as_ref().map(|c| c.ring);
+        let agent_did = ctx.agent.did.as_deref();
+        let path = std::path::Path::new(path_str);
+        let checked_path: std::path::PathBuf = match resolve_for_acl(path) {
+            AclPathResolution::Resolved(p) => p,
+            AclPathResolution::DanglingSymlink(resolved) if is_write => {
+                self.process_table.record_denied(
+                    &ctx.agent.name,
+                    &ctx.agent.permissions,
+                    agent_did,
+                    agent_ring,
+                );
+                self.metrics
+                    .tools
+                    .calls_denied
+                    .fetch_add(1, Ordering::Relaxed);
+                tracing::info!(
+                    tool = %tool_name,
+                    path = %path_str,
+                    resolved = %resolved.display(),
+                    "Path ACL denied: write through a dangling symlink (default-deny)"
+                );
+                return Some(
+                    CallToolResult::error_msg(format!(
+                        "Access denied: path '{}' traverses a dangling symlink — \
+                         writes through dangling symlinks are not permitted",
+                        path_str
+                    ))
+                    .into(),
+                );
+            }
+            AclPathResolution::DanglingSymlink(resolved) => resolved,
+            AclPathResolution::Unresolvable if is_write => {
+                self.process_table.record_denied(
+                    &ctx.agent.name,
+                    &ctx.agent.permissions,
+                    agent_did,
+                    agent_ring,
+                );
+                self.metrics
+                    .tools
+                    .calls_denied
+                    .fetch_add(1, Ordering::Relaxed);
+                tracing::info!(
+                    tool = %tool_name,
+                    path = %path_str,
+                    "Path ACL denied: write path cannot be resolved (default-deny)"
+                );
+                return Some(
+                    CallToolResult::error_msg(format!(
+                        "Access denied: path '{}' cannot be resolved for write access",
+                        path_str
+                    ))
+                    .into(),
+                );
+            }
+            AclPathResolution::Unresolvable => path.to_path_buf(),
+        };
+        let tool_op = if is_write { "write" } else { "read" };
+        match noren_auth::permissions::PermissionEngine::check_acl(acl, tool_op, &checked_path) {
+            noren_auth::permissions::PermissionResult::Allowed => None,
+            result => {
+                self.process_table.record_denied(
+                    &ctx.agent.name,
+                    &ctx.agent.permissions,
+                    agent_did,
+                    agent_ring,
+                );
+                self.metrics
+                    .tools
+                    .calls_denied
+                    .fetch_add(1, Ordering::Relaxed);
+                tracing::info!(
+                    tool = %tool_name,
+                    path = %path_str,
+                    result = ?result,
+                    "Path ACL denied at gateway"
+                );
+                Some(
+                    CallToolResult::error_msg(format!(
+                        "Access denied: path '{}' blocked by ACL policy",
+                        path_str
+                    ))
+                    .into(),
+                )
+            }
+        }
     }
 
     /// Take the upstream refresh watchers registered on the builder.

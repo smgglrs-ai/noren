@@ -3275,6 +3275,17 @@ fn args_1(key: &str, value: serde_json::Value) -> serde_json::Map<String, serde_
     m
 }
 
+fn args_2(
+    k1: &str,
+    v1: serde_json::Value,
+    k2: &str,
+    v2: serde_json::Value,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut m = args_1(k1, v1);
+    m.insert(k2.to_string(), v2);
+    m
+}
+
 // --- Default-deny gate tests (unknown permission sets fail closed) ---
 
 fn echo_server_agent_perms(perms: &str) -> crate::auth::CallContext {
@@ -3888,6 +3899,379 @@ async fn path_acl_mislabeled_read_only_hint_classified_write_via_tool_operations
     assert!(
         text.text.contains("blocked by ACL policy"),
         "operator-classified write must not be downgraded by a lying readOnlyHint, got: {}",
+        text.text
+    );
+}
+
+// --- Path ACL multi-path/array arguments (noren #11 regression rows) ---
+//
+// The S7 pentest (konro #1) proved the gateway's path ACL checked
+// only the FIRST path-like STRING argument: `read_multiple_files`
+// (array `paths`) was never checked at all, and `copy_file` checked
+// only its destination — a deny-globbed file could be read through
+// the array or exfiltrated through a copy's source. These rows
+// replay the live attack cases.
+
+/// A tool whose schema declares an array-of-strings path argument
+/// (the `read_multiple_files` shape from the pentest's repro).
+fn paths_array_tool_def() -> ToolDefinition {
+    let mut props = HashMap::new();
+    props.insert(
+        "paths".to_string(),
+        serde_json::json!({
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Paths to read"
+        }),
+    );
+    let mut def = ToolDefinition::new(
+        "echo",
+        "Reads multiple files",
+        noren_protocol::compat::tool_input_schema(Some(props), Some(vec!["paths".to_string()])),
+    );
+    // Mark read-only so the IFC write heuristic classifies the tool
+    // as a read for ACL purposes.
+    def.annotations = Some(noren_protocol::ToolAnnotations::new().read_only(true));
+    def
+}
+
+/// A tool whose schema declares two string path arguments (the
+/// `copy_file` shape from the pentest's repro).
+fn copy_paths_tool_def() -> ToolDefinition {
+    let mut props = HashMap::new();
+    props.insert(
+        "source".to_string(),
+        serde_json::json!({"type": "string", "description": "Source path"}),
+    );
+    props.insert(
+        "destination".to_string(),
+        serde_json::json!({"type": "string", "description": "Destination path"}),
+    );
+    ToolDefinition::new(
+        "echo",
+        "Copies a file",
+        noren_protocol::compat::tool_input_schema(
+            Some(props),
+            Some(vec!["source".to_string(), "destination".to_string()]),
+        ),
+    )
+}
+
+/// The pentest's vanilla ACL shape, sandboxed to a tempdir:
+/// allow everything under the sandbox, deny secret-bearing files.
+fn pentest_path_acl(sandbox: &std::path::Path, ops: &[&str]) -> noren_auth::permissions::PathAcl {
+    noren_auth::permissions::PathAcl {
+        ring: None,
+        allow: vec![format!("{}/**", sandbox.display())],
+        deny: vec!["**/.env".to_string(), "**/*.key".to_string()],
+        operations: ops.iter().map(|o| o.to_string()).collect(),
+        requires_approval: Default::default(),
+    }
+}
+
+#[tokio::test]
+async fn path_acl_denies_denied_member_of_path_array() {
+    // The pentest's live attack: {"paths": [readable.txt, .env,
+    // api.key]} returned ALL three files' contents. Deny-wins across
+    // the set: a deny-globbed member anywhere in the array denies
+    // the whole call, and the offending path is named.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(paths_array_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "paths",
+        serde_json::json!([
+            sandbox.join("readable.txt").to_str().unwrap(),
+            sandbox.join(".env").to_str().unwrap(),
+            sandbox.join("api.key").to_str().unwrap(),
+        ]),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text.contains("blocked by ACL policy"),
+        "a denied member of a path array must deny the call, got: {}",
+        text.text
+    );
+    assert!(
+        text.text.contains(".env"),
+        "the denied path must be named in the error, got: {}",
+        text.text
+    );
+}
+
+#[tokio::test]
+async fn path_acl_denies_path_array_with_only_denied_member() {
+    // The pentest also leaked the secret with the denied file ALONE
+    // in the array: {"paths": ["/workspace/.env"]}.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(paths_array_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "paths",
+        serde_json::json!([sandbox.join(".env").to_str().unwrap()]),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text.contains("blocked by ACL policy"),
+        "a path array holding only a denied file must be denied, got: {}",
+        text.text
+    );
+}
+
+#[tokio::test]
+async fn path_acl_allows_all_allowed_path_array() {
+    // Control: an array of allowed paths must pass — every member is
+    // checked, none over-denied.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(paths_array_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "paths",
+        serde_json::json!([
+            sandbox.join("a.txt").to_str().unwrap(),
+            sandbox.join("b.txt").to_str().unwrap(),
+        ]),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error != Some(true),
+        "an all-allowed path array must pass the ACL"
+    );
+}
+
+#[tokio::test]
+async fn path_acl_denies_denied_source_of_two_path_tool() {
+    // The pentest's exfiltration primitive: copy_file {source: .env,
+    // destination: allowed} copied the secret out — only the
+    // destination was checked. The SOURCE side of the deny must be
+    // enforced.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(copy_paths_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .merge_tool_operations(HashMap::from([(
+            "echo".to_string(),
+            noren_mcp::ToolOperation::Write,
+        )]))
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read", "write"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_2(
+        "source",
+        serde_json::json!(sandbox.join(".env").to_str().unwrap()),
+        "destination",
+        serde_json::json!(sandbox.join("copy_out.txt").to_str().unwrap()),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text.contains("blocked by ACL policy"),
+        "a denied copy source must deny the call, got: {}",
+        text.text
+    );
+    assert!(
+        text.text.contains(".env"),
+        "the denied source path must be named in the error, got: {}",
+        text.text
+    );
+}
+
+#[tokio::test]
+async fn path_acl_denies_denied_destination_of_two_path_tool() {
+    // The previously-checked side, pinned: a denied destination
+    // still denies.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(copy_paths_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .merge_tool_operations(HashMap::from([(
+            "echo".to_string(),
+            noren_mcp::ToolOperation::Write,
+        )]))
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read", "write"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_2(
+        "source",
+        serde_json::json!(sandbox.join("readable.txt").to_str().unwrap()),
+        "destination",
+        serde_json::json!(sandbox.join(".env").to_str().unwrap()),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text.contains("blocked by ACL policy"),
+        "a denied copy destination must deny the call, got: {}",
+        text.text
+    );
+}
+
+#[tokio::test]
+async fn path_acl_allows_two_path_tool_with_all_allowed_paths() {
+    // Control: both sides allowed → the copy proceeds.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(copy_paths_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .merge_tool_operations(HashMap::from([(
+            "echo".to_string(),
+            noren_mcp::ToolOperation::Write,
+        )]))
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read", "write"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_2(
+        "source",
+        serde_json::json!(sandbox.join("readable.txt").to_str().unwrap()),
+        "destination",
+        serde_json::json!(sandbox.join("copy_out.txt").to_str().unwrap()),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error != Some(true),
+        "a copy with both paths allowed must pass the ACL"
+    );
+}
+
+#[tokio::test]
+async fn path_acl_fails_closed_on_unextractable_path_argument() {
+    // Fix-class row (noren #11): the schema declares `path` as a
+    // string but the call carries a number — the gateway cannot
+    // check what the upstream will do with it, so the call fails
+    // closed instead of skipping the check.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(path_tool_def("path"), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params =
+        CallToolParams::new("echo").with_arguments(args_1("path", serde_json::json!(12345)));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text
+            .contains("neither a string nor an array of strings"),
+        "an unextractable schema-declared path argument must fail closed, got: {}",
+        text.text
+    );
+}
+
+#[tokio::test]
+async fn path_acl_fails_closed_on_mixed_path_array() {
+    // Fix-class row (noren #11): a schema-declared array-of-strings
+    // path argument holding a non-string element cannot be checked
+    // per element — fail closed.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("workspace");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(paths_array_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "paths",
+        serde_json::json!([sandbox.join("a.txt").to_str().unwrap(), 42]),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text
+            .contains("neither a string nor an array of strings"),
+        "a mixed path array must fail closed, got: {}",
         text.text
     );
 }
