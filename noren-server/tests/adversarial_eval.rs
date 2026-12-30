@@ -3108,6 +3108,7 @@ async fn j2_audience_binding_enforced_live() {
     // ("tokens with aud: None are accepted by any server"); on this
     // tree an unbound token is 401, a cross-server token is 401,
     // and the matching binding authenticates.
+    use noren_core::identity::CapSigner as _;
     let dir = tempfile::tempdir().unwrap();
     let data_dir = tempfile::tempdir().unwrap();
 
