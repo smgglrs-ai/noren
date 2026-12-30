@@ -215,7 +215,7 @@ noren model list
 noren model available
 ```
 
-Pulled models are cached in `~/.local/share/navra/models/`. Each
+Pulled models are cached in `~/.local/share/noren/models/`. Each
 cached model has an associated model card with vendor metadata,
 operator-defined agentic capabilities, and runtime statistics.
 
@@ -228,8 +228,8 @@ Each model is defined under `[models.<name>]`:
 ```toml
 # In-process ONNX embedding model
 [models.embed]
-model_path = "~/.local/share/navra/models/granite-embed/model.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-embed/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-embed/model.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-embed/tokenizer.json"
 task = "embedding"
 dimensions = 768
 device = "cpu"
@@ -281,7 +281,7 @@ generation:
 
 ```toml
 [models.granite-chat.speculative]
-draft_model = "~/.local/share/navra/models/granite-1b.gguf"
+draft_model = "~/.local/share/noren/models/granite-1b.gguf"
 draft_tokens = 5
 draft_min_p = 0.0
 ```
@@ -316,7 +316,7 @@ passed via `--config` or from CLI flags:
 
 ```bash
 noren model serve \
-  --config ~/.config/navra/config.toml \
+  --config ~/.config/noren/config.toml \
   --bind 127.0.0.1:9316 \
   --budget 24GB
 ```

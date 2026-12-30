@@ -19,8 +19,8 @@ Two subsystems work together:
 
 | Subsystem | Scope | Storage |
 |-----------|-------|---------|
-| **Blackbox** (`noren-core`) | Every MCP tool call at the gateway chokepoint | `~/.local/share/navra/blackbox.db` |
-| **Structured audit log** (`noren-memory`) | Per-run tracking of agent runs, tool calls, model calls, flow tasks, and findings | `~/.local/share/navra/audit.db` |
+| **Blackbox** (`noren-core`) | Every MCP tool call at the gateway chokepoint | `~/.local/share/noren/blackbox.db` |
+| **Structured audit log** (`noren-memory`) | Per-run tracking of agent runs, tool calls, model calls, flow tasks, and findings | `~/.local/share/noren/audit.db` |
 
 Both are SQLite databases in WAL mode. They survive server restarts
 and work without network access.
@@ -291,8 +291,8 @@ in several compliance frameworks:
 
 | Database | Default path | Engine |
 |----------|-------------|--------|
-| Blackbox | `~/.local/share/navra/blackbox.db` | SQLite, WAL mode |
-| Audit log | `~/.local/share/navra/audit.db` | SQLite, WAL mode |
+| Blackbox | `~/.local/share/noren/blackbox.db` | SQLite, WAL mode |
+| Audit log | `~/.local/share/noren/audit.db` | SQLite, WAL mode |
 
 Both databases use `PRAGMA busy_timeout=5000` to handle concurrent
 access from multiple server threads.

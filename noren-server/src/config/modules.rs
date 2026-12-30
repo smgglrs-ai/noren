@@ -145,6 +145,7 @@ pub struct RagModuleConfig {
     pub enabled: bool,
     /// Database path. Defaults to the same directory as docs, separate file.
     #[serde(default = "default_rag_db_path")]
+    #[schemars(default = "schema_default_rag_db_path")]
     pub db: String,
     /// Path to the ONNX cross-encoder model for reranking (optional).
     #[serde(default)]
@@ -175,6 +176,14 @@ pub(super) fn default_rag_db_path() -> String {
     noren_auth::paths::resolve_data_file("rag.db")
         .to_string_lossy()
         .into_owned()
+}
+
+/// The schema-visible default (portable tilde literal — the schema
+/// must not embed the generating user's home; the runtime default
+/// resolves the navra→noren migration instead).
+#[cfg(feature = "rag")]
+pub(super) fn schema_default_rag_db_path() -> String {
+    "~/.local/share/noren/rag.db".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -236,6 +245,7 @@ pub struct FileModuleConfig {
     pub enabled: bool,
     /// SQLite database path for the file index.
     #[serde(default = "default_db_path")]
+    #[schemars(default = "schema_default_db_path")]
     #[allow(dead_code)]
     pub db: String,
     /// Default root path for file_tree when no path argument is given.
@@ -252,6 +262,12 @@ pub(super) fn default_db_path() -> String {
     noren_auth::paths::resolve_data_file("index.db")
         .to_string_lossy()
         .into_owned()
+}
+
+/// The schema-visible default (portable tilde literal — see
+/// schema_default_rag_db_path).
+pub(super) fn schema_default_db_path() -> String {
+    "~/.local/share/noren/index.db".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

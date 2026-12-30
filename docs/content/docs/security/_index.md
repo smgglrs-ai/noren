@@ -153,7 +153,7 @@ noren audit --detail --agent my-agent
 
 ### Storage and retention
 
-The blackbox lives at `~/.local/share/navra/blackbox.db` (SQLite,
+The blackbox lives at `~/.local/share/noren/blackbox.db` (SQLite,
 WAL mode). The chain resumes seamlessly across server restarts.
 
 Retention is manual — the `expire_older_than` API deletes entries

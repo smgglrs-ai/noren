@@ -379,7 +379,7 @@ use noren_flow::{DagCheckpoint, DagExecutor};
 use std::sync::Arc;
 
 let checkpoint = Arc::new(
-    DagCheckpoint::open(Path::new("~/.local/share/navra/checkpoints.db"))?
+    DagCheckpoint::open(Path::new("~/.local/share/noren/checkpoints.db"))?
 );
 
 let executor = DagExecutor::new()

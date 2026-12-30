@@ -95,7 +95,7 @@ per-phase context budgets.
 ## Config Composition
 
 Operators can drop TOML fragments into library directories
-(`~/.config/navra/libraries/`) for config composition. Libraries
+(`~/.config/noren/libraries/`) for config composition. Libraries
 are deep-merged into the main config at startup, with the main
 config winning on key conflicts. This enables sharing curated
 security profiles across machines.

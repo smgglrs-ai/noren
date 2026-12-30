@@ -47,7 +47,7 @@ cargo run -- init
 | `--allow DIRS` | Comma-separated directory globs | ~/Code/** |
 | `--install-service` | Install systemd user service | false |
 | `--dry-run` | Print config to stdout | false |
-| `-o, --output PATH` | Config output path | ~/.config/navra/config.toml |
+| `-o, --output PATH` | Config output path | ~/.config/noren/config.toml |
 
 ## What it does
 

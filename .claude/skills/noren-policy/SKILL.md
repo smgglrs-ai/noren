@@ -14,7 +14,7 @@ configuration, or audit an existing config for weaknesses.
 ## Generate mode (default)
 
 The user describes permissions in plain language. Translate to noren
-TOML config fragments that can be added to `~/.config/navra/config.toml`.
+TOML config fragments that can be added to `~/.config/noren/config.toml`.
 
 ### Translation rules
 
@@ -141,7 +141,7 @@ Read the existing config and identify security weaknesses.
 
 ### Steps
 
-1. Read `~/.config/navra/config.toml`
+1. Read `~/.config/noren/config.toml`
 2. For each permission set, check:
 
 **Critical issues (always flag):**

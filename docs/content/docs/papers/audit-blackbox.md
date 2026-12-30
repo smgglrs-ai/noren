@@ -65,7 +65,7 @@ not informed that recording is occurring.
 
 ### 3.2 Storage: append-only SQLite
 
-Entries are stored in a SQLite database (`~/.local/share/navra/blackbox.db`).
+Entries are stored in a SQLite database (`~/.local/share/noren/blackbox.db`).
 The table uses `INSERT` for recording -- no `UPDATE` operations exist
 in the codebase. A `DELETE` path exists only for explicit retention
 expiry (see Section 4.2). The schema is a single `blackbox` table with indexes

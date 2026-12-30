@@ -32,7 +32,7 @@ my-agent/
 
 OCI bundles are pushed to container registries (Quay, GHCR, Docker Hub)
 using the OCI Referrers API. The agent manifest is attached as a
-referrer artifact with type `application/vnd.navra.agent-bundle.v1+json`.
+referrer artifact with type `application/vnd.noren.agent-bundle.v1+json`.
 
 OCI bundles use a JSON manifest format with a slightly different
 structure than directory bundles. noren handles both transparently.
@@ -157,7 +157,7 @@ Credentials are resolved from the OS keyring at runtime.
 noren agent install ./my-agent/
 ```
 
-This copies the bundle to `~/.local/share/navra/agent-bundles/my-agent/`
+This copies the bundle to `~/.local/share/noren/agent-bundles/my-agent/`
 and lists available workflows. If a bundle with the same name already
 exists, noren shows a permission diff before replacing it.
 
@@ -176,7 +176,7 @@ For OCI installs, noren:
    artifact attached to the tag via the OCI Referrers API
 3. Compares requested permissions against operator policy
 4. Generates a config snippet with token, permissions, and upstream entries
-5. Records the installed agent in `~/.local/share/navra/agents/`
+5. Records the installed agent in `~/.local/share/noren/agents/`
 
 The generated config snippet is printed to stdout. Paste it into your
 `config.toml` to activate the agent.
@@ -191,7 +191,7 @@ noren agent init admin-assistant
 noren agent init admin-assistant --name work-assistant
 ```
 
-This creates `~/.config/navra/agents/<instance>/config.toml` with:
+This creates `~/.config/noren/agents/<instance>/config.toml` with:
 
 - Bundle reference and model preferences
 - Credential entries (pointing to OS keyring labels)

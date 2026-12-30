@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Config",
-  "description": "Top-level noren configuration, loaded from `~/.config/navra/config.toml`.",
+  "description": "Top-level noren configuration, loaded from `~/.config/noren/config.toml`\n(resolving a standing `~/.config/navra` config — the navra→noren migration).",
   "type": "object",
   "properties": {
     "agents": {
@@ -26,7 +26,7 @@
       "$ref": "#/$defs/BudgetConfig",
       "default": {
         "checkpoint": false,
-        "checkpoint_db": "/home/fdupont/.local/share/navra/checkpoints.db",
+        "checkpoint_db": "~/.local/share/noren/checkpoints.db",
         "compaction_keep_recent": null,
         "compaction_trigger_ratio": null,
         "compression_policy": false,
@@ -107,6 +107,7 @@
       "$ref": "#/$defs/LibraryConfig",
       "default": {
         "library_dirs": [
+          "~/.config/noren/libraries",
           "~/.config/navra/libraries"
         ]
       }
@@ -459,7 +460,7 @@
       }
     },
     "BudgetConfig": {
-      "description": "Default resource budget for teams and flows.\n\nDefaults are generous for autonomous operation — agents get\nenough iterations, time, and depth to converge on thorough\nresults. The operator tunes down via config for cost control.\n\n```toml\n[budget]\nmax_agents = 50       # total across all teams/subflows\nmax_depth = 5         # escalation nesting depth\ntimeout_secs = 1800   # 30 minutes per flow tree\nmax_iterations = 200  # per agent ReAct iterations\nmax_parallel = 4      # concurrent agents (GPU bound)\ncheckpoint = true     # enable SQLite checkpoint for crash recovery\ncheckpoint_db = \"~/.local/share/navra/checkpoints.db\"\n```",
+      "description": "Default resource budget for teams and flows.\n\nDefaults are generous for autonomous operation — agents get\nenough iterations, time, and depth to converge on thorough\nresults. The operator tunes down via config for cost control.\n\n```toml\n[budget]\nmax_agents = 50       # total across all teams/subflows\nmax_depth = 5         # escalation nesting depth\ntimeout_secs = 1800   # 30 minutes per flow tree\nmax_iterations = 200  # per agent ReAct iterations\nmax_parallel = 4      # concurrent agents (GPU bound)\ncheckpoint = true     # enable SQLite checkpoint for crash recovery\ncheckpoint_db = \"~/.local/share/noren/checkpoints.db\"\n```",
       "type": "object",
       "properties": {
         "checkpoint": {
@@ -470,7 +471,7 @@
         "checkpoint_db": {
           "description": "Path to the checkpoint SQLite database.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/navra/checkpoints.db"
+          "default": "~/.local/share/noren/checkpoints.db"
         },
         "compaction_keep_recent": {
           "description": "Recent items kept verbatim during conversation compaction.",
@@ -736,7 +737,7 @@
         "db": {
           "description": "SQLite database path for the file index.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/navra/index.db"
+          "default": "~/.local/share/noren/index.db"
         },
         "default_root": {
           "description": "Default root path for file_tree when no path argument is given.\nOverrides the top-level `cognitive_core` setting for docs routing.",
@@ -962,9 +963,10 @@
       "type": "object",
       "properties": {
         "library_dirs": {
-          "description": "Directories to scan for `*.toml` library fragments.\nDefault: `[\"~/.config/navra/libraries\"]`.",
+          "description": "Directories to scan for `*.toml` library fragments.\nDefault: noren + legacy navra library dirs (both scanned —\nthe navra→noren migration).",
           "type": "array",
           "default": [
+            "~/.config/noren/libraries",
             "~/.config/navra/libraries"
           ],
           "items": {
@@ -974,7 +976,7 @@
       }
     },
     "ManifestConfig": {
-      "description": "Signed tool manifest configuration for an upstream.\n\nExactly one of `path` or `inline` must be set. The manifest is a\nJSON [`noren_auth::manifest::SignedManifest`] — a tool list signed\nwith the upstream's Ed25519 key. Verification pins the signing key\non first use (TOFU); a later key change rejects the upstream.\n\n```toml\n[upstream.manifest]\npath = \"manifests/github.signed.json\"\nkeystore = \"~/.local/share/navra/manifest_keys.json\"  # optional\n```",
+      "description": "Signed tool manifest configuration for an upstream.\n\nExactly one of `path` or `inline` must be set. The manifest is a\nJSON [`noren_auth::manifest::SignedManifest`] — a tool list signed\nwith the upstream's Ed25519 key. Verification pins the signing key\non first use (TOFU); a later key change rejects the upstream.\n\n```toml\n[upstream.manifest]\npath = \"manifests/github.signed.json\"\nkeystore = \"~/.local/share/noren/manifest_keys.json\"  # optional (legacy navra paths resolve)\n```",
       "type": "object",
       "properties": {
         "inline": {
@@ -986,7 +988,7 @@
           "default": null
         },
         "keystore": {
-          "description": "TOFU keystore location. Default:\n`~/.local/share/navra/manifest_keys.json`.",
+          "description": "TOFU keystore location. Default:\n`~/.local/share/noren/manifest_keys.json` (legacy `navra` resolves).",
           "type": [
             "string",
             "null"
@@ -1342,7 +1344,7 @@
           "default": null
         },
         "rag": {
-          "description": "Retrieval-augmented generation module.",
+          "description": "Retrieval-augmented generation module. Behind the default-off\n`rag` feature per the konro #1 Phase-2 posture ruling; lean builds\nignore a `[modules.rag]` section exactly as if the crate were cut.",
           "anyOf": [
             {
               "$ref": "#/$defs/RagModuleConfig"
@@ -1897,7 +1899,7 @@
         "db": {
           "description": "Database path. Defaults to the same directory as docs, separate file.",
           "type": "string",
-          "default": "/home/fdupont/.local/share/navra/rag.db"
+          "default": "~/.local/share/noren/rag.db"
         },
         "enabled": {
           "description": "Enable the RAG module. Default: true.",
@@ -2296,7 +2298,7 @@
           "default": null
         },
         "pii_model_path": {
-          "description": "Path to PII NER model directory (English).\nDefault: ~/.local/share/navra/models/pii-ner/",
+          "description": "Path to PII NER model directory (English).\nDefault: ~/.local/share/noren/models/pii-ner/ (legacy navra resolves)",
           "type": [
             "string",
             "null"
@@ -2304,7 +2306,7 @@
           "default": null
         },
         "pii_multilingual_model_path": {
-          "description": "Path to multilingual PII NER model directory.\nDefault: ~/.local/share/navra/models/pii-ner-multilingual/",
+          "description": "Path to multilingual PII NER model directory.\nDefault: ~/.local/share/noren/models/pii-ner-multilingual/ (legacy resolves)",
           "type": [
             "string",
             "null"
@@ -2324,7 +2326,7 @@
             "string",
             "null"
           ],
-          "default": "/run/user/1000/navra/navra.sock"
+          "default": "/run/user/22065/noren/noren.sock"
         },
         "tcp": {
           "description": "TCP listen address (e.g., \"127.0.0.1:9315\"). Used instead of socket when set.",
@@ -2950,7 +2952,7 @@
           }
         },
         "tool_hash_path": {
-          "description": "Override the rug-pull hash store location for this upstream.\nDefault: `~/.local/share/navra/tool_hashes.json`. Set per\nupstream to isolate hash stores between noren instances.",
+          "description": "Override the rug-pull hash store location for this upstream.\nDefault: `~/.local/share/noren/tool_hashes.json` (resolving\na standing `navra` copy — the navra→noren migration). Set per\nupstream to isolate hash stores between noren instances.",
           "type": [
             "string",
             "null"

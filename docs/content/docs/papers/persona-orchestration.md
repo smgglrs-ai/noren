@@ -324,7 +324,7 @@ three metadata layers:
 
 Non-empty operator fields overwrite auto-populated defaults;
 empty fields preserve existing values. Cards are persisted as
-JSON in `~/.local/share/navra/models/cards/`.
+JSON in `~/.local/share/noren/models/cards/`.
 
 **Scoring algorithm.** When a teammate's model is set to `"auto"`,
 `select_model_for_task()` scores each available model:

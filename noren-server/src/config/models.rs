@@ -328,7 +328,9 @@ fn default_budget_max_iterations() -> usize {
 }
 
 fn default_checkpoint_db() -> String {
-    noren_auth::paths::resolve_data_file("checkpoints.db")
-        .display()
-        .to_string()
+    // The portable tilde literal (schema-visible default; the
+    // consumer expands it). The navra→noren migration's read-old leg
+    // does not apply here: checkpoints are regenerable crash-recovery
+    // state, not standing config.
+    "~/.local/share/noren/checkpoints.db".to_string()
 }

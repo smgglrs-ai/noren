@@ -8,8 +8,8 @@ template = "docs/section.html"
 toc = true
 +++
 
-Default path: `~/.config/navra/config.json` (preferred) or
-`~/.config/navra/config.toml` (deprecated). The loader checks for
+Default path: `~/.config/noren/config.json` (preferred) or
+`~/.config/noren/config.toml` (deprecated). The loader checks for
 `config.json` first; if absent, falls back to `config.toml`. TOML
 configs emit a deprecation warning — run `noren config export` to
 convert to JSON.
@@ -18,7 +18,7 @@ convert to JSON.
 
 ```toml
 [server]
-socket = "/run/user/1000/navra/navra.sock"
+socket = "/run/user/1000/noren/noren.sock"
 tcp = "127.0.0.1:9315"
 hook_timeout_secs = 10
 mcp_version = "2026-07-28"
@@ -29,7 +29,7 @@ config_watch_debounce_ms = 50
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `socket` | string | `$XDG_RUNTIME_DIR/navra/navra.sock` | Unix socket path |
+| `socket` | string | `$XDG_RUNTIME_DIR/noren/noren.sock` | Unix socket path |
 | `tcp` | string | -- | TCP listen address (used instead of socket when set) |
 | `hook_timeout_secs` | u64 | `10` | Per-hook timeout in seconds |
 | `mcp_version` | string | `"2026-07-28"` | MCP protocol version (`2026-07-28` or `2025-03-26`) |
@@ -46,8 +46,8 @@ config_watch_debounce_ms = 50
 
 ```toml
 [server]
-pii_model_path = "~/.local/share/navra/models/pii-ner"
-pii_multilingual_model_path = "~/.local/share/navra/models/pii-ner-multilingual"
+pii_model_path = "~/.local/share/noren/models/pii-ner"
+pii_multilingual_model_path = "~/.local/share/noren/models/pii-ner-multilingual"
 ```
 
 Install PII NER models with `noren pii download` (English) or
@@ -71,7 +71,7 @@ openshell_gateway = "unix:///run/openshell/gateway.sock"
 
 ```toml
 [server.identity]
-key_path = "~/.config/navra/root.key"   # Ed25519 seed file (or OS keyring)
+key_path = "~/.config/noren/root.key"   # Ed25519 seed file (or OS keyring)
 token_ttl = 3600                         # capability token TTL in seconds
 max_delegation_depth = 3
 nonce_cache_ttl_secs = 7200
@@ -577,7 +577,7 @@ request_timeout_secs = 60
 | `tool_filter` | string[] | `[]` | Glob patterns to filter exposed tools |
 | `tool_overrides` | map | `{}` | Per-tool operation overrides: `read`, `write`, `deny` |
 | `scan_tools` | bool | `true` | Scan tool definitions for supply-chain threats (poisoning, rug pulls, schema abuse). Malicious tools are dropped, suspicious tools register with a warning. Disabling logs a startup warning |
-| `tool_hash_path` | string | `~/.local/share/navra/tool_hashes.json` | Rug-pull hash store location for this upstream |
+| `tool_hash_path` | string | `~/.local/share/noren/tool_hashes.json` | Rug-pull hash store location for this upstream |
 | `bounds` | table | defaults below | Discovery content bounds (see below) |
 | `refresh_debounce_ms` | u64 | `1000` | Minimum interval between `tools/list_changed` refreshes for this upstream |
 | `manifest` | table | -- | Signed tool manifest + TOFU keystore config (see below) |
@@ -629,14 +629,14 @@ command = ["npx", "-y", "@modelcontextprotocol/server-github"]
 
 [upstream.manifest]
 path = "manifests/github.signed.json"   # or inline = '{ ... }'
-keystore = "~/.local/share/navra/manifest_keys.json"  # optional
+keystore = "~/.local/share/noren/manifest_keys.json"  # optional
 ```
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `path` | string | -- | Path to the signed manifest JSON file |
 | `inline` | string | -- | Inline signed manifest JSON (alternative to `path`) |
-| `keystore` | string | `~/.local/share/navra/manifest_keys.json` | TOFU key pin store location |
+| `keystore` | string | `~/.local/share/noren/manifest_keys.json` | TOFU key pin store location |
 
 The manifest is a JSON document of the form
 `{"manifest": {"tools": [...], "server_name": "...", "timestamp": ...},
@@ -697,7 +697,7 @@ allowed_ips = ["10.0.0.0/8"]
 ```toml
 [modules.file]
 enabled = true
-db = "~/.local/share/navra/index.db"
+db = "~/.local/share/noren/index.db"
 default_root = "~/Code"
 watch = ["~/Code/myproject"]
 ```
@@ -714,9 +714,9 @@ enabled = true
 ```toml
 [modules.rag]
 enabled = true
-db = "~/.local/share/navra/rag.db"
-reranker_model_path = "~/.local/share/navra/models/reranker/model.onnx"
-reranker_tokenizer_path = "~/.local/share/navra/models/reranker/tokenizer.json"
+db = "~/.local/share/noren/rag.db"
+reranker_model_path = "~/.local/share/noren/models/reranker/model.onnx"
+reranker_tokenizer_path = "~/.local/share/noren/models/reranker/tokenizer.json"
 query_cache_ttl_secs = 300
 query_cache_max_entries = 1000
 ```
@@ -724,7 +724,7 @@ query_cache_max_entries = 1000
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `enabled` | bool | `true` | Enable the RAG module |
-| `db` | string | `~/.local/share/navra/rag.db` | SQLite database path |
+| `db` | string | `~/.local/share/noren/rag.db` | SQLite database path |
 | `reranker_model_path` | string | -- | ONNX cross-encoder model for reranking |
 | `reranker_tokenizer_path` | string | -- | Tokenizer for the reranker model |
 | `query_cache_ttl_secs` | u64 | `300` | Query cache TTL (0 = no caching) |
@@ -814,8 +814,8 @@ Model configuration for local and remote backends.
 
 ```toml
 [models.embed]
-model_path = "~/.local/share/navra/models/granite-embed/model.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-embed/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-embed/model.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-embed/tokenizer.json"
 task = "embedding"
 dimensions = 768
 
@@ -857,7 +857,7 @@ truncation_strategy = "head_tail"
 head_ratio = 0.7
 max_tokens_per_run = 500000
 checkpoint = true
-checkpoint_db = "~/.local/share/navra/checkpoints.db"
+checkpoint_db = "~/.local/share/noren/checkpoints.db"
 ```
 
 | Field | Type | Default | Description |
@@ -876,7 +876,7 @@ checkpoint_db = "~/.local/share/navra/checkpoints.db"
 | `compaction_trigger_ratio` | f32 | -- | Context fill ratio to trigger conversation compaction |
 | `compression_policy` | bool | `false` | Enable SelfCompact flow-driven compression at node boundaries |
 | `checkpoint` | bool | `false` | Enable SQLite checkpointing for crash recovery |
-| `checkpoint_db` | string | `~/.local/share/navra/checkpoints.db` | Checkpoint database path |
+| `checkpoint_db` | string | `~/.local/share/noren/checkpoints.db` | Checkpoint database path |
 
 ## Approval
 
@@ -1084,7 +1084,7 @@ api_key = { source = "env", var = "MY_API_KEY" }
 ## Cognitive Core
 
 ```toml
-cognitive_core = "~/.config/navra/cognitive_core"
+cognitive_core = "~/.config/noren/cognitive_core"
 ```
 
 Path to the directory containing personas, heuristics, and directives.
@@ -1092,7 +1092,7 @@ Path to the directory containing personas, heuristics, and directives.
 ## Flow Directories
 
 ```toml
-flow_dirs = ["~/.config/navra/flows", "/etc/noren/flows.d"]
+flow_dirs = ["~/.config/noren/flows", "/etc/noren/flows.d"]
 ```
 
 Directories containing flow TOML files for DAG-based multi-agent
@@ -1171,7 +1171,7 @@ Drop TOML fragments into library directories for config composition.
 
 ```toml
 [libraries]
-library_dirs = ["~/.config/navra/libraries", "/etc/noren/libraries.d"]
+library_dirs = ["~/.config/noren/libraries", "/etc/noren/libraries.d"]
 ```
 
 Library files in these directories are deep-merged into the main

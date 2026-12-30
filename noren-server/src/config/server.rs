@@ -10,7 +10,7 @@ pub struct ServerConfig {
     /// Per-hook timeout in seconds (default: 10).
     #[serde(default = "default_hook_timeout")]
     pub hook_timeout_secs: u64,
-    /// AID discovery configuration. When set, navra serves
+    /// AID discovery configuration. When set, noren serves
     /// `/.well-known/agent` for the AID fallback protocol.
     #[serde(default)]
     pub discovery: Option<DiscoveryConfig>,

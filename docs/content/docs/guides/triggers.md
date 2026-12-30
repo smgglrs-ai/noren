@@ -116,9 +116,9 @@ config file. Each entry must have a `type` field (`webhook`,
 discoverable from your `flow_dirs`.
 
 ```toml
-# ~/.config/navra/config.toml
+# ~/.config/noren/config.toml
 
-flow_dirs = ["~/.config/navra/flows"]
+flow_dirs = ["~/.config/noren/flows"]
 
 # Run a code review flow every weekday morning
 [[triggers]]
@@ -147,7 +147,7 @@ debounce_ms = 1000
 The `flow_name` field must match the name of a flow YAML file
 (without extension) in one of the directories listed in `flow_dirs`.
 For example, `flow_name = "deploy-review"` resolves to
-`~/.config/navra/flows/deploy-review.yaml`.
+`~/.config/noren/flows/deploy-review.yaml`.
 
 Flows from agent instances are also discoverable. See the
 [flow authoring guide](@/docs/guides/flows.md) for flow YAML

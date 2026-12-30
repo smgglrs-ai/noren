@@ -30,7 +30,7 @@ noren mcp serve [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `-c, --config <path>` | Path to config file (default: `~/.config/navra/config.toml`) |
+| `-c, --config <path>` | Path to config file (default: `~/.config/noren/config.toml`) |
 | `--no-tray` | Disable system tray icon |
 | `--dev-mode` | Enable anonymous access (dev only -- do not use in production) |
 
@@ -467,7 +467,7 @@ noren policy suggest [OPTIONS]
 |--------|-------------|
 | `--hours <N>` | Only include denials from the last N hours (default: 24) |
 | `--format <fmt>` | Output format: `cedar`, `toml`, or `both` (default: `cedar`) |
-| `--db <path>` | Path to blackbox database (default: `~/.local/share/navra/blackbox.db`) |
+| `--db <path>` | Path to blackbox database (default: `~/.local/share/noren/blackbox.db`) |
 | `--agent <name>` | Filter by agent name |
 | `--min-count <N>` | Minimum denial count to suggest a rule (default: 3) |
 
@@ -514,7 +514,7 @@ noren config export [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `-i, --input <path>` | Source config file (default: auto-detect) |
-| `-o, --output <path>` | Output JSON file (default: `~/.config/navra/config.json`) |
+| `-o, --output <path>` | Output JSON file (default: `~/.config/noren/config.json`) |
 
 ---
 
@@ -573,7 +573,7 @@ noren validate-cognitive [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--cognitive-core <path>` | Path to cognitive core directory (default: `~/.config/navra/cognitive_core`) |
+| `--cognitive-core <path>` | Path to cognitive core directory (default: `~/.config/noren/cognitive_core`) |
 
 ---
 

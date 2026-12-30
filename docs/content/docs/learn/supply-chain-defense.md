@@ -169,7 +169,7 @@ the tools the upstream actually serves match the signed set (an
 order-insensitive fingerprint per tool). Any drift — tampered manifest
 content, key change, or a served tool set that differs from the signed
 one — rejects the upstream entirely. Pins persist in
-`~/.local/share/navra/manifest_keys.json`, following the same
+`~/.local/share/noren/manifest_keys.json`, following the same
 data-file convention as the scanner's `tool_hashes.json`.
 
 ## Supply chain guard hook

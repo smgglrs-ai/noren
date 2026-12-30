@@ -57,7 +57,7 @@ sqlite3 "$DB" "
 Read the noren config to find the matching rule:
 
 ```bash
-cat ~/.config/navra/config.toml
+cat ~/.config/noren/config.toml
 ```
 
 Look at the agent's permission set (from `agent_perms` field).

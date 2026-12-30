@@ -41,7 +41,7 @@ noren self-harness --retry-threshold 5 --slow-tool-ms 20000
 ```
 
 The command reads the flow event log at
-`~/.local/share/navra/flow_events.db` (populated automatically when
+`~/.local/share/noren/flow_events.db` (populated automatically when
 flows execute through the gateway).
 
 ## Three-phase pipeline

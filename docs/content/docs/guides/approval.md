@@ -345,7 +345,7 @@ approve = ["write"]
 Start the server with:
 
 ```bash
-noren serve --no-tray --config ~/.config/navra/config.toml
+noren serve --no-tray --config ~/.config/noren/config.toml
 ```
 
 Approve from another terminal:

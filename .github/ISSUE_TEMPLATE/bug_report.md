@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug in navra
+about: Report a bug in noren
 labels: bug
 ---
 
@@ -24,7 +24,7 @@ A clear description of the bug.
 
 ## Environment
 
-- navra version: `navra --version`
+- noren version: `noren --version`
 - OS:
 - ONNX Runtime version:
 - Rust version: `rustc --version`

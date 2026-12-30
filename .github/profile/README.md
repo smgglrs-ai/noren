@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/smgglrs-ai/navra/main/assets/logo/logo-192.png" alt="smgglrs ai" width="96" />
+  <img src="https://raw.githubusercontent.com/smgglrs-ai/noren/main/assets/logo/logo-192.png" alt="smgglrs ai" width="96" />
 </p>
 
 <h3 align="center">smgglrs ai</h3>
@@ -16,7 +16,7 @@ gateway-enforced security — authentication, access control,
 content safety, and audit — so that AI agents can be trusted with
 real-world tools.
 
-### navra
+### noren
 
 Our flagship project. A secure MCP gateway daemon for Linux that
 sits between AI agents and local resources.
@@ -28,16 +28,16 @@ sits between AI agents and local resources.
 - 138 Kani proofs, 6 TLA+ specs, OWASP ASI 10/10
 - Multi-agent flows with IFC-gated mesh communication
 
-**[Repository](https://github.com/smgglrs-ai/navra)** ·
-**[Documentation](https://github.com/smgglrs-ai/navra/blob/main/CONFIG.md)** ·
-**[Why navra?](https://github.com/smgglrs-ai/navra/blob/main/WHY-NAVRA.md)**
+**[Repository](https://github.com/smgglrs-ai/noren)** ·
+**[Documentation](https://github.com/smgglrs-ai/noren/blob/main/CONFIG.md)** ·
+**[Why noren?](https://github.com/smgglrs-ai/noren/blob/main/WHY-NAVRA.md)**
 
 ### Research
 
 We publish peer-reviewed research on AI agent security:
 
-- [Gateway-enforced IFC for AI agents](https://github.com/smgglrs-ai/navra/blob/main/docs/papers/security-gateway.md) — 138 Kani proofs, adversarial evaluation
-- [Formal verification artifacts](https://github.com/smgglrs-ai/navra/blob/main/formal/PROOF_MAP.md) — TLA+ to Rust traceability
+- [Gateway-enforced IFC for AI agents](https://github.com/smgglrs-ai/noren/blob/main/docs/papers/security-gateway.md) — 138 Kani proofs, adversarial evaluation
+- [Formal verification artifacts](https://github.com/smgglrs-ai/noren/blob/main/formal/PROOF_MAP.md) — TLA+ to Rust traceability
 
 ---
 

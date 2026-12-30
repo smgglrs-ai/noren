@@ -114,7 +114,7 @@ When the gateway starts, it loads or generates an identity:
 
 ```rust
 let signer = load_or_create_file_identity(Path::new(
-    "~/.config/navra/identity.key"
+    "~/.config/noren/identity.key"
 ));
 ```
 
@@ -170,7 +170,7 @@ Some systems use shared secrets (like API keys) instead of signatures. The probl
 
 The security of the entire system depends on the private key staying private. noren stores it in one of two places:
 
-**File storage** (server mode): The 32-byte seed is written to `~/.config/navra/identity.key` with permissions `0o600` (owner read/write only). On startup, noren reads this file and re-derives the full key pair.
+**File storage** (server mode): The 32-byte seed is written to `~/.config/noren/identity.key` with permissions `0o600` (owner read/write only). On startup, noren reads this file and re-derives the full key pair.
 
 **OS keyring** (desktop mode): On systems with a Secret Service implementation (GNOME Keyring, KWallet), the seed is stored in the user's encrypted keyring via the `keyring` crate. This provides hardware-backed protection on systems that support it.
 

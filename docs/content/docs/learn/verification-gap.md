@@ -71,7 +71,7 @@ Covert channels are a known limitation of all IFC systems, not just noren's. The
 
 ## Key management
 
-noren uses HMAC-SHA256 for signing capability tokens. The signing key is loaded from a file (`~/.config/navra/signing.key`) or generated on first run. This is adequate for a single-machine deployment, but it has limitations:
+noren uses HMAC-SHA256 for signing capability tokens. The signing key is loaded from a file (`~/.config/noren/signing.key`) or generated on first run. This is adequate for a single-machine deployment, but it has limitations:
 
 - **Key rotation.** There is no automated key rotation. If the signing key is compromised, all tokens signed with it must be revoked. noren supports revocation lists, but the operational process of rotating keys and reissuing tokens is manual.
 - **Key storage.** The key is stored as a file on disk, protected by filesystem permissions. This is the same security model as SSH keys. It is not hardware-backed (no TPM, no HSM, no secure enclave). A process with root access can read the key.

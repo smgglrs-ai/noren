@@ -291,16 +291,16 @@ Models are stored in:
 
 | Model | Path |
 |-------|------|
-| English NER | `~/.local/share/navra/models/pii-ner/` |
-| Multilingual NER | `~/.local/share/navra/models/pii-ner-multilingual/` |
-| Privacy filter | `~/.local/share/navra/models/openai-privacy-filter/` |
+| English NER | `~/.local/share/noren/models/pii-ner/` |
+| Multilingual NER | `~/.local/share/noren/models/pii-ner-multilingual/` |
+| Privacy filter | `~/.local/share/noren/models/openai-privacy-filter/` |
 
 Override the default paths in config:
 
 ```toml
 [server]
-pii_model_path = "~/.local/share/navra/models/pii-ner"
-pii_multilingual_model_path = "~/.local/share/navra/models/pii-ner-multilingual"
+pii_model_path = "~/.local/share/noren/models/pii-ner"
+pii_multilingual_model_path = "~/.local/share/noren/models/pii-ner-multilingual"
 ```
 
 ### Check model status
@@ -331,7 +331,7 @@ person, phone, URL, secret) using BIOES tagging. It complements
 regex and NER with categories that are hard to catch with patterns.
 
 The privacy filter is loaded from
-`~/.local/share/navra/models/openai-privacy-filter/` and added to
+`~/.local/share/noren/models/openai-privacy-filter/` and added to
 the same profiles as the NER filter.
 
 ## Pseudonymization
@@ -438,7 +438,7 @@ compliance dashboards.
 
 ```toml
 [server]
-pii_model_path = "~/.local/share/navra/models/pii-ner"
+pii_model_path = "~/.local/share/noren/models/pii-ner"
 
 # Global PII patterns (treated as PII for IFC)
 [[pii_patterns]]
