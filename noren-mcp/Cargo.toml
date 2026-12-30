@@ -1,7 +1,6 @@
 [package]
 name = "noren-mcp"
 description = "Module trait and type definitions for noren MCP tool crates"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

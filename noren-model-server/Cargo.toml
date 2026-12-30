@@ -1,7 +1,6 @@
 [package]
 name = "noren-model-server"
 description = "Standalone model inference server with hardware-aware resource management"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

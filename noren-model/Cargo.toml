@@ -1,7 +1,6 @@
 [package]
 name = "noren-model"
 description = "Model inference trait and backends (ONNX, OpenAI-compatible)"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

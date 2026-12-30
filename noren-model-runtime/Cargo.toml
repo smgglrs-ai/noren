@@ -1,7 +1,6 @@
 [package]
 name = "noren-model-runtime"
 description = "Serve AI models with pluggable isolation backends (llama.cpp, vLLM, Podman, OpenShell)"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

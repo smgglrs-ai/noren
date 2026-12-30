@@ -1,7 +1,6 @@
 [package]
 name = "noren-modal-vision"
 description = "Vision module for noren (image understanding, OCR, screen capture)"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

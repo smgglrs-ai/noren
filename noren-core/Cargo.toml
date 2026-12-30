@@ -1,7 +1,6 @@
 [package]
 name = "noren-core"
 description = "MCP gateway core: server, module trait, session, transport"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

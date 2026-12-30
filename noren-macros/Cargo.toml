@@ -6,7 +6,6 @@ publish = false
 license = "Apache-2.0"
 rust-version = "1.96"
 description = "Proc macros for defining MCP tools with the noren gateway"
-homepage.workspace = true
 repository.workspace = true
 keywords = ["mcp", "tool", "proc-macro", "gateway"]
 categories = ["development-tools::procedural-macro-helpers"]

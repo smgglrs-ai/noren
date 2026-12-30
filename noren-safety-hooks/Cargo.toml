@@ -1,7 +1,6 @@
 [package]
 name = "noren-safety-hooks"
 description = "Content hooks and integrity monitoring for the noren gateway"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

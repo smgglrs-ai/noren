@@ -1,7 +1,6 @@
 [package]
 name = "noren-modal-voice"
 description = "Voice I/O module for noren (ASR + TTS)"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

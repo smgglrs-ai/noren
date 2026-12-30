@@ -1,7 +1,6 @@
 [package]
 name = "noren-openapi"
 description = "OpenAPI-to-MCP runtime bridge for noren"
-homepage.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true

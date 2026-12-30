@@ -36,8 +36,12 @@ version = "0.5.0"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.98"
-homepage = "https://github.com/smgglrs-ai/noren"
 repository = "https://github.com/smgglrs-ai/noren"
+# No workspace `homepage` (it duplicated `repository` —
+# cargo::redundant_homepage, the cargo 1.100/1.101 manifest lints) and
+# no workspace `publish` (unused: every member manifest declares
+# `publish = false` itself — cargo::unused_workspace_package_fields;
+# the org#10 round removed it).
 # Crates are consumed from this repository only; never published.
 # Also lets cargo-deny's `bans.allow-wildcard-paths` exempt the
 # intra-workspace versionless path deps (see deny.toml).
