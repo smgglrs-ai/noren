@@ -16,8 +16,9 @@ embedded = ["noren-model-runtime/embedded"]
 [dependencies]
 noren-model = { path = "../noren-model", default-features = false }
 # org #6 (amended home ruling, 2026-12-28): graduated to its own repo;
-# TAG pin, never a branch.
-model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.1" }
+# TAG pin, never a branch. org #9's 2026-12-30 ruling: adopt v0.1.3
+# across the org (tempura's 5cbf4832 is the sibling execution).
+model-hub = { git = "https://github.com/smgglrs-ai/model-hub", tag = "v0.1.3" }
 noren-model-runtime = { path = "../noren-model-runtime", features = ["direct", "podman"] }
 # The org's shared OpenAI wire layer (org issue #4): strict ChatCompletion
 # request types + the bearer-auth middleware, extracted from tempura.
