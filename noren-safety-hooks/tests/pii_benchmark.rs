@@ -8,7 +8,6 @@ use noren_safety_hooks::safety::{
     ContentFilter, FilterContext, PiiFilter, default_pii_ner_model_dir,
     default_privacy_filter_model_dir,
 };
-use std::path::Path;
 
 /// A labeled test case: text with expected PII findings.
 struct TestCase {

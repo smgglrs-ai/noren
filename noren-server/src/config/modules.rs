@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 /// Per-module enablement and configuration.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]

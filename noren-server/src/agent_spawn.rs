@@ -2021,7 +2021,7 @@ pub fn spawn_teammate_agent(
                     Some(p) => p,
                     None => {
                         let reason = crate::persona::validate_requested_persona(
-                            forge.as_ref().map(|v| &**v),
+                            forge.as_deref(),
                             Some(persona_name),
                         )
                         .expect_err("unresolvable by construction");
