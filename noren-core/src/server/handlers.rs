@@ -219,11 +219,12 @@ fn listing_entry_denied(
     let checked = match resolve_for_acl(&entry_path) {
         AclPathResolution::Resolved(p) => p,
         // A dangling symlink entry resolves to its (missing) target;
-        // a read would fail there, so the lexical target is what the
-        // deny globs must see. Unresolvable: check the lexical path.
-        AclPathResolution::DanglingSymlink(p) | AclPathResolution::Unresolvable => {
-            entry_path.clone()
-        }
+        // a read would fail there, so the resolved target is what the
+        // deny globs must see (mirrors check_path_acl's read arm).
+        AclPathResolution::DanglingSymlink(p) => p,
+        // Unresolvable: check the lexical path (the same fallback
+        // check_path_acl uses for reads).
+        AclPathResolution::Unresolvable => entry_path.clone(),
     };
     matches!(
         noren_auth::permissions::PermissionEngine::check_acl(acl, "read", &checked),
