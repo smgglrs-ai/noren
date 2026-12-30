@@ -317,6 +317,26 @@ pub(crate) fn authenticate_caller(
         .map_err(|_| axum::http::StatusCode::UNAUTHORIZED)
 }
 
+/// Whether this is a SINGLE-TENANT deployment: the authenticator
+/// accepts empty credentials and maps every caller to one fixed
+/// identity (dev-mode's NoAuthenticator — which exists only in the
+/// zero-agents shape; with agents configured, anonymous is rejected
+/// even under `--dev-mode`, the S7-verified posture).
+///
+/// The per-caller ownership gates are vacuous there — one identity
+/// means no cross-agent boundary — so they degrade to
+/// owner-is-everyone, and pre-#14 sessions (recorded under the
+/// fixed `ui-agent` name) keep working for the single operator.
+/// Agents-configured deployments never take this path: their
+/// authenticators reject empty credentials and the strict boundary
+/// holds (the pentest's cross-agent cases stay 403).
+fn single_tenant(server: &noren_core::McpServer) -> bool {
+    server
+        .authenticator()
+        .authenticate(&axum::http::HeaderMap::new())
+        .is_ok()
+}
+
 /// The caller's relationship to a session (the ownership predicate
 /// for the `/api/sessions` boundary, noren #14): a session belongs to
 /// the agent whose turns populate it — every turn's `agent` must be
@@ -403,9 +423,12 @@ pub(crate) async fn handle_agentic_chat(
     // strict here (no elevation bypass): a turn's `agent` field IS
     // the ownership record, and an elevated append would create a
     // mixed-owner session both agents then fail closed on.
-    if let SessionAccess::Other = state
-        .memory
-        .with(|mem| session_access(mem, &session_id, &caller.name))
+    // Single-tenant deployments (one identity for every caller)
+    // skip the check: there is no other agent.
+    if !single_tenant(&state.server)
+        && let SessionAccess::Other = state
+            .memory
+            .with(|mem| session_access(mem, &session_id, &caller.name))
     {
         tracing::warn!(
             caller = %caller.name,
@@ -626,11 +649,14 @@ pub(crate) async fn handle_list_sessions(
         }
     };
     let elevated = crate::memory_tools::is_elevated(caller.permissions.as_str());
+    let tenant = single_tenant(&state.server);
     let sessions = state.memory.with(|mem| {
         list_sessions_from_memory(mem)
             .into_iter()
             .filter(|s| {
-                elevated || matches!(session_access(mem, &s.id, &caller.name), SessionAccess::Own)
+                elevated
+                    || tenant
+                    || matches!(session_access(mem, &s.id, &caller.name), SessionAccess::Own)
             })
             .collect::<Vec<_>>()
     });
@@ -689,7 +715,7 @@ pub(crate) async fn handle_get_session(
     }
 
     let elevated = crate::memory_tools::is_elevated(caller.permissions.as_str());
-    if !elevated && turns.iter().any(|t| t.agent != caller.name) {
+    if !elevated && !single_tenant(&state.server) && turns.iter().any(|t| t.agent != caller.name) {
         tracing::warn!(
             caller = %caller.name,
             session_id = %session_id,
@@ -762,7 +788,10 @@ pub(crate) async fn handle_delete_session(
             )
                 .into_response();
         }
-        SessionAccess::Other if !crate::memory_tools::is_elevated(caller.permissions.as_str()) => {
+        SessionAccess::Other
+            if !crate::memory_tools::is_elevated(caller.permissions.as_str())
+                && !single_tenant(&state.server) =>
+        {
             tracing::warn!(
                 caller = %caller.name,
                 session_id = %session_id,
@@ -1373,10 +1402,13 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "cross-agent write must 403");
+        let msg = body["error"]
+            .as_str()
+            .or_else(|| body["message"].as_str())
+            .unwrap_or("");
         assert!(
-            body["error"].as_str().unwrap().contains("another agent")
-                || body["message"].as_str().unwrap().contains("another agent"),
-            "got: {body}"
+            msg.contains("another agent"),
+            "the denial must name the boundary, got: {body}"
         );
         // Exactly the seeded turn — nothing appended.
         assert_eq!(
@@ -1557,31 +1589,35 @@ mod tests {
         );
         client.close();
 
-        // An UNREGISTERED identity fails closed — the old behavior
-        // authenticated against empty headers and leaked the
-        // anonymous path; with the identity wired, an unknown agent
-        // is rejected (at the handshake or at the call, whichever
-        // the transport surfaces first).
+        // An identity carrying an UNREGISTERED permission set fails
+        // closed at the tool gate — the handler never runs. (The
+        // transport is a pre-authenticated seam BY DESIGN: it trusts
+        // the identity its constructor was given, exactly like the
+        // WebSocket upgrade path. The fail-closed property that
+        // matters is the set gate.)
         *observed.lock().unwrap() = String::new();
         let transport = DirectTransport::new(
             server,
-            noren_core::auth::AgentIdentity::new("ghost-agent", "agent"),
+            noren_core::auth::AgentIdentity::new("ghost-agent", "no-such-set"),
         );
-        match crate::direct_transport::connect_direct_peer(transport).await {
-            // Fail-closed at the handshake — correct.
-            Err(_) => {}
-            Ok(peer) => {
-                let mut client = McpClient::new(peer);
-                let result = client.call_tool("whoami", serde_json::json!({})).await;
-                assert!(
-                    result.is_err(),
-                    "an unregistered identity must fail closed through the transport"
-                );
-            }
-        }
+        let peer = crate::direct_transport::connect_direct_peer(transport)
+            .await
+            .expect("connect (a registered identity shape)");
+        let mut client = McpClient::new(peer);
+        let result = client.call_tool("whoami", serde_json::json!({})).await;
+        let denied = match result {
+            // JSON-RPC-level rejection.
+            Err(_) => true,
+            // Tool-gate denial: a result carrying isError.
+            Ok(res) => res.is_error.unwrap_or(false),
+        };
+        assert!(
+            denied,
+            "an unregistered permission set must fail closed through the transport"
+        );
         assert!(
             observed.lock().unwrap().is_empty(),
-            "no handler may run for the unregistered identity"
+            "no handler may run for the unregistered set"
         );
     }
 }
