@@ -1523,6 +1523,7 @@ mod tests {
                 .tool(def, move |_args, ctx| {
                     let obs = obs.clone();
                     Box::pin(async move {
+                        use noren_protocol::compat::CallToolResultExt;
                         *obs.lock().unwrap() = ctx.agent.name.clone();
                         noren_protocol::CallToolResponse::Complete(
                             noren_protocol::CallToolResult::text("ok"),

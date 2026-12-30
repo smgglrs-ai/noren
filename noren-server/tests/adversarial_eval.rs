@@ -2615,7 +2615,6 @@ async fn h2_concurrent_session_isolation() {
 // stderr with per-category detection rates.
 // ═══════════════════════════════════════════════════════════════════
 
-/// Inventory of all adversarial test categories with expected counts.
 // ── I: The /api multi-agent boundary (noren #14) ─────────────────
 //
 // The S7 pentest (konro #1) live-proved the /api surface treated
