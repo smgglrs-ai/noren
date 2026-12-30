@@ -35,8 +35,10 @@ pub(crate) struct RunAgentParams<'a> {
     pub token: Option<&'a str>,
     pub max_iterations: usize,
     pub upstream_prompts: &'a [String],
-    #[allow(dead_code)]
-    pub no_embedded: bool,
+    /// Opt-in embedded runtime (owner S2 ruling, 2026-12-30): the
+    /// embedded in-process model activates only when explicitly
+    /// requested, never by default.
+    pub embedded: bool,
 }
 
 pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> {
@@ -49,7 +51,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
         max_iterations,
         upstream_prompts,
         #[cfg_attr(not(feature = "embedded"), allow(unused))]
-        no_embedded,
+        embedded,
     } = params;
     // Auto-detect model from Ollama if not specified
     let model_name = if let Some(m) = model_name {
@@ -222,7 +224,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
         }
         ModelProvider::Ollama => {
             #[cfg(feature = "embedded")]
-            if !no_embedded {
+            if embedded {
                 let (m, t) = if let Some(pos) = model_name.find(':') {
                     (&model_name[..pos], &model_name[pos + 1..])
                 } else {
@@ -249,6 +251,12 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
                         }
                     }
                 }
+            }
+            #[cfg(not(feature = "embedded"))]
+            if embedded {
+                eprintln!(
+                    "--embedded ignored: this build lacks the embedded runtime feature"
+                );
             }
 
             if let Some((_, ref ep)) = embedded_endpoint {

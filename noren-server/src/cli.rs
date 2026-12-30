@@ -199,9 +199,12 @@ pub(crate) enum Commands {
         /// Path to agent instance config (overrides default resolution)
         #[arg(long)]
         config: Option<String>,
-        /// Force Ollama API even when local GGUF blob exists
+        /// Use the embedded in-process llama.cpp runtime when a local
+        /// GGUF blob exists (opt-in; default: the model API — no
+        /// embedded model active unless configured, per the owner's
+        /// S2 ruling, 2026-12-30)
         #[arg(long)]
-        no_embedded: bool,
+        embedded: bool,
         /// Preview the constructed prompt without executing
         #[arg(long)]
         dry_run: bool,
@@ -419,9 +422,12 @@ pub(crate) enum AgentAction {
         /// Path to agent instance config
         #[arg(long)]
         config: Option<String>,
-        /// Force Ollama API even when local GGUF blob exists
+        /// Use the embedded in-process llama.cpp runtime when a local
+        /// GGUF blob exists (opt-in; default: the model API — no
+        /// embedded model active unless configured, per the owner's
+        /// S2 ruling, 2026-12-30)
         #[arg(long)]
-        no_embedded: bool,
+        embedded: bool,
         /// Preview the constructed prompt without executing
         #[arg(long)]
         dry_run: bool,
@@ -700,6 +706,26 @@ mod tests {
             Commands::Run { persona, .. } => {
                 assert_eq!(persona.as_deref(), Some("leader"));
             }
+            _ => panic!("Expected Run command"),
+        }
+    }
+
+    #[test]
+    fn cli_run_embedded_is_opt_in_not_defaulted() {
+        // S2 ruling (2026-12-30): no embedded model active unless
+        // configured. The old `--no-embedded` opt-OUT default (the
+        // embedded runtime first, Ollama API as the fallback) is
+        // inverted: `--embedded` opts IN; the default is the model
+        // API.
+        let cli = Cli::try_parse_from(["navra", "run", "Do something"]).unwrap();
+        match cli.command {
+            Commands::Run { embedded, .. } => assert!(!embedded),
+            _ => panic!("Expected Run command"),
+        }
+
+        let cli = Cli::try_parse_from(["navra", "run", "Do something", "--embedded"]).unwrap();
+        match cli.command {
+            Commands::Run { embedded, .. } => assert!(embedded),
             _ => panic!("Expected Run command"),
         }
     }

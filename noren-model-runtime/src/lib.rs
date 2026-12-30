@@ -386,6 +386,12 @@ pub(crate) async fn http_health_check(endpoint: &Endpoint) -> Result<bool, Runti
 /// Picks the best isolation mode first, then the best engine within it.
 /// Preference: OpenShell > Podman > Direct.
 /// Within each mode: vLLM (if GPU available) > llama.cpp.
+///
+/// The embedded in-process runtime is deliberately NOT in the auto
+/// chain (owner S2 ruling, 2026-12-30: no embedded model active
+/// unless explicitly configured) — it is selected only by an explicit
+/// `runtime = "embedded"` in a model entry or the `--embedded` CLI
+/// flag, never silently as a fallback.
 pub async fn auto_runtime() -> Result<Box<dyn ModelRuntime>, RuntimeError> {
     #[cfg(feature = "openshell")]
     {
@@ -422,16 +428,10 @@ pub async fn auto_runtime() -> Result<Box<dyn ModelRuntime>, RuntimeError> {
         }
     }
 
-    #[cfg(feature = "embedded")]
-    {
-        tracing::info!("Using embedded llama.cpp runtime (in-process)");
-        #[allow(clippy::needless_return)]
-        return Ok(Box::new(embedded::EmbeddedRuntime::new()));
-    }
-
-    #[cfg(not(feature = "embedded"))]
     Err(RuntimeError::NoRuntime(
-        "no suitable runtime found (need OpenShell, Podman, vLLM, or llama-server)".to_string(),
+        "no suitable runtime found (need OpenShell, Podman, vLLM, or llama-server; \
+         the embedded runtime is explicit-only — set runtime = \"embedded\")"
+            .to_string(),
     ))
 }
 

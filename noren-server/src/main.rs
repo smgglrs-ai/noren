@@ -292,7 +292,7 @@ async fn main() -> anyhow::Result<()> {
                 upstream_prompts,
                 workflow,
                 config: _run_config,
-                no_embedded,
+                embedded,
                 dry_run,
             } => {
                 let (prompt, _workflow_name) = if let Some(wf) = workflow {
@@ -352,7 +352,7 @@ async fn main() -> anyhow::Result<()> {
                         token: token.as_deref(),
                         max_iterations,
                         upstream_prompts: &upstream_prompts,
-                        no_embedded,
+                        embedded,
                     })
                     .await?;
                 }
@@ -598,7 +598,7 @@ async fn main() -> anyhow::Result<()> {
             workflow,
             flow,
             config: _run_config,
-            no_embedded,
+            embedded,
             dry_run,
         } => {
             eprintln!("hint: `noren run` is deprecated, use `noren agent run` or `noren flow run`");
@@ -671,7 +671,7 @@ async fn main() -> anyhow::Result<()> {
                     token: token.as_deref(),
                     max_iterations,
                     upstream_prompts: &upstream_prompts,
-                    no_embedded,
+                    embedded,
                 })
                 .await?;
             }
