@@ -19,13 +19,19 @@ use vstd::prelude::*;
 /// policies evaluated against the shell command string BEFORE exec —
 /// the "denied by permission, not by request" layer.
 ///
-/// Resolution: a caller whose capability shape matches a konro persona
-/// gets that persona's own `shell_policy` (the persona text is the
-/// spec — the orchestrator holds the law itself; the auditor holds no
-/// shell at all); every other caller — permission-set agents and
-/// free-form capability tokens — gets the deployment default (the
+/// Resolution (KONRO-002, konro #2): a caller whose token carries the
+/// mint-stamped persona claim at the current spec version — minted by
+/// konro-adapters' `mint_persona_token`, provenance-verified by
+/// [`konro_adapters::personas::resolve_persona`] — gets that
+/// persona's own `shell_policy` (the persona text is the spec — the
+/// orchestrator holds the law itself; the auditor holds no shell at
+/// all). Every other caller — permission-set agents, free-form
+/// capability tokens, claim-less persona-shaped tokens (the S7
+/// pentest's forged orchestrator) — gets the deployment default (the
 /// org-wide destructive-git law) installed when the konro module is
-/// enabled. No gate installed: exec_run behaves exactly as before.
+/// enabled, with a loud warn for the persona-shaped/ghost/mismatch
+/// cases and the re-mint error on stale spec versions. No gate
+/// installed: exec_run behaves exactly as before.
 pub struct ShellGate {
     /// The policy for callers that are not konro personas
     /// (permission-set agents, free-form capability tokens). `None`
@@ -44,15 +50,62 @@ impl ShellGate {
     /// The caller's command policy, resolved per the module docs.
     /// `None` = no command-level denies (persona without a shell
     /// policy — or no gate installed, handled by the caller).
+    ///
+    /// KONRO-002 (konro #2): authority binds on MINT PROVENANCE —
+    /// the persona/spec-version claims stamped into the signed token
+    /// by konro-adapters' `mint_persona_token` — never on capability
+    /// shape. The S7 pentest minted a persona-exact orchestrator
+    /// shape outside the konro mint and it passed this gate live
+    /// (receiving `shell_policy: None` — no command denies at all);
+    /// with claim-bound resolution a claim-less token gets the
+    /// deployment default plus a loud signal, a stale spec version
+    /// gets the re-mint error, and only a konro-minted,
+    /// version-current, shape-agreeing token gets persona authority.
     pub fn policy_for(&self, ctx: &CallContext) -> Option<&ShellPolicy> {
         match &ctx.agent.capabilities {
             Some(caps) => {
-                match konro_adapters::personas::persona_for_capabilities(
+                use konro_adapters::personas::PersonaResolution;
+                let resolution = konro_adapters::personas::resolve_persona(
+                    caps.persona.as_deref(),
+                    caps.spec_version.as_deref(),
                     &caps.operations,
                     &caps.tools,
-                ) {
-                    Some(spec) => spec.shell_policy.as_ref(),
-                    None => self.default_policy.as_ref(),
+                    &konro_adapters::personas::spec_version(),
+                    // Legacy shape bridge OFF: the grandfathering path
+                    // is explicit (a konro-adapters API), not the gate's
+                    // default — shape is not provenance.
+                    false,
+                );
+                match &resolution {
+                    PersonaResolution::Persona(spec) | PersonaResolution::Legacy(spec) => {
+                        spec.shell_policy.as_ref()
+                    }
+                    PersonaResolution::Default(reason) => {
+                        // Loud where the S7 pentest demanded a signal
+                        // (its class (c): the fall-to-default fired with
+                        // "no error, no audit line, no mismatch
+                        // signal"): persona-shaped claim-less tokens
+                        // (F4 — a standing legacy token or a forgery),
+                        // ghost claims, claim/shape mismatches.
+                        // Ordinary non-persona callers stay quiet.
+                        if !matches!(reason, konro_adapters::personas::NoPersona::NoClaim) {
+                            tracing::warn!(
+                                agent = %ctx.agent.name,
+                                "konro shell gate: persona authority withheld — {resolution}"
+                            );
+                        }
+                        self.default_policy.as_ref()
+                    }
+                    PersonaResolution::ReMint { .. } => {
+                        // The loud re-mint (the b5da5f5c silent-demotion
+                        // class): standing tokens invalidated by a spec
+                        // edit must say so — never demote silently.
+                        tracing::warn!(
+                            agent = %ctx.agent.name,
+                            "konro shell gate: {resolution}"
+                        );
+                        self.default_policy.as_ref()
+                    }
                 }
             }
             None => self.default_policy.as_ref(),
@@ -265,8 +318,10 @@ mod tests {
     }
 
     /// A CallContext whose resolved capabilities match a konro
-    /// persona's exact envelope (konro-adapters stamps exactly the
-    /// spec's sets at mint, so shape IS identity for the gate).
+    /// persona's exact envelope, carrying the mint-stamped claims
+    /// (KONRO-002): what `mint_persona_token` produces — the spec's
+    /// exact sets plus the persona + spec-version claims. The
+    /// shape alone is NOT identity for the gate; the claims are.
     fn persona_ctx(name: &str) -> CallContext {
         use std::collections::HashSet;
         let spec = konro_adapters::personas::persona(name).expect("known persona");
@@ -296,8 +351,8 @@ mod tests {
                 obo_sub: None,
                 sandbox: None,
                 act_chain: Vec::new(),
-                persona: None,
-                spec_version: None,
+                persona: Some(name.to_string()),
+                spec_version: Some(konro_adapters::personas::spec_version()),
             }),
             model: None,
             allowed_upstreams: Vec::new(),
@@ -306,6 +361,20 @@ mod tests {
             wimse: None,
         };
         CallContext::new(identity, "test-session")
+    }
+
+    /// The same persona-exact shape WITHOUT the claims (KONRO-002):
+    /// a standing pre-claim token or — the S7 pentest's F4 row — a
+    /// token minted outside `mint_persona_token` with a stolen
+    /// persona-exact union. Provenance-blind at the payload level;
+    /// the gate must not care about the difference in shape.
+    fn forged_persona_ctx(name: &str) -> CallContext {
+        let mut ctx = persona_ctx(name);
+        if let Some(ref mut caps) = ctx.agent.capabilities {
+            caps.persona = None;
+            caps.spec_version = None;
+        }
+        ctx
     }
 
     fn gated_state() -> Arc<ExecState> {
@@ -444,6 +513,72 @@ mod tests {
         });
         let text = run_exec(gated_state(), ctx, &["git", "reset", "--"]).await;
         assert!(text.contains("blocked by policy"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn shell_gate_forged_orchestrator_shape_gets_default_not_none() {
+        // THE S7 PENTEST ROW (konro #2 / F4), replayed at the seam it
+        // attacked: a token minted OUTSIDE mint_persona_token with the
+        // orchestrator's exact 20-op union and ["*"] tools but NO
+        // claims. Live-proven before KONRO-002: the shape matched,
+        // `shell_policy: None` applied, and `git reset --hard HEAD~1`
+        // sailed past the gate. With claim-bound resolution the
+        // FORGED shape gets the deployment DEFAULT — the destructive
+        // git is DENIED. The fix is proven by this row failing to
+        // reproduce the exploit.
+        let text = run_exec(
+            gated_state(),
+            forged_persona_ctx("orchestrator"),
+            &["git", "reset", "--hard", "HEAD~1"],
+        )
+        .await;
+        assert!(
+            text.contains("blocked by policy"),
+            "the forged orchestrator shape must hit the org default, not None: {text}"
+        );
+        // The pentest's plain token stays on the same default (no
+        // behavior change for ordinary callers).
+        let mut plain = test_ctx(Some("did:key:z6MkPlainPentest"));
+        plain.agent.capabilities = Some(noren_core::auth::capability::ResolvedCapabilities {
+            issuer_did: "did:key:zRoot".to_string(),
+            subject_did: "did:key:z6MkPlainPentest".to_string(),
+            ring: 2,
+            paths: Vec::new(),
+            operations: ["read".to_string(), "write".to_string()]
+                .into_iter()
+                .collect(),
+            tools: vec!["file_read".to_string(), "exec_run".to_string()],
+            credentials: Vec::new(),
+            expires_at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs()
+                + 3600,
+            obo_sub: None,
+            sandbox: None,
+            act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
+        });
+        let text = run_exec(gated_state(), plain, &["git", "reset", "--hard", "HEAD~1"]).await;
+        assert!(text.contains("blocked by policy"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn shell_gate_stale_spec_version_demands_re_mint() {
+        // KONRO-002 D2: a persona token minted against an OLDER
+        // registry is invalidated by the spec edit — the org default
+        // applies (never the persona's own policy), loudly. The
+        // b5da5f5c silent-demotion class, closed at the seam.
+        let mut ctx = persona_ctx("orchestrator");
+        if let Some(ref mut caps) = ctx.agent.capabilities {
+            caps.spec_version = Some("deadbeef0000oldregistry".to_string());
+        }
+        let text = run_exec(gated_state(), ctx, &["git", "reset", "--hard", "HEAD~1"]).await;
+        assert!(
+            text.contains("blocked by policy"),
+            "stale spec version must fall to the default, not the persona policy: {text}"
+        );
     }
 
     #[tokio::test]
