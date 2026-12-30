@@ -255,27 +255,46 @@ pub fn load_or_create_file_identity(path: &Path) -> Result<Ed25519Signer, Identi
 
 #[cfg(feature = "desktop")]
 /// Load identity seed from OS keyring, or generate and store if absent.
+///
+/// The navra→noren keyring migration (read-old, copy-forward): the
+/// canonical service name is `noren`; a standing root identity stored
+/// under the legacy `navra` service (the pre-rename name) is read and
+/// copied forward to `noren` on the first boot after the upgrade, so
+/// existing deployments keep their identity. The legacy entry is
+/// never deleted.
 pub fn load_or_create_keyring_identity() -> Result<Ed25519Signer, IdentityError> {
-    let entry = keyring::Entry::new("navra", "root-identity")?;
+    fn seed_signer(seed_bytes: Vec<u8>) -> Result<Ed25519Signer, IdentityError> {
+        if seed_bytes.len() != 32 {
+            return Err(IdentityError::InvalidKeyLength {
+                expected: 32,
+                actual: seed_bytes.len(),
+            });
+        }
+        let seed: [u8; 32] =
+            seed_bytes
+                .try_into()
+                .map_err(|_| IdentityError::InvalidKeyLength {
+                    expected: 32,
+                    actual: 0,
+                })?;
+        Ok(Ed25519Signer::from_seed(&seed))
+    }
+
+    let entry = keyring::Entry::new("noren", "root-identity")?;
 
     match entry.get_secret() {
-        Ok(seed_bytes) => {
-            if seed_bytes.len() != 32 {
-                return Err(IdentityError::InvalidKeyLength {
-                    expected: 32,
-                    actual: seed_bytes.len(),
-                });
-            }
-            let seed: [u8; 32] =
-                seed_bytes
-                    .try_into()
-                    .map_err(|_| IdentityError::InvalidKeyLength {
-                        expected: 32,
-                        actual: 0,
-                    })?;
-            Ok(Ed25519Signer::from_seed(&seed))
-        }
+        Ok(seed_bytes) => seed_signer(seed_bytes),
         Err(keyring::Error::NoEntry) => {
+            // Read-old: a legacy navra identity carries forward.
+            if let Ok(legacy) = keyring::Entry::new("navra", "root-identity")
+                && let Ok(seed_bytes) = legacy.get_secret()
+                && let Ok(signer) = seed_signer(seed_bytes)
+            {
+                // Copy forward so noren is canonical from now on.
+                entry.set_secret(&signer.seed())?;
+                return Ok(signer);
+            }
+            // Fresh deployment: generate and store under noren.
             let signer = Ed25519Signer::generate();
             entry.set_secret(&signer.seed())?;
             Ok(signer)

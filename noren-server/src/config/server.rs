@@ -26,12 +26,12 @@ pub struct ServerConfig {
     #[serde(default)]
     pub wimse_auth: Option<noren_core::auth::wimse::WimseAuthConfig>,
     /// Path to PII NER model directory (English).
-    /// Default: ~/.local/share/navra/models/pii-ner/
+    /// Default: ~/.local/share/noren/models/pii-ner/ (legacy navra resolves)
     #[serde(default)]
     #[cfg_attr(not(feature = "onnx"), allow(dead_code))]
     pub pii_model_path: Option<String>,
     /// Path to multilingual PII NER model directory.
-    /// Default: ~/.local/share/navra/models/pii-ner-multilingual/
+    /// Default: ~/.local/share/noren/models/pii-ner-multilingual/ (legacy resolves)
     #[serde(default)]
     #[cfg_attr(not(feature = "onnx"), allow(dead_code))]
     pub pii_multilingual_model_path: Option<String>,
@@ -350,7 +350,10 @@ fn default_remote_type() -> String {
 }
 
 pub(super) fn default_socket() -> Option<String> {
-    dirs::runtime_dir().map(|d| d.join("navra/navra.sock").to_string_lossy().into_owned())
+    // navra→noren: the default runtime socket follows the systemd
+    // units' RuntimeDirectory=noren. Configs that pin a socket path
+    // are grandfathered unchanged.
+    dirs::runtime_dir().map(|d| d.join("noren/noren.sock").to_string_lossy().into_owned())
 }
 
 impl ServerConfig {

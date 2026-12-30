@@ -480,9 +480,9 @@ pub fn load_privacy_filter(model_dir: &Path) -> Option<PrivacyFilterModel> {
 }
 
 pub fn default_privacy_filter_model_dir() -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.local/share"))
-        .join("navra/models/openai-privacy-filter")
+    // navra→noren migration: see ner::resolve_model_dir (the leaf
+    // crate's mirror of the noren_auth::paths policy).
+    crate::ner::resolve_model_dir("models/openai-privacy-filter")
 }
 
 #[derive(Debug, thiserror::Error)]

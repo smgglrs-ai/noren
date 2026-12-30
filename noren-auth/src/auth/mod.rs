@@ -165,6 +165,7 @@ const LOW_ENTROPY_PATTERNS: &[&str] = &[
     "dev",
     "development",
     "navra",
+    "noren",
     "qwerty",
     "123456",
     "letmein",

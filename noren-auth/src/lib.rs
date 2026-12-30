@@ -23,6 +23,7 @@ pub mod ifc;
 pub mod manifest;
 #[cfg(feature = "desktop")]
 pub mod notify;
+pub mod paths;
 pub mod permissions;
 pub mod process;
 pub mod quota;

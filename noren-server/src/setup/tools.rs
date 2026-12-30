@@ -505,7 +505,10 @@ pub(crate) async fn wire_team_tools(
         tracing::info!("Worker replica: TeamRegistry is scratch (coordinator owns state)");
         Arc::new(team_tools::TeamRegistry::new().with_models(model_cards))
     } else {
-        let path = dirs::data_dir().map(|d| d.join("navra").join("teams.json"));
+        // navra→noren: resolved per-file — a standing navra
+        // teams.json keeps loading (and saving where it lives);
+        // fresh deployments start under noren.
+        let path = Some(noren_auth::paths::resolve_data_file("teams.json"));
         match path {
             Some(p) => {
                 let reg = team_tools::TeamRegistry::load_or_new(&p).with_models(model_cards);

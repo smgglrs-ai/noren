@@ -13,10 +13,8 @@ fn resolve_cognitive_core(flag: Option<&str>) -> PathBuf {
     {
         return PathBuf::from(crate::util::expand_tilde(cc));
     }
-    // Default
-    dirs::config_dir()
-        .unwrap_or_default()
-        .join("noren/cognitive_core")
+    // Default — navra→noren migration resolves a standing navra core.
+    noren_auth::paths::resolve_config_file("cognitive_core")
 }
 
 /// Create a new persona from a starter template.

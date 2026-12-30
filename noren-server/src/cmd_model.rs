@@ -35,9 +35,8 @@ fn load_model_registry() -> Vec<RegistryModel> {
     // Try shipped registry (next to the binary or in the repo)
     for path in &[
         std::path::PathBuf::from("models/registry.toml"),
-        dirs::config_dir()
-            .unwrap_or_default()
-            .join("navra/models.toml"),
+        // navra→noren: both config worlds searched, noren first.
+        noren_auth::paths::resolve_config_file("models.toml"),
     ] {
         if let Ok(content) = std::fs::read_to_string(path) {
             match toml::from_str::<ModelRegistry>(&content) {
@@ -58,11 +57,15 @@ fn load_model_registry() -> Vec<RegistryModel> {
     models
 }
 
-/// Get the models directory.
+/// Get the models directory: the resolved one when it exists
+/// (legacy navra deployments keep their models), else the noren
+/// default (fresh downloads land under noren — migrate-new).
 fn models_dir() -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("navra/models")
+    let resolved = noren_auth::paths::resolve_data_file("models");
+    if resolved.is_dir() {
+        return resolved;
+    }
+    noren_auth::paths::data_write_path("models")
 }
 
 /// Download a file from a URL to a local path with progress.
@@ -246,7 +249,7 @@ pub(crate) fn model_available() {
     let registry = load_model_registry();
     if registry.is_empty() {
         println!("No models in registry. Add entries to models/registry.toml");
-        println!("or ~/.config/navra/models.toml");
+        println!("or ~/.config/noren/models.toml");
     } else {
         println!("Available models (from models/registry.toml):");
         println!("{:<25} {:<15} DESCRIPTION", "NAME", "LICENSE");

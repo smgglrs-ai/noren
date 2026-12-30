@@ -256,9 +256,7 @@ pub(crate) fn audit_command(
     tool: Option<String>,
     verify: bool,
 ) -> anyhow::Result<()> {
-    let bb_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/blackbox.db");
+    let bb_path = noren_auth::paths::resolve_data_file("blackbox.db");
     if !bb_path.exists() {
         anyhow::bail!(
             "No blackbox found at {}. Start the server first.",
@@ -332,11 +330,9 @@ pub(crate) fn policy_suggest(
     agent_filter: Option<&str>,
     min_count: usize,
 ) -> anyhow::Result<()> {
-    let bb_path = db_path.map(std::path::PathBuf::from).unwrap_or_else(|| {
-        dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("noren/blackbox.db")
-    });
+    let bb_path = db_path
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| noren_auth::paths::resolve_data_file("blackbox.db"));
     if !bb_path.exists() {
         anyhow::bail!(
             "No blackbox found at {}. Start the server first.",

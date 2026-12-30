@@ -241,9 +241,11 @@ impl Default for ManifestKeyStore {
 }
 
 /// Default keystore location, following the same data-file convention
-/// as the tool scanner's hash store: `~/.local/share/navra/manifest_keys.json`.
+/// as the tool scanner's hash store: `~/.local/share/noren/manifest_keys.json`,
+/// resolving the legacy `navra` file when the noren one is absent
+/// (the navra→noren migration, [`crate::paths`]).
 pub fn default_keystore_path() -> Option<std::path::PathBuf> {
-    dirs::data_dir().map(|d| d.join("navra").join("manifest_keys.json"))
+    Some(crate::paths::resolve_data_file("manifest_keys.json"))
 }
 
 impl ToolManifest {

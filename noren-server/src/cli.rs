@@ -1,10 +1,10 @@
 use clap::{Parser, Subcommand};
 
-/// Default path for the cognitive core directory.
+/// Default path for the cognitive core directory — the navra→noren
+/// migration resolves a standing `navra` cognitive core
+/// ([`noren_auth::paths`]).
 fn default_cognitive_core_path() -> String {
-    dirs::config_dir()
-        .unwrap_or_default()
-        .join("noren/cognitive_core")
+    noren_auth::paths::resolve_config_file("cognitive_core")
         .to_string_lossy()
         .to_string()
 }
@@ -345,7 +345,7 @@ pub(crate) enum ConfigAction {
         /// Source config file (default: auto-detect)
         #[arg(short, long)]
         input: Option<String>,
-        /// Output JSON file (default: ~/.config/navra/config.json)
+        /// Output JSON file (default: ~/.config/noren/config.json)
         #[arg(short, long)]
         output: Option<String>,
     },
@@ -486,7 +486,7 @@ pub(crate) enum PolicyAction {
         /// Output format: cedar, toml, or both
         #[arg(long, default_value = "cedar")]
         format: String,
-        /// Path to blackbox database (default: ~/.local/share/navra/blackbox.db)
+        /// Path to blackbox database (default: ~/.local/share/noren/blackbox.db)
         #[arg(long)]
         db: Option<String>,
         /// Filter by agent name

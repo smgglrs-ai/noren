@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LibraryConfig {
     /// Directories to scan for `*.toml` library fragments.
-    /// Default: `["~/.config/navra/libraries"]`.
+    /// Default: noren + legacy navra library dirs (both scanned —
+    /// the navra→noren migration).
     #[serde(default = "default_library_dirs")]
     pub library_dirs: Vec<String>,
 }
@@ -19,8 +20,14 @@ impl Default for LibraryConfig {
     }
 }
 
-fn default_library_dirs() -> Vec<String> {
-    vec!["~/.config/navra/libraries".to_string()]
+pub(crate) fn default_library_dirs() -> Vec<String> {
+    // navra→noren migration: scan both worlds — noren first (wins
+    // merge conflicts), the legacy navra dir keeps standing
+    // libraries loading. Missing dirs are skipped by the scanner.
+    vec![
+        "~/.config/noren/libraries".to_string(),
+        "~/.config/navra/libraries".to_string(),
+    ]
 }
 
 fn expand_tilde(path: &str) -> PathBuf {

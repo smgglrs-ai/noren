@@ -110,7 +110,7 @@ fn parse_upstream_config() {
 tcp = "127.0.0.1:9315"
 
 [[upstream]]
-name = "navra"
+name = "noren"
 command = ["poetry", "run", "python", "-m", "noren.memory.mcp_server"]
 cwd = "/home/user/noren"
 
@@ -133,7 +133,7 @@ enabled = false
     assert_eq!(config.upstream.len(), 4);
 
     // stdio (default transport)
-    assert_eq!(config.upstream[0].name, "navra");
+    assert_eq!(config.upstream[0].name, "noren");
     assert_eq!(config.upstream[0].transport, "stdio");
     assert_eq!(config.upstream[0].command[0], "poetry");
     assert_eq!(config.upstream[0].cwd.as_deref(), Some("/home/user/noren"));
@@ -290,7 +290,7 @@ tcp = "127.0.0.1:9315"
 name = "leader"
 token_hash = "abc123"
 permissions = "admin"
-pubkey = "~/.config/navra/agents/leader.pub"
+pubkey = "~/.config/noren/agents/leader.pub"
 capability_token = true
 token_ttl = 900
 "#;
@@ -298,7 +298,7 @@ token_ttl = 900
     let agent = &config.agents[0];
     assert_eq!(
         agent.pubkey.as_deref(),
-        Some("~/.config/navra/agents/leader.pub")
+        Some("~/.config/noren/agents/leader.pub")
     );
     assert!(agent.capability_token);
     assert_eq!(agent.token_ttl, Some(900));

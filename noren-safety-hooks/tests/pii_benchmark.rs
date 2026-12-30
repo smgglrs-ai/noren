@@ -4,7 +4,10 @@
 //! metrics. This is the S7 evaluation for paper submission.
 
 use noren_safety_hooks::safety::ner::load_ner_filter;
-use noren_safety_hooks::safety::{ContentFilter, FilterContext, PiiFilter};
+use noren_safety_hooks::safety::{
+    ContentFilter, FilterContext, PiiFilter, default_pii_ner_model_dir,
+    default_privacy_filter_model_dir,
+};
 use std::path::Path;
 
 /// A labeled test case: text with expected PII findings.
@@ -452,8 +455,8 @@ fn run_benchmark(
 
 #[test]
 fn pii_benchmark_regex_plus_ner() {
-    let ner_dir = Path::new(&std::env::var("HOME").unwrap_or_default())
-        .join(".local/share/navra/models/pii-ner");
+    // The API's default resolves the navra→noren migration.
+    let ner_dir = default_pii_ner_model_dir();
     if !ner_dir.join("model.onnx").exists() {
         eprintln!(
             "Skipping NER benchmark: model not found at {}",
@@ -600,10 +603,9 @@ fn unified_test_cases() -> Vec<TestCase> {
 
 #[test]
 fn pii_benchmark_three_layer_pipeline() {
-    let ner_dir = Path::new(&std::env::var("HOME").unwrap_or_default())
-        .join(".local/share/navra/models/pii-ner");
-    let pf_dir = Path::new(&std::env::var("HOME").unwrap_or_default())
-        .join(".local/share/navra/models/openai-privacy-filter");
+    // The API's defaults resolve the navra→noren migration.
+    let ner_dir = default_pii_ner_model_dir();
+    let pf_dir = default_privacy_filter_model_dir();
 
     let regex_filter = PiiFilter::new();
 

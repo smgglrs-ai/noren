@@ -121,7 +121,8 @@ pub struct UpstreamConfig {
     #[serde(default)]
     pub refresh_debounce_ms: Option<u64>,
     /// Override the rug-pull hash store location for this upstream.
-    /// Default: `~/.local/share/navra/tool_hashes.json`. Set per
+    /// Default: `~/.local/share/noren/tool_hashes.json` (resolving
+    /// a standing `navra` copy — the navra→noren migration). Set per
     /// upstream to isolate hash stores between noren instances.
     #[serde(default)]
     pub tool_hash_path: Option<String>,
@@ -181,7 +182,7 @@ pub struct UpstreamConfig {
 /// ```toml
 /// [upstream.manifest]
 /// path = "manifests/github.signed.json"
-/// keystore = "~/.local/share/navra/manifest_keys.json"  # optional
+/// keystore = "~/.local/share/noren/manifest_keys.json"  # optional (legacy navra paths resolve)
 /// ```
 #[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ManifestConfig {
@@ -192,7 +193,7 @@ pub struct ManifestConfig {
     #[serde(default)]
     pub inline: Option<String>,
     /// TOFU keystore location. Default:
-    /// `~/.local/share/navra/manifest_keys.json`.
+    /// `~/.local/share/noren/manifest_keys.json` (legacy `navra` resolves).
     #[serde(default)]
     pub keystore: Option<String>,
 }

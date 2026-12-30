@@ -391,10 +391,24 @@ mod onnx_tests {
 
     fn guardian_hap_paths() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         let home = std::env::var("HOME").ok()?;
-        let model = std::path::PathBuf::from(&home)
-            .join(".local/share/navra/models/granite-guardian-hap-38m-quantized.onnx");
-        let tokenizer = std::path::PathBuf::from(&home)
-            .join(".local/share/navra/models/granite-guardian-hap-38m/tokenizer.json");
+        // navra→noren: probe both data-dir worlds.
+        let base = std::path::PathBuf::from(&home).join(".local/share");
+        let model = ["noren", "navra"]
+            .iter()
+            .map(|w| {
+                base.join(format!(
+                    "{w}/models/granite-guardian-hap-38m-quantized.onnx"
+                ))
+            })
+            .find(|p| p.exists())?;
+        let tokenizer = ["noren", "navra"]
+            .iter()
+            .map(|w| {
+                base.join(format!(
+                    "{w}/models/granite-guardian-hap-38m/tokenizer.json"
+                ))
+            })
+            .find(|p| p.exists())?;
         if model.exists() && tokenizer.exists() {
             Some((model, tokenizer))
         } else {
@@ -521,10 +535,24 @@ mod onnx_tests {
 
     fn embedding_r2_paths() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         let home = std::env::var("HOME").ok()?;
-        let model = std::path::PathBuf::from(&home)
-            .join(".local/share/navra/models/granite-embedding-r2-onnx/model_int8.onnx");
-        let tokenizer = std::path::PathBuf::from(&home)
-            .join(".local/share/navra/models/granite-embedding-r2-onnx/tokenizer.json");
+        // navra→noren: probe both data-dir worlds.
+        let base = std::path::PathBuf::from(&home).join(".local/share");
+        let model = ["noren", "navra"]
+            .iter()
+            .map(|w| {
+                base.join(format!(
+                    "{w}/models/granite-embedding-r2-onnx/model_int8.onnx"
+                ))
+            })
+            .find(|p| p.exists())?;
+        let tokenizer = ["noren", "navra"]
+            .iter()
+            .map(|w| {
+                base.join(format!(
+                    "{w}/models/granite-embedding-r2-onnx/tokenizer.json"
+                ))
+            })
+            .find(|p| p.exists())?;
         if model.exists() && tokenizer.exists() {
             Some((model, tokenizer))
         } else {

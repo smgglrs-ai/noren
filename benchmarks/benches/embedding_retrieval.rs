@@ -33,14 +33,23 @@ use noren_rag::chunk::Chunk;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The embedding models dir, probing both data-dir worlds
+/// (navra→noren migration: noren first, legacy navra fallback).
 fn model_dir() -> PathBuf {
-    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
-        PathBuf::from(xdg).join("navra/models")
+    let base = if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+        PathBuf::from(xdg)
     } else if let Ok(home) = std::env::var("HOME") {
-        PathBuf::from(home).join(".local/share/navra/models")
+        PathBuf::from(home).join(".local/share")
     } else {
-        PathBuf::from("/tmp/navra/models")
+        PathBuf::from("/tmp")
+    };
+    for world in ["noren", "navra"] {
+        let dir = base.join(format!("{world}/models"));
+        if dir.is_dir() {
+            return dir;
+        }
     }
+    base.join("noren/models")
 }
 
 fn try_load_model(

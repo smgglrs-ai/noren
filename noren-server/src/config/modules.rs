@@ -172,9 +172,7 @@ fn default_query_cache_max_entries() -> usize {
 
 #[cfg(feature = "rag")]
 pub(super) fn default_rag_db_path() -> String {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("noren/rag.db")
+    noren_auth::paths::resolve_data_file("rag.db")
         .to_string_lossy()
         .into_owned()
 }
@@ -251,9 +249,7 @@ pub struct FileModuleConfig {
 }
 
 pub(super) fn default_db_path() -> String {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("noren/index.db")
+    noren_auth::paths::resolve_data_file("index.db")
         .to_string_lossy()
         .into_owned()
 }

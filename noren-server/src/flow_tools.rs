@@ -401,9 +401,7 @@ pub fn build_run_summary(
     summary.push_str(&format!("- Total tokens: {}\n", tokens_used));
 
     // Query blackbox for tool call stats
-    let bb_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/blackbox.db");
+    let bb_path = noren_auth::paths::resolve_data_file("blackbox.db");
     let (total_tool_calls, files_read, tool_breakdown) = if let Ok(db) =
         rusqlite::Connection::open_with_flags(&bb_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
     {
@@ -829,9 +827,7 @@ pub(crate) fn record_task_results_to_audit(
 
 /// Get the current blackbox sequence number (for summary queries).
 pub(crate) fn current_bb_seq() -> i64 {
-    let bb_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/blackbox.db");
+    let bb_path = noren_auth::paths::resolve_data_file("blackbox.db");
     rusqlite::Connection::open_with_flags(&bb_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .ok()
         .and_then(|db| {

@@ -10,11 +10,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub(crate) fn default_pii_model_dir(name: &str) -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("navra")
-        .join("models")
-        .join(name)
+    // navra→noren migration: resolve the model dir old-and-new
+    // (noren first, legacy navra when noren's copy is absent).
+    let noren = noren_auth::paths::resolve_data_file(&format!("models/{name}"));
+    if noren.is_dir() {
+        return noren;
+    }
+    noren_auth::paths::data_write_path(&format!("models/{name}"))
 }
 use std::path::PathBuf;
 
@@ -39,7 +41,8 @@ fn default_true() -> bool {
     true
 }
 
-/// Top-level noren configuration, loaded from `~/.config/navra/config.toml`.
+/// Top-level noren configuration, loaded from `~/.config/noren/config.toml`
+/// (resolving a standing `~/.config/navra` config — the navra→noren migration).
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Config {
     /// Server transport, identity, and container settings.
@@ -184,7 +187,7 @@ impl Config {
                                 .filter_map(|v| v.as_str().map(String::from))
                                 .collect::<Vec<_>>()
                         })
-                        .unwrap_or_else(|| vec!["~/.config/navra/libraries".to_string()]);
+                        .unwrap_or_else(libraries::default_library_dirs);
 
                     let resolved = libraries::resolve_dirs(&lib_dirs);
                     let libs = libraries::scan_libraries(&resolved)?;
@@ -221,7 +224,7 @@ impl Config {
                                 .filter_map(|v| v.as_str().map(String::from))
                                 .collect::<Vec<_>>()
                         })
-                        .unwrap_or_else(|| vec!["~/.config/navra/libraries".to_string()]);
+                        .unwrap_or_else(libraries::default_library_dirs);
 
                     let resolved = libraries::resolve_dirs(&lib_dirs);
                     let libs = libraries::scan_libraries(&resolved)?;
@@ -258,14 +261,15 @@ impl Config {
     }
 
     pub fn find_config_path() -> PathBuf {
-        let dir = dirs::config_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("navra");
-        let json = dir.join("config.json");
+        // navra→noren migration (read-old): the noren config wins;
+        // a standing navra config keeps loading until one appears
+        // under noren. Configured paths are always honored by the
+        // caller and never pass through here.
+        let json = noren_auth::paths::resolve_config_file("config.json");
         if json.exists() {
             return json;
         }
-        let toml = dir.join("config.toml");
+        let toml = noren_auth::paths::resolve_config_file("config.toml");
         if toml.exists() {
             return toml;
         }

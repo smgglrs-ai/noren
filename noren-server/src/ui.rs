@@ -512,7 +512,7 @@ pub(crate) fn attach_ui_routes(
                         .filter_map(|m| m["name"].as_str())
                         .collect();
                     axum::Json(serde_json::json!({
-                        "name": "navra",
+                        "name": "noren",
                         "version": env!("CARGO_PKG_VERSION"),
                         "status": "running",
                         "models": model_names,
@@ -1182,15 +1182,12 @@ pub(crate) fn attach_ui_routes(
         // (sqlite, cross-restart) with the `memory` feature; the lean
         // ephemeral journal without it — the cut-crate counterfactual.
         #[cfg(feature = "memory")]
-        let memory_db = noren_memory::WorkingMemory::open(
-            &dirs::data_dir()
-                .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
-                .join("noren/ui_chat.db"),
-        )
-        .unwrap_or_else(|e| {
-            tracing::warn!("Failed to open UI chat memory: {e}, using in-memory");
-            noren_memory::WorkingMemory::open_memory().expect("in-memory WorkingMemory")
-        });
+        let memory_db =
+            noren_memory::WorkingMemory::open(&noren_auth::paths::resolve_data_file("ui_chat.db"))
+                .unwrap_or_else(|e| {
+                    tracing::warn!("Failed to open UI chat memory: {e}, using in-memory");
+                    noren_memory::WorkingMemory::open_memory().expect("in-memory WorkingMemory")
+                });
         #[cfg(not(feature = "memory"))]
         let memory_db = crate::ui_agent::SessionJournal::open_memory().expect("ephemeral journal");
         let memory = Arc::new(crate::ui_agent::SharedMemory::new(memory_db));
@@ -2865,7 +2862,9 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{json}");
-        let content = json["choices"][0]["message"]["content"].as_str().unwrap_or_default();
+        let content = json["choices"][0]["message"]["content"]
+            .as_str()
+            .unwrap_or_default();
         assert!(
             content.contains("S2-SEAM-PROBE-MANDATE-MARKER"),
             "woven persona prompt reached the upstream: {content}"
@@ -2886,20 +2885,13 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
         assert!(
-            json["raw"]
-                .as_str()
-                .unwrap_or_default()
-                .contains("ghost"),
+            json["raw"].as_str().unwrap_or_default().contains("ghost"),
             "error names the requested persona: {json}"
         );
         // The vanilla default: same request without a persona
         // proceeds to the backend (200, NDJSON events).
-        let (status, _json) = post_json(
-            &router,
-            "/api/chat",
-            serde_json::json!({"prompt": "hi"}),
-        )
-        .await;
+        let (status, _json) =
+            post_json(&router, "/api/chat", serde_json::json!({"prompt": "hi"})).await;
         assert_eq!(status, StatusCode::OK);
     }
 

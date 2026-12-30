@@ -12,9 +12,8 @@ pub struct InstalledAgent {
 }
 
 fn agents_dir() -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("~/.local/share"))
-        .join("noren/agents")
+    // navra→noren: resolved (standing agent registry keeps loading).
+    noren_auth::paths::resolve_data_file("agents")
 }
 
 pub fn save(agent: &InstalledAgent) -> anyhow::Result<()> {

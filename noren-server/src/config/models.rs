@@ -218,7 +218,7 @@ fn default_threshold() -> Option<f32> {
 /// max_iterations = 200  # per agent ReAct iterations
 /// max_parallel = 4      # concurrent agents (GPU bound)
 /// checkpoint = true     # enable SQLite checkpoint for crash recovery
-/// checkpoint_db = "~/.local/share/navra/checkpoints.db"
+/// checkpoint_db = "~/.local/share/noren/checkpoints.db"
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BudgetConfig {
@@ -328,9 +328,7 @@ fn default_budget_max_iterations() -> usize {
 }
 
 fn default_checkpoint_db() -> String {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/checkpoints.db")
+    noren_auth::paths::resolve_data_file("checkpoints.db")
         .display()
         .to_string()
 }

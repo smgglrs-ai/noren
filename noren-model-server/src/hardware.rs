@@ -106,14 +106,14 @@ const LAPTOP_CONFIG: &str = r##"# noren configuration — laptop profile (Intel 
 # CPU for tiny models (<5MB), iGPU for autoregressive reasoning.
 
 [server]
-socket = "~/.run/navra/navra.sock"
+socket = "~/.run/noren/noren.sock"
 mcp_version = "2026-07-28"
 
 # ── Modules ────────────────────────────────────────────────────
 
 [modules.file]
 enabled = true
-db = "~/.local/share/navra/index.db"
+db = "~/.local/share/noren/index.db"
 
 [modules.git]
 enabled = true
@@ -123,7 +123,7 @@ enabled = true
 
 [modules.rag]
 enabled = true
-db = "~/.local/share/navra/rag.db"
+db = "~/.local/share/noren/rag.db"
 query_cache_ttl_secs = 300
 
 [modules.voice]
@@ -139,34 +139,34 @@ pii_filter = "standard"
 # OpenVINO AUTO selects: NPU > iGPU > CPU automatically.
 
 [models.safety]
-model_path = "~/.local/share/navra/models/granite-guardian-hap-38m-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-guardian-hap-38m/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-guardian-hap-38m-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-guardian-hap-38m/tokenizer.json"
 task = "classification"
 labels = ["safe", "unsafe"]
 threshold = 0.5
 device = "openvino:AUTO"
 
 [models.embeddings]
-model_path = "~/.local/share/navra/models/granite-embedding-r2-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-embedding-r2/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-embedding-r2-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-embedding-r2/tokenizer.json"
 task = "embedding"
 dimensions = 768
 device = "openvino:AUTO"
 
 [models.vad]
-model_path = "~/.local/share/navra/models/silero-vad.onnx"
+model_path = "~/.local/share/noren/models/silero-vad.onnx"
 task = "classification"
 labels = ["silence", "speech"]
 device = "cpu"
 
 # [models.tts]
-# model_path = "~/.local/share/navra/models/kokoro-82m-fp16.onnx"
+# model_path = "~/.local/share/noren/models/kokoro-82m-fp16.onnx"
 # task = "generate"
 # execution_mode = "in_process"
 # device = "openvino:AUTO"
 
 # [models.asr]
-# model_path = "~/.local/share/navra/models/ggml-large-v3-turbo.bin"
+# model_path = "~/.local/share/noren/models/ggml-large-v3-turbo.bin"
 # task = "generate"
 # execution_mode = "in_process"
 
@@ -233,14 +233,14 @@ const DESKTOP_CONFIG: &str = r##"# noren configuration — desktop profile (disc
 # Hardware: discrete NVIDIA/AMD GPU with ≥16GB VRAM.
 
 [server]
-socket = "~/.run/navra/navra.sock"
+socket = "~/.run/noren/noren.sock"
 mcp_version = "2026-07-28"
 
 # ── Modules ────────────────────────────────────────────────────
 
 [modules.file]
 enabled = true
-db = "~/.local/share/navra/index.db"
+db = "~/.local/share/noren/index.db"
 
 [modules.git]
 enabled = true
@@ -250,7 +250,7 @@ enabled = true
 
 [modules.rag]
 enabled = true
-db = "~/.local/share/navra/rag.db"
+db = "~/.local/share/noren/rag.db"
 query_cache_ttl_secs = 300
 
 [modules.voice]
@@ -266,20 +266,20 @@ pii_filter = "standard"
 # GPU tier: served via runtime (vLLM or llama.cpp).
 
 [models.safety]
-model_path = "~/.local/share/navra/models/granite-guardian-hap-38m-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-guardian-hap-38m/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-guardian-hap-38m-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-guardian-hap-38m/tokenizer.json"
 task = "classification"
 labels = ["safe", "unsafe"]
 threshold = 0.5
 
 [models.embeddings]
-model_path = "~/.local/share/navra/models/granite-embedding-r2-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-embedding-r2/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-embedding-r2-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-embedding-r2/tokenizer.json"
 task = "embedding"
 dimensions = 768
 
 [models.vad]
-model_path = "~/.local/share/navra/models/silero-vad.onnx"
+model_path = "~/.local/share/noren/models/silero-vad.onnx"
 task = "classification"
 labels = ["silence", "speech"]
 
@@ -342,14 +342,14 @@ const HEADLESS_CONFIG: &str = r##"# noren configuration — headless profile (CP
 # Hardware: no GPU, no NPU. Pure CPU inference.
 
 [server]
-socket = "~/.run/navra/navra.sock"
+socket = "~/.run/noren/noren.sock"
 mcp_version = "2026-07-28"
 
 # ── Modules ────────────────────────────────────────────────────
 
 [modules.file]
 enabled = true
-db = "~/.local/share/navra/index.db"
+db = "~/.local/share/noren/index.db"
 
 [modules.git]
 enabled = true
@@ -359,7 +359,7 @@ enabled = false
 
 [modules.rag]
 enabled = true
-db = "~/.local/share/navra/rag.db"
+db = "~/.local/share/noren/rag.db"
 query_cache_ttl_secs = 300
 
 [modules.memory]
@@ -369,20 +369,20 @@ pii_filter = "standard"
 # CPU-only: safety, embeddings, VAD. No reasoning model.
 
 [models.safety]
-model_path = "~/.local/share/navra/models/granite-guardian-hap-38m-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-guardian-hap-38m/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-guardian-hap-38m-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-guardian-hap-38m/tokenizer.json"
 task = "classification"
 labels = ["safe", "unsafe"]
 threshold = 0.5
 
 [models.embeddings]
-model_path = "~/.local/share/navra/models/granite-embedding-r2-int8.onnx"
-tokenizer_path = "~/.local/share/navra/models/granite-embedding-r2/tokenizer.json"
+model_path = "~/.local/share/noren/models/granite-embedding-r2-int8.onnx"
+tokenizer_path = "~/.local/share/noren/models/granite-embedding-r2/tokenizer.json"
 task = "embedding"
 dimensions = 768
 
 [models.vad]
-model_path = "~/.local/share/navra/models/silero-vad.onnx"
+model_path = "~/.local/share/noren/models/silero-vad.onnx"
 task = "classification"
 labels = ["silence", "speech"]
 

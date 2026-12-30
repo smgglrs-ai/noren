@@ -182,7 +182,7 @@ impl ToolScanner {
     /// persisted hash store is unreadable or corrupt.
     ///
     /// `hash_path` overrides the default location
-    /// (`~/.local/share/navra/tool_hashes.json`); pass `None` to use it.
+    /// (`~/.local/share/noren/tool_hashes.json`); pass `None` to use it.
     ///
     /// A missing hash file is normal (first run) and yields an empty
     /// store. A file that exists but cannot be read or parsed is an
@@ -291,9 +291,15 @@ impl ToolScanner {
     }
 }
 
-/// Default path for persisted tool hashes: `~/.local/share/navra/tool_hashes.json`.
+/// Default path for persisted tool hashes:
+/// `~/.local/share/noren/tool_hashes.json`, resolving the legacy
+/// `navra` file when the noren one is absent ([`crate::paths`]).
+///
+/// Resolved once and kept for both reads and saves — a split hash
+/// store would weaken rug-pull detection, so no forced copy: the
+/// legacy file stays authoritative until an operator migrates it.
 fn default_hash_path() -> Option<std::path::PathBuf> {
-    dirs::data_dir().map(|d| d.join("navra").join("tool_hashes.json"))
+    Some(crate::paths::resolve_data_file("tool_hashes.json"))
 }
 
 /// Load previously saved tool hashes from disk.

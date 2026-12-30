@@ -492,7 +492,7 @@ async fn tool_call_recorded_in_blackbox() {
     assert!(json["result"].is_object(), "expected result, got: {json}");
 
     // Verify blackbox recorded it
-    // The blackbox is at ~/.local/share/navra/blackbox.db
+    // The blackbox is at ~/.local/share/noren/blackbox.db (legacy navra resolves)
     // We can verify via the audit_query tool
     let resp = client
         .post(format!("{url}/mcp"))

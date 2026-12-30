@@ -231,9 +231,8 @@ pub struct InstalledBundle {
 }
 
 fn agent_bundles_dir() -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("noren/agent-bundles")
+    // navra→noren: resolved (standing bundles keep loading).
+    noren_auth::paths::resolve_data_file("agent-bundles")
 }
 
 /// Check if a workflow is visible on a given surface.

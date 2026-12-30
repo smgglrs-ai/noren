@@ -1195,9 +1195,9 @@ async fn serve_inner(
 
     // Persistent session store (SQLite)
     {
-        let session_db_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("noren/sessions.db");
+        // navra→noren: resolved per-file (standing deployments keep
+        // their session history; fresh ones start under noren).
+        let session_db_path = noren_auth::paths::resolve_data_file("sessions.db");
         if let Some(parent) = session_db_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -1230,9 +1230,10 @@ async fn serve_inner(
 
     // Gateway blackbox — always on, append-only, hash-chained
     {
-        let bb_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("noren/blackbox.db");
+        // navra→noren: resolved per-file — a standing navra
+        // blackbox keeps appending (history preserved); fresh
+        // deployments start under noren.
+        let bb_path = noren_auth::paths::resolve_data_file("blackbox.db");
         if let Some(parent) = bb_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -1398,9 +1399,7 @@ async fn serve_inner(
     let mut builder = setup::tools::wire_sys_status(builder);
 
     // --- Audit log ---
-    let audit_db_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/audit.db");
+    let audit_db_path = noren_auth::paths::resolve_data_file("audit.db");
     if let Some(parent) = audit_db_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -1528,9 +1527,7 @@ async fn serve_inner(
 
     #[cfg(feature = "memory")]
     let knowledge_store: Option<Arc<std::sync::Mutex<noren_memory::KnowledgeStore>>> = {
-        let kb_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("noren/knowledge.db");
+        let kb_path = noren_auth::paths::resolve_data_file("knowledge.db");
         if let Some(parent) = kb_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }

@@ -229,10 +229,9 @@ pub(crate) async fn run_http_transport(state: TransportState, no_tray: bool) -> 
 
     // --- Flow event log ---
     let flow_event_log = {
-        let event_log_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("navra")
-            .join("flow_events.db");
+        // navra→noren: resolved per-file (legacy deployments keep
+        // appending where they always did; fresh ones start in noren).
+        let event_log_path = noren_auth::paths::resolve_data_file("flow_events.db");
         if let Some(parent) = event_log_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }

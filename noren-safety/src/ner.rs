@@ -1061,22 +1061,37 @@ pub fn load_ner_filter(model_dir: &Path) -> Option<NerFilter> {
     }
 }
 
+/// Resolve a model directory under the data dir, navra→noren
+/// migration aware: the noren dir wins when it exists, else the
+/// legacy navra dir, else the noren path (fresh default). noren-safety
+/// is a leaf crate, so this mirrors the canonical policy documented in
+/// `noren_auth::paths` rather than depending on it.
+pub(crate) fn resolve_model_dir(rel: &str) -> std::path::PathBuf {
+    let base = dirs::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let noren = base.join("noren").join(rel);
+    if noren.is_dir() {
+        return noren;
+    }
+    let legacy = base.join("navra").join(rel);
+    if legacy.is_dir() {
+        return legacy;
+    }
+    noren
+}
+
 /// Returns the default PII NER model directory path.
 ///
-/// `~/.local/share/navra/models/pii-ner/`
+/// `~/.local/share/noren/models/pii-ner/` (resolving a standing
+/// `navra` copy — the navra→noren migration).
 pub fn default_pii_ner_model_dir() -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.local/share"))
-        .join("navra/models/pii-ner")
+    resolve_model_dir("models/pii-ner")
 }
 
 /// Returns the default multilingual PII NER model directory path.
 ///
-/// `~/.local/share/navra/models/pii-ner-multilingual/`
+/// `~/.local/share/noren/models/pii-ner-multilingual/`
 pub fn default_pii_ner_multilingual_model_dir() -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("~/.local/share"))
-        .join("navra/models/pii-ner-multilingual")
+    resolve_model_dir("models/pii-ner-multilingual")
 }
 
 /// Error type for NER filter operations.

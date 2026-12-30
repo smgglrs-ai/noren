@@ -217,10 +217,9 @@ pub(crate) fn wire_hooks(
 
     // --- Causal provenance hook ---
     {
-        let causal_db_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("navra")
-            .join("causal_provenance.db");
+        // navra→noren: resolved per-file (a live legacy deployment
+        // keeps its DB; a fresh one starts under noren).
+        let causal_db_path = noren_auth::paths::resolve_data_file("causal_provenance.db");
         match konro_flow::causal_graph::CausalGraphStore::open(&causal_db_path) {
             Ok(store) => {
                 let store = Arc::new(store);
@@ -274,9 +273,7 @@ pub(crate) fn wire_hooks(
             }
         }
 
-        let bb_path = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("noren/blackbox.db");
+        let bb_path = noren_auth::paths::resolve_data_file("blackbox.db");
         let verdict_sink: Option<Arc<dyn noren_core::hooks::VerdictSink>> =
             noren_core::blackbox::Blackbox::open(&bb_path)
                 .ok()

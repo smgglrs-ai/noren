@@ -154,7 +154,7 @@ pub async fn run_init(
     }
 
     // Print connection instructions
-    let socket = "~/.run/navra/navra.sock";
+    let socket = "~/.run/noren/noren.sock";
     let instructions = connection_instructions(&answers.agent_type, &token, socket);
     eprintln!("{instructions}");
 
@@ -465,7 +465,7 @@ fn build_config_toml(answers: &InitAnswers, token_hash: &str) -> String {
 
     // [server]
     sections.push(
-        "[server]\nsocket = \"~/.run/navra/navra.sock\"\nmcp_version = \"2026-07-28\"".to_string(),
+        "[server]\nsocket = \"~/.run/noren/noren.sock\"\nmcp_version = \"2026-07-28\"".to_string(),
     );
 
     // [modules.*]
@@ -821,7 +821,7 @@ mod tests {
     #[test]
     fn test_connection_instructions_claude() {
         let instructions =
-            connection_instructions("claude", "mcd_test123", "~/.run/navra/navra.sock");
+            connection_instructions("claude", "mcd_test123", "~/.run/noren/noren.sock");
         assert!(instructions.contains("mcpServers"));
         assert!(instructions.contains("mcd_test123"));
         assert!(instructions.contains(".claude/settings.json"));
@@ -830,7 +830,7 @@ mod tests {
     #[test]
     fn test_connection_instructions_goose() {
         let instructions =
-            connection_instructions("goose", "mcd_test123", "~/.run/navra/navra.sock");
+            connection_instructions("goose", "mcd_test123", "~/.run/noren/noren.sock");
         assert!(instructions.contains("config.yaml"));
         assert!(instructions.contains("mcd_test123"));
     }
@@ -838,7 +838,7 @@ mod tests {
     #[test]
     fn test_connection_instructions_custom() {
         let instructions =
-            connection_instructions("custom", "mcd_test123", "~/.run/navra/navra.sock");
+            connection_instructions("custom", "mcd_test123", "~/.run/noren/noren.sock");
         assert!(instructions.contains("Unix socket"));
         assert!(instructions.contains("mcd_test123"));
     }

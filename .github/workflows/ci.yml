@@ -13,7 +13,7 @@ env:
   # branch). Update deliberately, together with the sha256 sums below.
   # Commit 84d28ab2bc28401b4353b26033eb043c8c8a0739 (2026-07-09).
   PII_NER_REVISION: 84d28ab2bc28401b4353b26033eb043c8c8a0739
-  PII_NER_DIR: /github/home/.local/share/navra/models/pii-ner
+  PII_NER_DIR: /github/home/.local/share/noren/models/pii-ner
 
 jobs:
   check:

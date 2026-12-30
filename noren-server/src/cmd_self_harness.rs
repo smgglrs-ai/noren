@@ -9,10 +9,7 @@ pub(crate) fn self_harness_command(
     retry_threshold: u32,
     slow_tool_ms: u64,
 ) -> anyhow::Result<()> {
-    let event_log_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("navra")
-        .join("flow_events.db");
+    let event_log_path = noren_auth::paths::resolve_data_file("flow_events.db");
 
     if !event_log_path.exists() {
         anyhow::bail!(
@@ -106,10 +103,7 @@ pub(crate) fn self_harness_command(
 }
 
 fn discover_flow_ids(_log: &EventLog) -> anyhow::Result<Vec<&'static str>> {
-    let db_path = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("navra")
-        .join("flow_events.db");
+    let db_path = noren_auth::paths::resolve_data_file("flow_events.db");
 
     let db = rusqlite::Connection::open(&db_path)?;
     let mut stmt =

@@ -106,10 +106,8 @@ fn agent_install_local(dir: &std::path::Path) -> anyhow::Result<()> {
 
     // Check for existing bundle to show permission diff
     let new_bundle = bundle_dir::load_bundle(dir)?;
-    let existing_dir = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/agent-bundles")
-        .join(&new_bundle.meta.name);
+    let existing_dir =
+        noren_auth::paths::resolve_data_file("agent-bundles").join(&new_bundle.meta.name);
     if existing_dir.exists()
         && let Ok(old_bundle) = bundle_dir::load_bundle(&existing_dir)
     {
@@ -281,10 +279,7 @@ pub(crate) fn agent_init(bundle_name: &str, instance_name: Option<&str>) -> anyh
 pub(crate) fn agent_upgrade(bundle_name: &str) -> anyhow::Result<()> {
     use crate::agent_bundle::bundle_dir;
 
-    let bundles_dir = dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("noren/agent-bundles")
-        .join(bundle_name);
+    let bundles_dir = noren_auth::paths::resolve_data_file("agent-bundles").join(bundle_name);
 
     if !bundles_dir.exists() {
         anyhow::bail!("bundle '{}' not installed. Cannot upgrade.", bundle_name);
