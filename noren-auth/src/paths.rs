@@ -291,7 +291,7 @@ mod tests {
         let parent_name = format!("s7-f6-blocked-{}", std::process::id());
         let rel = format!("{parent_name}/probe.json");
         let (noren, legacy) = (data_dir(), legacy_data_dir());
-        std::fs::create_dir_all(&legacy).expect("legacy dir");
+        std::fs::create_dir_all(legacy.join(&parent_name)).expect("legacy probe dir");
         std::fs::write(legacy.join(&rel), b"{}").expect("probe file");
         // Block the noren parent: a regular FILE where the directory
         // would go.
@@ -306,7 +306,7 @@ mod tests {
         );
 
         std::fs::remove_file(&blocker).expect("cleanup blocker");
-        std::fs::remove_file(legacy.join(&rel)).expect("cleanup legacy probe");
+        std::fs::remove_dir_all(legacy.join(&parent_name)).expect("cleanup legacy probe dir");
     }
 
     #[test]

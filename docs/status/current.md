@@ -1,5 +1,101 @@
 # noren — status
 
+## 2026-12-30 — the F3/F5/F6 fix round: the three MEDIUM findings closed (noren #13, noren #14, noren #15)
+
+**The round.** The S7 pentest's fix queue, the three MEDIUM rows,
+each its own commit-class, each replaying the pentest's live attack
+cases as regression rows (the attack corpus stays the regression
+suite). Tips `3c87afc9` (F3), `da612764`+`70483e17`/`5e27a751` (F5),
+`fc768771` (F6); all three issues closed with the row tables +
+battery evidence; `#16`'s item 4 folded into the F5 fix.
+
+**F3 — containerized upstreams degrade the gateway path ACL to
+raw-string matching (noren #13, at `3c87afc9`).** The
+deny-wins law's boundary made visible, never silently narrowed:
+`PermissionEngine::glob_root` extracts the literal root a path glob
+anchors at; the startup warn fires for every allow root that does
+not resolve in the GATEWAY's mount namespace (the containerized
+shape — allow globs written in the upstream's terms), naming the
+degradation (symlinks not resolved, raw-string matching, the
+live-proven deny bypass), the two-views sync consequence, and the
+remediations (same-path mounts restore canonicalization; read-only
+mounts kill link-planting; the upstream's own allowlist as the
+boundary). Known-limitation rows PIN the degraded semantics (the
+raw-match allow + the allow-boundary variant) beside the
+shared-namespace control (the identical symlink attack denied via
+canonicalization); the Security docs' Residual Risks carry the
+operator section. The mapping-based deny evaluation over a mapped
+shared-volume view is the recorded follow-up (issue #13).
+
+**F5 — the /api multi-agent boundary (noren #14, at `da612764`).**
+Authentication is not authorization: sessions carry ownership (the
+turn's `agent` field IS the record) — cross-agent read/delete →
+403, a cross-agent chat append → 403 BEFORE any turn is stored,
+the list is scoped to the caller, and an unknown session id is a
+404 (no existence oracle); elevated callers keep the operator
+view. `/api/audit` defaults to the caller's OWN entries (a
+cross-agent filter needs elevation; the tool filter cannot bypass
+the scope); `/api/permissions` is elevation-gated (the full ACL
+dump is operator intelligence). The chat loop now runs under the
+HTTP CALLER's identity — and `DirectTransport` finally WIRES its
+identity into `NorenHandler::with_default_identity` (the field was
+constructed but dead: in-process calls authenticated against EMPTY
+headers, which is why the loop failed its own gateway's auth
+whenever agents were configured) — repairing the ui_agent loop AND
+the ACP agent runtime, and folding hardening-ledger `#16` item 4.
+Ten regression rows: the unit rows (cross-agent
+read/delete/write, list scoping, 404, the caller-identity turn,
+the transport threading with a fail-closed ghost arm) plus three
+live adversarial rows (spawned server, three differentiated
+agents: the audit 403/self-scope/elevated triple, the permissions
+gate, the tool-filter side-channel probe). `/api/status`,
+`/api/models`, `/api/agents`, `/api/flows` stay
+authenticated-but-unscoped dashboard surface — recorded on the
+issue as the accepted remainder.
+
+**F6 — the legacy navra-file adoption (noren #15, at `fc768771`).**
+The adopt-then-migrate shape the rename's ledger intended: a
+legacy FILE adoption COPIES FORWARD (atomic temp+rename, SQLite
+`-wal`/`-shm` siblings included — an uncleanly-closed database
+migrates without losing its write-ahead log) and returns the NOREN
+path, so the standing legacy directory stops being a live, trusted
+input path from the first resolution on; the adoption warns loudly
+(planted-state class, provenance, remove-or-lock), a failed copy
+falls back to the legacy resolution (continuity beats breakage,
+warn repeats). Legacy DIRECTORY trees stay grandfathered (the
+rename round's deliberate big-tree continuity) but warn on EVERY
+adoption — the visible standing dependency. Configuration docs
+gain the operator guidance (verify provenance; remove or lock the
+legacy dirs). Six rows pin the migration: adopt-then-migrate
+(bytes copied, legacy left in place, idempotent), WAL siblings,
+the copy-failure fallback, the grandfathered directory, plus the
+standing precedence rows updated. The `--migrate-legacy`
+one-shot-move CLI stays a recorded follow-up (issue #15).
+
+**Battery** (fishtank, serialized discipline, `fishtank-cpu`
+claim): F3 tip — fmt/clippy clean (workspace + server
+bins/tests), workspace green (noren-auth 520/0 with the four
+`glob_root` rows; noren-core with the three known-limitation
+rows), server serialized e2e 7/0, adversarial 40/0, ifc 2/0,
+openshell 7/0, units 493/0, embedded 112/0, **Kani drift 102/32
+EXACT**, deny 4/4 green. F5+F6 tip — the same battery with the
+new rows (units +2, adversarial +3 = 43, noren-auth +5 for the
+paths rows; numbers on the issues). CI green on the landed main
+tip. Laptop stayed control-plane per rule 0; no orphans left
+(swept by PID).
+
+**Disposition:** the pentest's fix queue is now fully closed —
+HIGHs (#11/#12, the F1/F2 round), MEDIUMs (#13/#14/#15, this
+round), `#16` stays the hardening ledger with item 4 folded. The
+**NAVRA-177 remainder is the next token-soundness round**:
+revocation unwired (`with_revocation_list` uncalled), audience
+opt-in never enabled (`with_expected_audience` has no noren-server
+callers), issuer binding absent (`decode_token` never binds `iss`
+to the verifier's DID), and the fabricated-parent delegation
+reconstruction (`aud: None`, `obo: None`, fabricated nonce, `iss`
+forced to root — konro #2's D4/D5) — the `#16` ledger's item 6
+family, tracked on konro #2, now first in the queue.
+
 ## 2026-12-30 — the KONRO-002 companion legs: persona claims + the claim-bound shell gate (konro #2)
 
 **The round.** The S7 pentest's KONRO-002 measurement (konro #2 /
