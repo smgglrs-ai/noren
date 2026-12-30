@@ -264,7 +264,10 @@ mod tests {
             .build()
             .unwrap();
         rt.block_on(async move {
-            let resp = handle_a2a_post(axum::extract::State(state), headers, Json(request)).await;
+            let resp: axum::response::Response =
+                handle_a2a_post(axum::extract::State(state), headers, Json(request))
+                    .await
+                    .into_response();
             let status = resp.status();
             let bytes = resp.into_body().collect().await.unwrap().to_bytes();
             let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
