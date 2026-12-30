@@ -1,5 +1,5 @@
 use super::manifest::{
-    AGENT_BUNDLE_ARTIFACT_TYPE, LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE, AgentManifest,
+    AGENT_BUNDLE_ARTIFACT_TYPE, AgentManifest, LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE,
 };
 
 /// Fetch an agent bundle manifest from an OCI registry.
@@ -65,7 +65,10 @@ pub async fn fetch_agent_manifest(
     // first, then the legacy navra type (standing pre-rename pushes
     // carry it; the migration's read-old leg).
     let mut index: Option<serde_json::Value> = None;
-    for artifact_type in [AGENT_BUNDLE_ARTIFACT_TYPE, LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE] {
+    for artifact_type in [
+        AGENT_BUNDLE_ARTIFACT_TYPE,
+        LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE,
+    ] {
         let referrers_url = referrers_url(&registry, &repo, &digest, artifact_type);
         let resp = match authed_get(client, &mut auth, &repo, &referrers_url).await? {
             Resp::Ok(r) => r,
