@@ -8,9 +8,13 @@ use noren_model_runtime::ModelRuntime;
 /// both resolve personas identically (the S2 ruling's fail-closed
 /// seam: a preview must not show a persona the real run would reject).
 pub(crate) fn load_default_forge() -> Option<konro_cognitive::ForgeService> {
-    ["cognitive_core", "../cognitive_core", "/etc/noren/cognitive_core"]
-        .iter()
-        .find_map(|p| konro_cognitive::ForgeService::load(std::path::Path::new(p)).ok())
+    [
+        "cognitive_core",
+        "../cognitive_core",
+        "/etc/noren/cognitive_core",
+    ]
+    .iter()
+    .find_map(|p| konro_cognitive::ForgeService::load(std::path::Path::new(p)).ok())
 }
 
 /// Create a configured MCP transport with optional auth header.
@@ -254,9 +258,7 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
             }
             #[cfg(not(feature = "embedded"))]
             if embedded {
-                eprintln!(
-                    "--embedded ignored: this build lacks the embedded runtime feature"
-                );
+                eprintln!("--embedded ignored: this build lacks the embedded runtime feature");
             }
 
             if let Some((_, ref ep)) = embedded_endpoint {
@@ -321,72 +323,71 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
         && let Some(persona_name) = persona_name
         && let Some(persona) = forge.get_persona(persona_name)
     {
-            // Check if this is an MCP-sourced persona
-            let has_source = persona.source.is_some();
+        // Check if this is an MCP-sourced persona
+        let has_source = persona.source.is_some();
 
-            // Collect persona-defined mcp_prompts and CLI-provided ones
-            let all_refs: Vec<konro_cognitive::McpPromptRef> = persona
-                .mcp_prompts
-                .iter()
-                .cloned()
-                .chain(cli_prompt_refs.iter().cloned())
-                .collect();
+        // Collect persona-defined mcp_prompts and CLI-provided ones
+        let all_refs: Vec<konro_cognitive::McpPromptRef> = persona
+            .mcp_prompts
+            .iter()
+            .cloned()
+            .chain(cli_prompt_refs.iter().cloned())
+            .collect();
 
-            if has_source || !all_refs.is_empty() {
-                // Need an MCP connection to resolve source and/or prompts
-                let resolver_peer = {
-                    let transport = authed_transport!(endpoint, token);
-                    let c =
-                        rmcp::service::ServiceExt::<rmcp::RoleClient>::serve((), transport).await?;
-                    let peer = c.peer().clone();
-                    tokio::spawn(async move {
-                        let _ = c.waiting().await;
-                    });
-                    peer
-                };
-                let mut resolver_client = konro_agent::McpClient::new(resolver_peer);
+        if has_source || !all_refs.is_empty() {
+            // Need an MCP connection to resolve source and/or prompts
+            let resolver_peer = {
+                let transport = authed_transport!(endpoint, token);
+                let c = rmcp::service::ServiceExt::<rmcp::RoleClient>::serve((), transport).await?;
+                let peer = c.peer().clone();
+                tokio::spawn(async move {
+                    let _ = c.waiting().await;
+                });
+                peer
+            };
+            let mut resolver_client = konro_agent::McpClient::new(resolver_peer);
 
-                if has_source {
-                    // MCP-sourced persona: resolve source + mcp_prompts together
-                    builder = builder
-                        .persona_from_mcp(forge, persona_name, &mut resolver_client, prompt)
-                        .await?;
+            if has_source {
+                // MCP-sourced persona: resolve source + mcp_prompts together
+                builder = builder
+                    .persona_from_mcp(forge, persona_name, &mut resolver_client, prompt)
+                    .await?;
 
-                    // Also resolve any CLI-provided upstream prompts
-                    if !cli_prompt_refs.is_empty() {
-                        let extra_resolved = konro_agent::resolve::resolve_mcp_prompts(
-                            &mut resolver_client,
-                            &cli_prompt_refs,
-                            prompt,
-                        )
-                        .await?;
-
-                        if !extra_resolved.is_empty() {
-                            eprintln!("Resolved {} CLI upstream prompt(s)", extra_resolved.len());
-                        }
-                    }
-
-                    eprintln!("Loaded MCP-sourced persona: {persona_name}");
-                } else {
-                    // Local persona with upstream prompts to resolve
-                    let resolved = konro_agent::resolve::resolve_mcp_prompts(
+                // Also resolve any CLI-provided upstream prompts
+                if !cli_prompt_refs.is_empty() {
+                    let extra_resolved = konro_agent::resolve::resolve_mcp_prompts(
                         &mut resolver_client,
-                        &all_refs,
+                        &cli_prompt_refs,
                         prompt,
                     )
                     .await?;
 
-                    if !resolved.is_empty() {
-                        eprintln!("Resolved {} upstream prompt(s)", resolved.len());
+                    if !extra_resolved.is_empty() {
+                        eprintln!("Resolved {} CLI upstream prompt(s)", extra_resolved.len());
                     }
-
-                    builder = builder.persona_with_prompts(forge, persona_name, &resolved)?;
                 }
-            } else {
-                builder = builder.persona(forge, persona_name)?;
-            }
 
-            eprintln!("Loaded persona: {persona_name}");
+                eprintln!("Loaded MCP-sourced persona: {persona_name}");
+            } else {
+                // Local persona with upstream prompts to resolve
+                let resolved = konro_agent::resolve::resolve_mcp_prompts(
+                    &mut resolver_client,
+                    &all_refs,
+                    prompt,
+                )
+                .await?;
+
+                if !resolved.is_empty() {
+                    eprintln!("Resolved {} upstream prompt(s)", resolved.len());
+                }
+
+                builder = builder.persona_with_prompts(forge, persona_name, &resolved)?;
+            }
+        } else {
+            builder = builder.persona(forge, persona_name)?;
+        }
+
+        eprintln!("Loaded persona: {persona_name}");
     } else if !cli_prompt_refs.is_empty() {
         // No persona loaded but CLI prompts were specified — resolve and append
         let resolver_peer = {

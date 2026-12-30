@@ -339,23 +339,22 @@ pub(crate) async fn handle_agentic_chat(
     // The persona seam (owner S2 ruling, 2026-12-30): no persona =
     // the vanilla model; an explicitly requested persona that cannot
     // resolve FAILS CLOSED — never a silent demotion to vanilla.
-    let system_prompt =
-        match crate::persona::weave_persona_prompt(&state.forge, req.persona.as_deref(), &req.prompt)
-        {
-            crate::persona::PersonaPrompt::Vanilla => None,
-            crate::persona::PersonaPrompt::Woven(p) => Some(p),
-            crate::persona::PersonaPrompt::Unresolvable(msg) => {
-                return (
-                    axum::http::StatusCode::NOT_FOUND,
-                    [("content-type", "application/x-ndjson")],
-                    format!(
-                        "{}\n",
-                        serde_json::json!({"type": "error", "message": msg})
-                    ),
-                )
-                    .into_response();
-            }
-        };
+    let system_prompt = match crate::persona::weave_persona_prompt(
+        &state.forge,
+        req.persona.as_deref(),
+        &req.prompt,
+    ) {
+        crate::persona::PersonaPrompt::Vanilla => None,
+        crate::persona::PersonaPrompt::Woven(p) => Some(p),
+        crate::persona::PersonaPrompt::Unresolvable(msg) => {
+            return (
+                axum::http::StatusCode::NOT_FOUND,
+                [("content-type", "application/x-ndjson")],
+                format!("{}\n", serde_json::json!({"type": "error", "message": msg})),
+            )
+                .into_response();
+        }
+    };
 
     let prompt = req.prompt.clone();
     let max_iterations = req.max_iterations.unwrap_or(10);
