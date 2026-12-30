@@ -73,16 +73,22 @@ standing precedence rows updated. The `--migrate-legacy`
 one-shot-move CLI stays a recorded follow-up (issue #15).
 
 **Battery** (fishtank, serialized discipline, `fishtank-cpu`
-claim): F3 tip — fmt/clippy clean (workspace + server
+claim): F3 tip `3c87afc9` — fmt/clippy clean (workspace + server
 bins/tests), workspace green (noren-auth 520/0 with the four
 `glob_root` rows; noren-core with the three known-limitation
-rows), server serialized e2e 7/0, adversarial 40/0, ifc 2/0,
-openshell 7/0, units 493/0, embedded 112/0, **Kani drift 102/32
-EXACT**, deny 4/4 green. F5+F6 tip — the same battery with the
-new rows (units +2, adversarial +3 = 43, noren-auth +5 for the
-paths rows; numbers on the issues). CI green on the landed main
-tip. Laptop stayed control-plane per rule 0; no orphans left
-(swept by PID).
+rows), server serialized e2e **7/0**, adversarial **40/0** (the
+mcp-filesystem upstream live), ifc **2/0**, openshell **7/0**,
+units **493/0**, embedded **112/0**, **Kani drift 102/32 EXACT**,
+deny 4/4 green. F5+F6 tip `240a0dd8` (after three
+battery-caught fixups: the mixed-return arms, the rows' compile
+fixes, the single-tenant carve-out + the transport row's real
+fail-closed property) — the same battery with the new rows:
+workspace **2600** (noren-auth **523/0** = 520 + the paths rows),
+units **500/0** (493 + the 7 F5 unit rows), adversarial **43/0**
+(40 + the 3 live I-rows), e2e **7/0**, ifc **2/0**, openshell
+**7/0**, embedded **112/0**, **Kani drift 102/32 EXACT**, deny
+4/4 green. CI green on the landed main tip. Laptop stayed
+control-plane per rule 0; no orphans left (swept by PID).
 
 **Disposition:** the pentest's fix queue is now fully closed —
 HIGHs (#11/#12, the F1/F2 round), MEDIUMs (#13/#14/#15, this
