@@ -170,12 +170,31 @@ pub struct ResolvedCapabilities {
     pub expires_at: u64,
     /// On-behalf-of human subject identifier, for audit trails.
     pub obo_sub: Option<String>,
+    /// The token's full on-behalf-of identity (NAVRA-177 / D4): the
+    /// human principal carried from the root through the chain.
+    /// Carried through resolution so delegation hops RECONSTRUCT
+    /// the real parent and children inherit the accountability
+    /// identity — the D4 carry; `obo_sub` stays as the flat
+    /// convenience view.
+    pub obo: Option<OboIdentity>,
     /// The token's audience claim (`aud`): the server identity this
     /// token is bound to (NAVRA-177 / noren #16 item 6). Carried
     /// through resolution so delegation hops RECONSTRUCT the real
     /// parent (and children inherit the binding) instead of
     /// laundering it away — the D4 carry.
     pub aud: Option<String>,
+    /// The token's own nonce (NAVRA-177 / D5): the identity of the
+    /// ACTUAL verified token. Delegation reconstructions link the
+    /// child's parent claim to this real nonce — a fabricated nonce
+    /// points at nothing the server ever issued.
+    pub nonce: [u8; 16],
+    /// The token's parent nonce (NAVRA-177 / D5): the real link this
+    /// token carries, so reconstructions preserve chain shape
+    /// instead of flattening it.
+    pub parent: Option<[u8; 16]>,
+    /// The token's issued-at (NAVRA-177 / D5): provenance fidelity
+    /// for reconstructions (iat was fabricated to 0).
+    pub iat: u64,
     /// Sandbox profile from the capability token.
     pub sandbox: Option<super::sandbox_profile::SandboxProfile>,
     /// Actor delegation chain from the capability token.
@@ -376,7 +395,11 @@ pub fn resolve_capabilities(payload: &CapabilityPayload) -> ResolvedCapabilities
         credentials: payload.cap.credentials.clone(),
         expires_at: payload.exp,
         obo_sub: payload.obo.as_ref().map(|o| o.sub.clone()),
+        obo: payload.obo.clone(),
         aud: payload.aud.clone(),
+        nonce: payload.nonce,
+        parent: payload.parent,
+        iat: payload.iat,
         sandbox: payload.sandbox.clone(),
         act_chain: payload.act_chain.clone(),
         persona: payload.persona.clone(),
@@ -404,7 +427,9 @@ pub fn check_attenuation(
 }
 
 /// Check OBO (on-behalf-of) escalation rules.
-/// Returns Err if child introduces or mutates OBO identity.
+/// Returns Err if child introduces, mutates, or DROPS the parent's
+/// OBO identity (NAVRA-177 / D4: dropping launders the human
+/// principal out of the audit trail).
 /// Extracted for Kani verification.
 #[cfg(any(test, kani))]
 #[allow(dead_code)]
@@ -418,6 +443,29 @@ fn check_obo_attenuation(
     }
     if parent_has_obo && child_has_obo && !obo_matches {
         return Err("obo mismatch");
+    }
+    if parent_has_obo && !child_has_obo {
+        return Err("obo drop: child drops the parent's obo");
+    }
+    Ok(())
+}
+
+/// Check audience-binding carry (NAVRA-177 / D4): a child cannot
+/// drop or rebind its parent's audience. Adding an audience the
+/// parent lacked is a tightening, allowed.
+/// Extracted for Kani verification.
+#[cfg(any(test, kani))]
+#[allow(dead_code)]
+fn check_aud_binding(
+    parent_has_aud: bool,
+    child_has_aud: bool,
+    aud_matches: bool,
+) -> Result<(), &'static str> {
+    if parent_has_aud && !child_has_aud {
+        return Err("audience drop: child drops the parent's binding");
+    }
+    if parent_has_aud && child_has_aud && !aud_matches {
+        return Err("audience mismatch: child rebinds");
     }
     Ok(())
 }
@@ -539,6 +587,34 @@ pub fn validate_delegation(
                 child_obo.sub, child_obo.iss, parent_obo.sub, parent_obo.iss
             )));
         }
+        // NAVRA-177 / D4: a child that DROPS its parent's
+        // on-behalf-of identity launders the human principal out of
+        // the audit trail — the delegation must carry it.
+        (Some(_), None) => {
+            return Err(CapabilityError::DelegationViolation(
+                "obo drop: child drops the parent's on-behalf-of identity".to_string(),
+            ));
+        }
+        _ => {}
+    }
+
+    // NAVRA-177 / D4 audience carry: a delegated child cannot drop
+    // or rebind its parent's audience — the binding that scopes the
+    // parent scopes its descendants (dropping it at a hop is the
+    // laundering the S7 pentest recorded).
+    match (&parent.aud, &child.aud) {
+        (Some(parent_aud), Some(child_aud)) if parent_aud != child_aud => {
+            return Err(CapabilityError::DelegationViolation(format!(
+                "audience mismatch: child is bound to '{child_aud}', parent to '{parent_aud}'"
+            )));
+        }
+        (Some(_), None) => {
+            return Err(CapabilityError::DelegationViolation(
+                "audience drop: child drops the parent's audience binding".to_string(),
+            ));
+        }
+        // (None, Some(_)): a child MAY add an audience its parent
+        // lacked — that tightens (scopes) the child, never widens it.
         _ => {}
     }
 
@@ -1329,6 +1405,105 @@ mod tests {
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
         assert!(err.to_string().contains("parent nonce"));
+    }
+
+    #[test]
+    fn delegation_audience_drop_rejected() {
+        // NAVRA-177 / D4: a delegated child that DROPS its parent's
+        // audience binding launders the token out of its server
+        // scope — the delegation must fail.
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.aud = Some("https://server-a.example.com".to_string());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.aud = None;
+
+        let err = validate_delegation(&parent, &child, 3).unwrap_err();
+        assert!(err.to_string().contains("audience drop"), "got: {err}");
+    }
+
+    #[test]
+    fn delegation_audience_rebinding_rejected() {
+        // D4: a child rebound to a DIFFERENT server than its parent
+        // is a scope transition the delegation cannot grant.
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.aud = Some("https://server-a.example.com".to_string());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.aud = Some("https://server-b.example.com".to_string());
+
+        let err = validate_delegation(&parent, &child, 3).unwrap_err();
+        assert!(err.to_string().contains("audience mismatch"), "got: {err}");
+    }
+
+    #[test]
+    fn delegation_audience_carry_accepted() {
+        // D4 positive control: the child keeps the parent's binding.
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.aud = Some("https://server-a.example.com".to_string());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.aud = parent.aud.clone();
+
+        assert!(validate_delegation(&parent, &child, 3).is_ok());
+    }
+
+    #[test]
+    fn delegation_audience_tightening_accepted() {
+        // A child MAY add an audience its parent lacked — that
+        // scopes the child further, never widens it.
+        let signer = Ed25519Signer::generate();
+        let parent = test_payload(&signer);
+        assert!(parent.aud.is_none());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.aud = Some("https://server-a.example.com".to_string());
+
+        assert!(validate_delegation(&parent, &child, 3).is_ok());
+    }
+
+    #[test]
+    fn delegation_obo_drop_rejected() {
+        // NAVRA-177 / D4: a child that DROPS its parent's
+        // on-behalf-of identity launders the human principal out of
+        // the audit trail — the delegation must fail.
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.obo = Some(test_obo());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.obo = None;
+
+        let err = validate_delegation(&parent, &child, 3).unwrap_err();
+        assert!(err.to_string().contains("obo drop"), "got: {err}");
+    }
+
+    #[test]
+    fn delegation_obo_carry_accepted() {
+        // D4 positive control: the child keeps the human principal.
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.obo = Some(test_obo());
+
+        let mut child = parent.clone();
+        child.nonce = generate_nonce();
+        child.parent = Some(parent.nonce);
+        child.obo = parent.obo.clone();
+
+        assert!(validate_delegation(&parent, &child, 3).is_ok());
     }
 
     #[test]
@@ -2149,6 +2324,7 @@ pub open spec fn spec_check_obo(
 ) -> bool {
     if !parent_has && child_has { false }
     else if parent_has && child_has && !matches { false }
+    else if parent_has && !child_has { false }
     else { true }
 }
 
@@ -2156,8 +2332,28 @@ proof fn obo_escalation_rejected(parent_has: bool, child_has: bool, matches: boo
     ensures
         (!parent_has && child_has) ==> !spec_check_obo(parent_has, child_has, matches),
         (parent_has && child_has && !matches) ==> !spec_check_obo(parent_has, child_has, matches),
-        (!child_has || (parent_has && child_has && matches) || (!parent_has && !child_has))
+        (parent_has && !child_has) ==> !spec_check_obo(parent_has, child_has, matches),
+        (!child_has && !parent_has)
+            || (parent_has && child_has && matches)
+            || (!parent_has && !child_has)
             ==> spec_check_obo(parent_has, child_has, matches),
+{}
+
+pub open spec fn spec_check_aud(
+    parent_has: bool, child_has: bool, matches: bool,
+) -> bool {
+    if parent_has && !child_has { false }
+    else if parent_has && child_has && !matches { false }
+    else { true }
+}
+
+proof fn aud_binding_enforced(parent_has: bool, child_has: bool, matches: bool)
+    ensures
+        (parent_has && !child_has) ==> !spec_check_aud(parent_has, child_has, matches),
+        (parent_has && child_has && !matches) ==> !spec_check_aud(parent_has, child_has, matches),
+        (!parent_has)
+            || (parent_has && child_has && matches)
+            ==> spec_check_aud(parent_has, child_has, matches),
 {}
 
 pub open spec fn spec_check_sandbox(parent_has: bool, child_has: bool) -> bool {
@@ -2253,7 +2449,32 @@ mod kani_proofs {
         if parent_has && child_has && !matches {
             assert!(result.is_err());
         }
-        if !child_has || (parent_has && child_has && matches) || (!parent_has && !child_has) {
+        // NAVRA-177 / D4: the drop arm — a parent's obo identity
+        // must survive the hop.
+        if parent_has && !child_has {
+            assert!(result.is_err());
+        }
+        if (!parent_has && !child_has) || (parent_has && child_has && matches) {
+            assert!(result.is_ok());
+        }
+    }
+
+    #[kani::proof]
+    fn aud_binding_enforced() {
+        // NAVRA-177 / D4: the audience-carry law — a delegated child
+        // cannot drop or rebind its parent's binding (adding one the
+        // parent lacked is a tightening, allowed).
+        let parent_has: bool = kani::any();
+        let child_has: bool = kani::any();
+        let matches: bool = kani::any();
+        let result = check_aud_binding(parent_has, child_has, matches);
+        if parent_has && !child_has {
+            assert!(result.is_err());
+        }
+        if parent_has && child_has && !matches {
+            assert!(result.is_err());
+        }
+        if !parent_has || (parent_has && child_has && matches) {
             assert!(result.is_ok());
         }
     }

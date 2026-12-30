@@ -379,7 +379,7 @@ async fn handle_konro_dispatch(
     ctx: CallContext,
     #[state] state: Arc<KonroState>,
 ) -> CallToolResult {
-    use noren_core::auth::capability::{CapabilityPayload, CapabilitySet, generate_nonce};
+    use noren_core::auth::capability::{CapabilityPayload, CapabilitySet};
     use noren_core::identity::CapSigner;
 
     // Gate 1: capability-token session only — delegation is a token
@@ -436,14 +436,19 @@ async fn handle_konro_dispatch(
 
     // Reconstruct the parent payload from the resolved capabilities
     // (the handle_cap_delegate precedent): the resolved shape IS the
-    // parent's grant for attenuation purposes. The act_chain and
-    // sandbox profile carry over — dropping them would reset the
-    // runbook's depth limit and the sandbox attenuation check at
-    // every hop.
+    // parent's grant for attenuation purposes. NAVRA-177 / D5 (the
+    // fabricated-parent close): every provenance-bearing field comes
+    // from the REAL verified token carried through resolution (iss,
+    // iat, nonce, parent link, obo, aud) — the reconstruction is
+    // faithful, so the dispatched child's parent claim names a nonce
+    // the server actually issued. Before this, the reconstruction
+    // fabricated the nonce, dropped the parent link, zeroed iat,
+    // forced iss to the root, and nulled aud/obo — the D4/D5 class
+    // from konro #2's step-3 design.
     let issuer_did = holder_identity(&ctx);
     let parent_payload = CapabilityPayload {
         v: 1,
-        iss: state.signer.did().to_string(),
+        iss: parent_caps.issuer_did.clone(),
         sub: issuer_did.clone(),
         cap: CapabilitySet {
             paths: parent_caps.paths.clone(),
@@ -452,16 +457,12 @@ async fn handle_konro_dispatch(
             credentials: parent_caps.credentials.clone(),
         },
         ring: parent_caps.ring,
-        iat: 0,
+        iat: parent_caps.iat,
         exp: parent_caps.expires_at,
-        nonce: generate_nonce(),
-        parent: None,
-        obo: None,
+        nonce: parent_caps.nonce,
+        parent: parent_caps.parent,
+        obo: parent_caps.obo.clone(),
         sandbox: parent_caps.sandbox.clone(),
-        // NAVRA-177 audience carry (D4): the reconstructed parent
-        // carries the REAL audience claim from resolution, so the
-        // dispatched child inherits the binding its parent had
-        // (build_delegated_payload copies `aud` to the child).
         aud: parent_caps.aud.clone(),
         act_chain: parent_caps.act_chain.clone(),
         // KONRO-002: this is a delegation-VALIDATION reconstruction of
@@ -740,6 +741,10 @@ mod tests {
                 + 3600,
             obo_sub: None,
             aud: None,
+            obo: None,
+            nonce: [0; 16],
+            parent: None,
+            iat: 0,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -773,6 +778,10 @@ mod tests {
                 + 3600,
             obo_sub: None,
             aud: None,
+            obo: None,
+            nonce: [0; 16],
+            parent: None,
+            iat: 0,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -1149,6 +1158,74 @@ mod tests {
         assert!(r.is_err());
         let text = r.content[0].as_text().unwrap().text.clone();
         assert!(text.contains("depth"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn konro_dispatch_reconstructs_the_real_parent() {
+        // NAVRA-177 / D5 (the fabricated-parent close, konro #2's
+        // D4/D5 class): the parent reconstruction carries the REAL
+        // verified token's provenance — the dispatched child's
+        // parent claim names the caller's ACTUAL nonce (was: a
+        // fabricated nonce pointing at nothing the server issued),
+        // and the aud/obo bindings INHERIT (was: laundered to None
+        // at the hop — the child escaped its parent's server scope
+        // and audit identity).
+        let state = test_state();
+        let module = KonroModule::new(Arc::clone(&state));
+        let dispatch = module
+            .tools()
+            .into_iter()
+            .find(|(d, _)| d.name == "konro_dispatch")
+            .unwrap();
+
+        let real_nonce: [u8; 16] = [
+            0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0x00,
+            0xEF, 0x01,
+        ];
+        let real_parent_nonce: [u8; 16] = [
+            0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0,
+            0xF0, 0x0F,
+        ];
+        let mut ctx = orchestrator_ctx("provenance-session");
+        {
+            let caps = ctx.agent.capabilities.as_mut().unwrap();
+            caps.nonce = real_nonce;
+            caps.parent = Some(real_parent_nonce);
+            caps.iat = 1_700_000_000;
+            caps.aud = Some("https://noren-test.example.com".to_string());
+            caps.obo = Some(noren_core::auth::capability::OboIdentity {
+                sub: "alice@example.com".to_string(),
+                iss: "https://idp.example.com".to_string(),
+                auth_time: None,
+            });
+        }
+
+        let token = result_text(
+            &dispatch,
+            serde_json::json!({"persona": "auditor", "subject_did": "did:key:zAuditorP"}),
+            ctx,
+        )
+        .await;
+        let child = noren_core::auth::capability::decode_token(&token, state.signer.as_ref())
+            .expect("the dispatched child verifies");
+
+        // D5: the child's parent link names the REAL parent nonce.
+        assert_eq!(
+            child.parent,
+            Some(real_nonce),
+            "the child must chain from the caller's actual token, not a fabricated parent"
+        );
+        // D4: the audience binding and the obo identity inherit.
+        assert_eq!(
+            child.aud.as_deref(),
+            Some("https://noren-test.example.com"),
+            "the dispatched child must inherit the parent's audience binding"
+        );
+        assert_eq!(
+            child.obo.as_ref().map(|o| o.sub.as_str()),
+            Some("alice@example.com"),
+            "the dispatched child must inherit the parent's on-behalf-of identity"
+        );
     }
 
     #[tokio::test]

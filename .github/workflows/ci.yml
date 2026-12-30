@@ -182,7 +182,12 @@ jobs:
         # gated crates stay members, their harnesses still counted,
         # run under the gated battery on fishtank. kv-cache's 16
         # transfer to tempura's accounting at its landing round; bump
-        # either number ONLY with a recorded justification on konro #1.
+        # either number ONLY with a recorded justification.
+        # NAVRA-177 round (2026-12-30, noren #16 item 6): stay-set
+        # 102 -> 103 — one new harness, aud_binding_enforced, for the
+        # audience-carry delegation law (validate_delegation's new
+        # check, its extracted predicate check_aud_binding). Recorded
+        # in noren's docs/status and on noren #16.
         run: |
           STAY=$(grep -rn '#\[kani::proof\]' --include='*.rs' \
             noren-auth noren-core noren-model noren-protocol \
@@ -190,9 +195,9 @@ jobs:
           GATED=$(grep -rn '#\[kani::proof\]' --include='*.rs' \
             noren-kv-cache noren-memory noren-modal-voice \
             noren-model-runtime noren-rag | wc -l)
-          echo "stay-set: $STAY (expect 102), gated-set: $GATED (expect 32)"
-          if [ "$STAY" -ne 102 ]; then
-            echo "::error::Kani stay-set drifted from 102 (found $STAY)"; exit 1
+          echo "stay-set: $STAY (expect 103), gated-set: $GATED (expect 32)"
+          if [ "$STAY" -ne 103 ]; then
+            echo "::error::Kani stay-set drifted from 103 (found $STAY)"; exit 1
           fi
           if [ "$GATED" -ne 32 ]; then
             echo "::error::Kani gated-set drifted from 32 (found $GATED)"; exit 1

@@ -259,13 +259,21 @@ async fn handle_cap_delegate(
     // as its parent, never laundered to None at the hop.
     child_payload.aud = parent_caps.aud.clone();
 
-    // The act_chain and sandbox profile carry over from the resolved
-    // parent: dropping them would reset the chain-depth limit and the
-    // sandbox attenuation check at every hop (found at konro wiring,
-    // konro #1 step 2 — konro_dispatch reconstructs the same way).
+    // The parent payload is RECONSTRUCTED from the verified token's
+    // resolved capabilities — the resolved shape IS the parent's
+    // grant for attenuation purposes. NAVRA-177 / D5 (the
+    // fabricated-parent close): every provenance-bearing field now
+    // comes from the REAL verified token carried through resolution
+    // (iss, iat, nonce, parent link, obo, aud) — the reconstruction
+    // is faithful, so the child's parent claim names a nonce the
+    // server actually issued and the chain walks end-to-end. Before
+    // this, the reconstruction fabricated the nonce, dropped the
+    // parent link, zeroed iat, forced iss to the root, and nulled
+    // aud/obo — the child chained from a parent that never existed
+    // and escaped every binding its real parent had.
     let parent_payload = noren_core::auth::capability::CapabilityPayload {
         v: 1,
-        iss: signer.did().to_string(),
+        iss: parent_caps.issuer_did.clone(),
         sub: issuer_did.clone(),
         cap: CapabilitySet {
             paths: parent_caps.paths.clone(),
@@ -274,26 +282,50 @@ async fn handle_cap_delegate(
             credentials: parent_caps.credentials.clone(),
         },
         ring: parent_caps.ring,
-        iat: 0,
+        iat: parent_caps.iat,
         exp: parent_caps.expires_at,
-        nonce: noren_core::auth::capability::generate_nonce(),
-        parent: None,
-        obo: None,
+        nonce: parent_caps.nonce,
+        parent: parent_caps.parent,
+        obo: parent_caps.obo.clone(),
         sandbox: parent_caps.sandbox.clone(),
-        // NAVRA-177 audience carry (D4): the reconstructed parent
-        // carries the REAL audience claim from resolution, so the
-        // child's inherited `aud` validates against the binding its
-        // parent actually had.
         aud: parent_caps.aud.clone(),
         act_chain: parent_caps.act_chain.clone(),
-        // KONRO-002: delegation-validation reconstruction, not the
-        // parent token itself — the claims play no part in
-        // validate_delegation; the child is stamped at mint.
+        // KONRO-002: the persona/spec-version claims are mint
+        // provenance, not part of the delegation-validation shape;
+        // the child is stamped at mint and never inherits.
         persona: None,
         spec_version: None,
     };
 
+    // NAVRA-177 / D4: the child INHERITS the parent's provenance —
+    // obo (the human principal — dropping it would launder
+    // accountability out of the audit trail), sandbox (dropping it
+    // was already a validate_delegation error; now it actually
+    // carries), and the act_chain EXTENDED by this hop (the
+    // build_delegated_payload shape) so the depth limit counts real
+    // hops instead of resetting to depth 1 on every delegation.
     child_payload.parent = Some(parent_payload.nonce);
+    child_payload.obo = parent_payload.obo.clone();
+    child_payload.sandbox = parent_caps.sandbox.clone();
+    {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let mut act_chain = parent_caps.act_chain.clone();
+        act_chain.push(noren_core::auth::capability::ActorChainEntry {
+            sub: issuer_did.clone(),
+            agent_id: issuer_did.clone(),
+            iat: now,
+            permissions: parent_caps
+                .operations
+                .iter()
+                .next()
+                .cloned()
+                .unwrap_or_default(),
+        });
+        child_payload.act_chain = act_chain;
+    }
 
     if let Err(e) = validate_delegation(&parent_payload, &child_payload, max_depth) {
         return CallToolResult::error_msg(format!("Delegation denied: {e}"));
@@ -1452,6 +1484,10 @@ mod tests {
             expires_at: 4_102_444_800,
             obo_sub: None,
             aud: None,
+            obo: None,
+            nonce: [0; 16],
+            parent: None,
+            iat: 0,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -1501,6 +1537,10 @@ mod tests {
             expires_at: 4_102_444_800,
             obo_sub: None,
             aud: Some("https://noren-test.example.com".to_string()),
+            obo: None,
+            nonce: [0; 16],
+            parent: None,
+            iat: 0,
             sandbox: None,
             act_chain: Vec::new(),
             persona: None,
@@ -1543,6 +1583,182 @@ mod tests {
             payload.iss,
             signer.did(),
             "the child's iss must name the signing root, not the delegating caller"
+        );
+    }
+
+    #[tokio::test]
+    async fn cap_delegate_child_chains_from_the_real_parent() {
+        // NAVRA-177 / D5 (the fabricated-parent close): the child's
+        // parent claim names the caller's ACTUAL nonce, the obo
+        // identity inherits (no accountability laundering), and the
+        // act_chain EXTENDS by this hop so the depth limit counts
+        // real hops (was: a fabricated nonce + an empty chain —
+        // every delegation reset depth to 1, the limit was vacuous).
+        use noren_core::identity::CapSigner as _;
+        let real_nonce: [u8; 16] = [
+            0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+            0x18, 0x19,
+        ];
+        let real_parent: [u8; 16] = [
+            0x90, 0x80, 0x70, 0x60, 0x50, 0x40, 0x30, 0x20, 0x10, 0x00, 0xFF, 0xEE, 0xDD, 0xCC,
+            0xBB, 0xAA,
+        ];
+        let mut agent = noren_core::auth::AgentIdentity::new("did:key:z6MkParent", "dev");
+        agent.capabilities = Some(noren_core::auth::capability::ResolvedCapabilities {
+            issuer_did: "did:key:z6MkRoot".to_string(),
+            subject_did: "did:key:z6MkParent".to_string(),
+            ring: 2,
+            paths: vec!["**".to_string()],
+            operations: ["read".to_string()].into_iter().collect(),
+            tools: vec!["cap_delegate".to_string()],
+            credentials: Vec::new(),
+            expires_at: 4_102_444_800,
+            obo_sub: Some("alice@example.com".to_string()),
+            aud: None,
+            obo: Some(noren_core::auth::capability::OboIdentity {
+                sub: "alice@example.com".to_string(),
+                iss: "https://idp.example.com".to_string(),
+                auth_time: None,
+            }),
+            nonce: real_nonce,
+            parent: Some(real_parent),
+            iat: 1_700_000_000,
+            sandbox: None,
+            act_chain: vec![noren_core::auth::capability::ActorChainEntry {
+                sub: "did:key:z6MkGrandparent".to_string(),
+                agent_id: "did:key:z6MkGrandparent".to_string(),
+                iat: 0,
+                permissions: "read".to_string(),
+            }],
+            persona: None,
+            spec_version: None,
+        });
+        let ctx = noren_core::auth::CallContext::new(agent, "test-session");
+        let signer = std::sync::Arc::new(noren_core::identity::Ed25519Signer::generate());
+
+        let result = handle_cap_delegate(
+            serde_json::json!({"subject_did": "did:key:z6MkChild"}),
+            ctx,
+            std::sync::Arc::clone(&signer),
+            std::collections::HashMap::new(),
+            3,
+            3600,
+        )
+        .await;
+
+        assert!(
+            result.is_error != Some(true),
+            "the delegation must succeed: {:?}",
+            result.content
+        );
+        let token = result
+            .content
+            .iter()
+            .filter_map(|c| c.as_text())
+            .map(|t| t.text.clone())
+            .next()
+            .expect("the child token in the result");
+        let payload = noren_core::auth::capability::decode_token(&token, signer.as_ref())
+            .expect("child decodes against the root signer");
+
+        // D5: the child chains from the REAL parent nonce.
+        assert_eq!(
+            payload.parent,
+            Some(real_nonce),
+            "the child's parent claim must name the caller's actual token nonce"
+        );
+        // D4: the obo identity inherits.
+        assert_eq!(
+            payload.obo.as_ref().map(|o| o.sub.as_str()),
+            Some("alice@example.com"),
+            "the child must inherit the parent's on-behalf-of identity"
+        );
+        // D5: the act_chain EXTENDS (grandparent entry + this hop),
+        // so the depth limit counts real hops.
+        assert_eq!(
+            payload.act_chain.len(),
+            2,
+            "the child's chain = the parent's carried chain + this hop, got {:?}",
+            payload.act_chain
+        );
+    }
+
+    #[tokio::test]
+    async fn cap_delegate_depth_limit_now_bites() {
+        // The vacuous-depth row: pre-fix the child's act_chain was
+        // empty (build_payload), so every hop reset depth to 1 and
+        // max_depth never tripped. Now a caller whose carried chain
+        // is at the limit is denied.
+        let mut agent = noren_core::auth::AgentIdentity::new("did:key:z6MkDeepParent", "dev");
+        agent.capabilities = Some(noren_core::auth::capability::ResolvedCapabilities {
+            issuer_did: "did:key:z6MkRoot".to_string(),
+            subject_did: "did:key:z6MkDeepParent".to_string(),
+            ring: 2,
+            paths: vec!["**".to_string()],
+            operations: ["read".to_string()].into_iter().collect(),
+            tools: vec!["cap_delegate".to_string()],
+            credentials: Vec::new(),
+            expires_at: 4_102_444_800,
+            obo_sub: None,
+            aud: None,
+            obo: None,
+            nonce: [0; 16],
+            parent: None,
+            iat: 0,
+            sandbox: None,
+            // Three carried hops: a fourth delegation exceeds
+            // max_depth 3 (3 + this hop = 4 > 3).
+            act_chain: vec![
+                noren_core::auth::capability::ActorChainEntry {
+                    sub: "did:key:z6MkHop0".to_string(),
+                    agent_id: "did:key:z6MkHop0".to_string(),
+                    iat: 0,
+                    permissions: "read".to_string(),
+                },
+                noren_core::auth::capability::ActorChainEntry {
+                    sub: "did:key:z6MkHop1".to_string(),
+                    agent_id: "did:key:z6MkHop1".to_string(),
+                    iat: 0,
+                    permissions: "read".to_string(),
+                },
+                noren_core::auth::capability::ActorChainEntry {
+                    sub: "did:key:z6MkHop2".to_string(),
+                    agent_id: "did:key:z6MkHop2".to_string(),
+                    iat: 0,
+                    permissions: "read".to_string(),
+                },
+            ],
+            persona: None,
+            spec_version: None,
+        });
+        let ctx = noren_core::auth::CallContext::new(agent, "test-session");
+        let signer = std::sync::Arc::new(noren_core::identity::Ed25519Signer::generate());
+
+        let result = handle_cap_delegate(
+            serde_json::json!({"subject_did": "did:key:z6MkTooDeep"}),
+            ctx,
+            signer,
+            std::collections::HashMap::new(),
+            3,
+            3600,
+        )
+        .await;
+
+        assert!(
+            result.is_error == Some(true),
+            "a fourth hop must exceed max_depth 3, got: {:?}",
+            result.content
+        );
+        let text = result
+            .content
+            .iter()
+            .filter_map(|c| c.as_text())
+            .map(|t| t.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.contains("depth"),
+            "the denial must name depth, got: {text}"
         );
     }
 
