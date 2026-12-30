@@ -1000,6 +1000,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
         let result = engine.check_with_capabilities(
             "cap:ring2",
@@ -1025,6 +1027,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
         let result = engine.check_with_capabilities(
             "cap:ring2",

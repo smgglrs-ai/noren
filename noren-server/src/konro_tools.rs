@@ -460,6 +460,12 @@ async fn handle_konro_dispatch(
         sandbox: parent_caps.sandbox.clone(),
         aud: None,
         act_chain: parent_caps.act_chain.clone(),
+        // KONRO-002: this is a delegation-VALIDATION reconstruction of
+        // the parent, not the parent token itself — the claims do not
+        // participate in validate_delegation, and the child's claims
+        // are stamped by mint_persona_token below.
+        persona: None,
+        spec_version: None,
     };
 
     // Gate 6: the mint itself — konro-adapters' fail-closed delegated
@@ -731,6 +737,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
         CallContext::new(identity, session)
     }
@@ -761,6 +769,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
         CallContext::new(identity, session)
     }

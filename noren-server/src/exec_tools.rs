@@ -296,6 +296,8 @@ mod tests {
                 obo_sub: None,
                 sandbox: None,
                 act_chain: Vec::new(),
+                persona: None,
+                spec_version: None,
             }),
             model: None,
             allowed_upstreams: Vec::new(),
@@ -437,6 +439,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
         let text = run_exec(gated_state(), ctx, &["git", "reset", "--"]).await;
         assert!(text.contains("blocked by policy"), "{text}");

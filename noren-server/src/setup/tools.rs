@@ -269,6 +269,11 @@ async fn handle_cap_delegate(
         sandbox: parent_caps.sandbox.clone(),
         aud: None,
         act_chain: parent_caps.act_chain.clone(),
+        // KONRO-002: delegation-validation reconstruction, not the
+        // parent token itself — the claims play no part in
+        // validate_delegation; the child is stamped at mint.
+        persona: None,
+        spec_version: None,
     };
 
     child_payload.parent = Some(parent_payload.nonce);
@@ -1417,6 +1422,8 @@ mod tests {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
         let ctx = noren_core::auth::CallContext::new(agent, "test-session");
         let signer = std::sync::Arc::new(noren_core::identity::Ed25519Signer::generate());

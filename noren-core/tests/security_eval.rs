@@ -638,6 +638,8 @@ mod audit {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
 
         let ctx = noren_core::auth::CallContext::new(agent, "audit-test-session");
@@ -698,6 +700,8 @@ mod audit {
             obo_sub: None,
             sandbox: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         });
 
         let ctx = noren_core::auth::CallContext::new(agent, "audit-session-2");

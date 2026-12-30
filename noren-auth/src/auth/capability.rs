@@ -136,6 +136,25 @@ pub struct CapabilityPayload {
     /// participated in the delegation sequence that produced this token.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub act_chain: Vec<ActorChainEntry>,
+    /// The konro persona this token was minted for (konro #2 /
+    /// KONRO-002): MINT PROVENANCE, not capability shape. Only
+    /// konro-adapters' `mint_persona_token` stamps it — every other
+    /// mint path (config agents, free-form `cap_delegate`, oauth
+    /// exchange, teammate fallback) constructs it as `None`, so
+    /// resolution can bind authority on it: a token that merely
+    /// carries a persona-exact ops+tools union (the S7 pentest's
+    /// forged orchestrator) has no claim and no persona authority.
+    /// Absent = a legacy or non-konro token (grandfathered: the seam
+    /// falls to its default policy, loudly).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persona: Option<String>,
+    /// The konro persona-registry content hash at mint time
+    /// (KONRO-002 D2): stamps the spec the token was minted against,
+    /// so a registry edit loudly invalidates standing tokens (a
+    /// re-mint-naming error) instead of silently demoting them (the
+    /// b5da5f5c class). Absent on legacy/non-konro tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec_version: Option<String>,
 }
 
 /// Resolved capabilities extracted from a verified token.
@@ -155,6 +174,12 @@ pub struct ResolvedCapabilities {
     pub sandbox: Option<super::sandbox_profile::SandboxProfile>,
     /// Actor delegation chain from the capability token.
     pub act_chain: Vec<ActorChainEntry>,
+    /// The konro persona claim from the token (konro #2 /
+    /// KONRO-002): mint provenance, not capability shape. `None` on
+    /// legacy and non-konro tokens.
+    pub persona: Option<String>,
+    /// The konro spec-version stamp from the token (KONRO-002 D2).
+    pub spec_version: Option<String>,
 }
 
 /// Revocation list for capability tokens.
@@ -344,6 +369,8 @@ pub fn resolve_capabilities(payload: &CapabilityPayload) -> ResolvedCapabilities
         obo_sub: payload.obo.as_ref().map(|o| o.sub.clone()),
         sandbox: payload.sandbox.clone(),
         act_chain: payload.act_chain.clone(),
+        persona: payload.persona.clone(),
+        spec_version: payload.spec_version.clone(),
     }
 }
 
@@ -629,6 +656,12 @@ pub fn build_payload(
         sandbox: None,
         aud: None,
         act_chain: Vec::new(),
+        // KONRO-002: claims are mint provenance — only konro-adapters'
+        // mint_persona_token stamps them; every build_payload caller
+        // (config agents, the pentest's standalone minter, roots)
+        // gets a claim-less token by construction.
+        persona: None,
+        spec_version: None,
     }
 }
 
@@ -727,6 +760,14 @@ pub fn build_delegated_payload(
         sandbox: parent.sandbox.clone(),
         aud: parent.aud.clone(),
         act_chain,
+        // KONRO-002: the persona/spec-version claims are NOT
+        // inherited — the free-form delegate path must not be able
+        // to mint a persona claim by delegating from a persona
+        // parent (the S7 pentest's "free-form delegate path routes
+        // around" class). Only konro-adapters' mint_persona_token
+        // stamps claims, post-delegation.
+        persona: None,
+        spec_version: None,
     })
 }
 
@@ -770,6 +811,137 @@ mod tests {
         assert_eq!(decoded.cap.tools, vec!["file_*", "git_*"]);
         assert_eq!(decoded.cap.credentials, vec!["github.pat"]);
         assert_eq!(decoded.nonce, payload.nonce);
+    }
+
+    // --- KONRO-002 (konro #2): the persona/spec-version claims -----
+
+    #[test]
+    fn persona_claims_roundtrip_through_the_wire() {
+        let signer = Ed25519Signer::generate();
+        let mut payload = test_payload(&signer);
+        payload.persona = Some("engineer".to_string());
+        payload.spec_version = Some("deadbeefcafe1234".to_string());
+
+        let token = encode_token(&payload, &signer).unwrap();
+        let decoded = decode_token(&token, &signer).unwrap();
+        assert_eq!(decoded.persona.as_deref(), Some("engineer"));
+        assert_eq!(decoded.spec_version.as_deref(), Some("deadbeefcafe1234"));
+
+        // And resolve_capabilities carries them to the seam.
+        let caps = resolve_capabilities(&decoded);
+        assert_eq!(caps.persona.as_deref(), Some("engineer"));
+        assert_eq!(caps.spec_version.as_deref(), Some("deadbeefcafe1234"));
+    }
+
+    #[test]
+    fn legacy_tokens_decode_with_no_claims() {
+        // The grandfathering row: a token minted before the fields
+        // existed (and every non-konro mint today) decodes with both
+        // claims absent — resolution falls to the caller's default,
+        // loudly.
+        let signer = Ed25519Signer::generate();
+        let payload = build_payload(signer.did(), "did:key:z6MkSubject", test_cap_set(), 1, 3600);
+        assert!(payload.persona.is_none());
+        assert!(payload.spec_version.is_none());
+        let token = encode_token(&payload, &signer).unwrap();
+        let decoded = decode_token(&token, &signer).unwrap();
+        assert!(decoded.persona.is_none());
+        assert!(decoded.spec_version.is_none());
+        let caps = resolve_capabilities(&decoded);
+        assert!(caps.persona.is_none());
+        assert!(caps.spec_version.is_none());
+    }
+
+    #[test]
+    fn claim_fields_wire_skip_in_legacy_readers() {
+        // Wire back-compat, pinned: a reader built BEFORE the claim
+        // fields (this mirror struct) decodes a claim-bearing token's
+        // bytes — serde skips unknown struct fields — so a mixed
+        // fleet upgrades without a flag day.
+        #[derive(serde::Deserialize)]
+        struct LegacyPayload {
+            v: u8,
+            iss: String,
+            sub: String,
+            cap: CapabilitySet,
+            ring: u8,
+            iat: u64,
+            exp: u64,
+            nonce: [u8; 16],
+            #[serde(default)]
+            parent: Option<[u8; 16]>,
+            #[serde(default)]
+            obo: Option<crate::auth::capability::OboIdentity>,
+            #[serde(default)]
+            sandbox: Option<crate::auth::sandbox_profile::SandboxProfile>,
+            #[serde(default)]
+            aud: Option<String>,
+            #[serde(default)]
+            act_chain: Vec<ActorChainEntry>,
+        }
+
+        let signer = Ed25519Signer::generate();
+        let mut payload = test_payload(&signer);
+        payload.persona = Some("orchestrator".to_string());
+        payload.spec_version = Some("deadbeefcafe1234".to_string());
+        let token = encode_token(&payload, &signer).unwrap();
+
+        // The token's raw CBOR segment (after the "noren_cap_v1."
+        // prefix and the signature suffix) decodes into the legacy
+        // shape without the unknown fields.
+        let raw = token.strip_prefix("noren_cap_v1.").unwrap();
+        let cbors: Vec<&str> = raw.split('.').collect();
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(cbors[0])
+            .unwrap();
+        let legacy: LegacyPayload = ciborium::from_reader(bytes.as_slice()).unwrap();
+        // The full legacy shape decodes (every legacy field read —
+        // that's the point of the mirror).
+        assert_eq!(legacy.v, 1);
+        assert_eq!(legacy.iss, signer.did());
+        assert_eq!(legacy.sub, "did:key:z6MkSubject");
+        assert_eq!(legacy.ring, 1);
+        assert_eq!(legacy.iat, payload.iat);
+        assert_eq!(legacy.exp, payload.exp);
+        assert_eq!(legacy.nonce, payload.nonce);
+        assert_eq!(legacy.cap.operations.len(), 3);
+        assert!(legacy.parent.is_none());
+        assert!(legacy.obo.is_none());
+        assert!(legacy.sandbox.is_none());
+        assert!(legacy.aud.is_none());
+        assert!(legacy.act_chain.is_empty());
+    }
+
+    #[test]
+    fn delegated_children_do_not_inherit_claims() {
+        // The S7 pentest's "free-form delegate path routes around"
+        // class, closed by construction and pinned: build_delegated_
+        // payload NEVER copies the parent's persona/spec-version
+        // claims — only konro-adapters' mint_persona_token stamps
+        // them (post-delegation).
+        let signer = Ed25519Signer::generate();
+        let mut parent = test_payload(&signer);
+        parent.persona = Some("orchestrator".to_string());
+        parent.spec_version = Some("deadbeefcafe1234".to_string());
+
+        let child = build_delegated_payload(
+            &parent,
+            "did:key:z6MkChild",
+            vec!["read".to_string()],
+            vec!["file_*".to_string()],
+            2,
+            3600,
+        )
+        .unwrap();
+        assert!(
+            child.persona.is_none(),
+            "delegated children carry no persona claim"
+        );
+        assert!(
+            child.spec_version.is_none(),
+            "delegated children carry no spec-version stamp"
+        );
     }
 
     #[test]
@@ -942,6 +1114,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         assert!(validate_delegation(&parent, &child, 3).is_ok());
@@ -999,6 +1173,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
@@ -1029,6 +1205,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
@@ -1059,6 +1237,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
@@ -1089,6 +1269,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         assert!(validate_delegation(&parent, &child, 3).is_ok());
@@ -1118,6 +1300,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
@@ -1175,6 +1359,8 @@ mod tests {
                     permissions: "read".to_string(),
                 },
             ],
+            persona: None,
+            spec_version: None,
         };
 
         // depth 3 > max_depth 2 — rejected
@@ -1563,6 +1749,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();
@@ -1598,6 +1786,8 @@ mod tests {
             sandbox: None,
             aud: None,
             act_chain: Vec::new(),
+            persona: None,
+            spec_version: None,
         };
 
         let err = validate_delegation(&parent, &child, 3).unwrap_err();

@@ -1459,6 +1459,8 @@ fn cap_ctx(tools: Vec<&str>) -> CallContext {
                 obo_sub: None,
                 sandbox: None,
                 act_chain: Vec::new(),
+                persona: None,
+                spec_version: None,
             }),
             model: None,
             allowed_upstreams: Vec::new(),
@@ -2921,6 +2923,8 @@ fn resource_list_filtered_by_capability_token_globs() {
         obo_sub: None,
         sandbox: None,
         act_chain: Vec::new(),
+        persona: None,
+        spec_version: None,
     });
 
     let server = test_builder().build();
