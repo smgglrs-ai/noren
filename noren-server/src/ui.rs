@@ -3390,7 +3390,7 @@ mod tests {
         let (status, json) = get_json(&router, "/api/status").await;
 
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(json["name"], "navra");
+        assert_eq!(json["name"], "noren");
         assert_eq!(json["status"], "running");
     }
 
