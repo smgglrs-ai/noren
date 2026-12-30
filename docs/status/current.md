@@ -1,5 +1,68 @@
 # noren — status
 
+## 2026-12-30 — the Trivy background-debt round: kubectl's consumer determined, the refresh verified blocked upstream — #10 stays open with the evidence sharpened (noren #10)
+
+**The round's question** (per #16's close framing): clear the
+standing Container red — 6 HIGH, every one in the bundled kubectl
+gobinary, zero in the noren binary (the pentest re-verified the
+binary clean; the CI table has exactly one row, `usr/local/bin/
+kubectl`) — via a kubectl-refresh or a bundle-removal.
+
+**The consumer determination — the bundle-removal branch is dead.**
+kubectl is not dead weight: `noren-server/src/agent_spawn.rs`
+shells out to it (`kubectl_base` → `Command::new("kubectl")`;
+apply/wait/get/logs/delete against Sandbox/SandboxClaim CRs) for
+teammate spawning, compiled unconditionally into the lean image
+binary (the Dockerfile's `--no-default-features` build; the
+model-runtime kubernetes module is NOT in the image — the server
+dep pulls only its `openshell` features). And the consumer is on
+by default in the only documented in-cluster shape: the Helm
+chart's configmap sets `kubernetes_namespace = "{{ .Release.Namespace
+}}"` unconditionally, so removing the bundle breaks warm-pool +
+cold-create teammate spawning out of the box. (The
+`noren-model-runtime` kubectl path is the same pattern but
+feature-gated off in the image; `deploy/k8s/rbac.yaml` is the
+ServiceAccount it runs as.)
+
+**The refresh branch — verified blocked upstream, again, today.**
+Re-verified 2026-12-30 against the live release list AND the live
+Trivy DB (trivy 0.70.0 — the exact CI pin — fresh DB pulled today;
+each candidate downloaded from dl.k8s.io and sha256-verified
+against the published .sha256 files before scanning; the pinned
+v1.35.10 hash matches the Dockerfile pin `c49a28f1…`). Raw scan
+severities (HIGH, CRITICAL=0 everywhere; the image gate applies
+`.trivyignore` on top):
+
+| kubectl | x/net / stdlib | raw HIGH | after ignores | gate |
+|---|---|---|---|---|
+| v1.35.10 (pinned) | 0.56.0 / go1.26.10 | 9 | 6 | RED |
+| v1.35.12 | 0.56.0 / go1.26.11 | 9 | 6 | RED |
+| v1.37.4 | 0.62.0 / go1.26.11 | 5 | 5 | RED |
+| v1.38.0 | 0.63.0 / go1.27.5 | 1 | 1 | RED |
+
+No k8s release scans clean: the six-CVE class is now exactly ONE
+remaining CVE short — CVE-2026-97044's x/net arm (fixed 0.64.0;
+v1.38.0 bundles 0.63.0, its stdlib arm is fixed by go1.27.5).
+x/net 0.64.0/0.65.0 exist on the module proxy; the k8s patch lines
+pick them up at the next wave (Dec wave landed 12-09, v1.38.0 GA'd
+12-16; next patches ≈ early-to-mid January). The refresh lands
+THEN: bump `KUBECTL_VERSION` + both sha256s (verified against
+dl.k8s.io per the Dockerfile's own protocol), stay within the
+cluster's API-server minor (±1 per the skew rule), and drop the
+now-inert `.trivyignore` entries in the same commit.
+
+**What landed this round:** the `.trivyignore` header made accurate
+against today's data (its "no kubectl release carries the fixed
+modules yet" claim was true on 2026-11-15, false today — v1.37.4
+and v1.38.0 clear all three ignored CVEs; the entries are
+load-bearing for v1.35.10 only, raw 9 → gated 6). No pin bump: no
+clean target exists — bumping to v1.38.0 would trade 6 HIGH for 1
+HIGH (still red) AND break the skew rule; never ignore-list the
+remainder (mandate + the file's own posture). **#10 stays open** —
+the standing red is recorded honestly, not forced green.
+
+=====
+
 ## 2026-12-30 — the alignment wave-in + the #16 hardening-ledger remainder: items 3, 2, 1, 5, 7, 8 closed and 9's review delivered (org #9's skip-record, noren #16)
 
 **Round 1 — the wave-in (org #9 issuecomment-8223535185's spec,
