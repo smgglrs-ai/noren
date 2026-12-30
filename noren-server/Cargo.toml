@@ -90,7 +90,6 @@ tokio-rustls = "0.26"
 rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 rustls-pemfile = "2"
 tempfile = "3"
-rcgen = "0.13"
 notify = "7"
 glob = "0.3"
 hmac = "0.12"
@@ -106,7 +105,7 @@ tracing-opentelemetry = { version = "0.30", optional = true }
 [features]
 default = ["onnx"]
 onnx = [
-    "noren-core/onnx", "noren-rag/onnx", "noren-model/onnx", "noren-model-server/onnx",
+    "noren-core/onnx", "noren-model/onnx", "noren-model-server/onnx",
     "noren-safety-hooks/onnx",
     "konro-agent/onnx", "konro-flow/onnx", "noren-memory/onnx", "noren-mcp/onnx",
     "noren-modal-vision?/onnx", "noren-modal-voice?/onnx", "noren-openapi/onnx",
