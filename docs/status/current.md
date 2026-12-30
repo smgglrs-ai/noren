@@ -1,5 +1,195 @@
 # noren — status
 
+## 2026-12-30 — the alignment wave-in + the #16 hardening-ledger remainder: items 3, 2, 1, 5, 7, 8 closed and 9's review delivered (org #9's skip-record, noren #16)
+
+**Round 1 — the wave-in (org #9 issuecomment-8223535185's spec,
+executed with one recorded correction).** Tips: `f252ee78` (the pin
+set) → `1a5d297e` (the model-hub re-pin) → `2af99671` (the pin's
+clippy pair). The floating `rust-toolchain.toml` `channel = "stable"`
+is dead — it resolved to the stale LOCAL stable alias (1.98.0 on
+fishtank for this very repo at round start), not current stable.
+Pinned to the org floor **1.101.0** (rustc 4fe83d837 2026-12-22);
+plumb-proven: the repo-dir rustup shim now resolves exactly 1.101.0.
+CI pins: the deny job's `rust-version: stable` input → `1.101.0` (a
+real pin — the action installs that exact toolchain); the
+Check/Build jobs carry the RECORDED Fedora-distro exception (same
+disposition as konro's ci.yml, org issuecomment-8222257313: F44 dnf
+rust has no rustup shim and froze at the 1.100 class; a
+rustup-in-container move is its own round, noted in-file at both
+steps). Container interplay (the konro finding class):
+Dockerfile.server's `COPY . .` ships the toolchain file — the image
+has been compiling under floating stable; the pin makes it exactly
+1.101.0, proven by the green Container build at the re-pin tip.
+
+**The correction — the skip-record's moot-claim was false.** Both
+the skip-record and tempura's `5cbf4832` recorded noren's model-hub
+pins as gone ("the S2-model-runtime disposition eliminated the
+dependency"). They are NOT: both consumers (noren-model-server,
+noren-server) still pinned `v0.1.1` at origin/main, verified by
+grep. The ruling's check therefore EXECUTED instead of mooting:
+both tag pins moved **v0.1.1 → v0.1.3** (the 2026-12-30 org ruling
+"adopt v0.1.3 across the org"), lock re-seeded on the build host
+under the pinned toolchain (`cargo update -p model-hub`): the model-
+hub tag entry + fs4 1.1.1 (v0.1.3's resumable-pull file locking) +
+the windows-link/windows-sys 0.101.0 pair — the same churn class
+tempura recorded, all inside model-hub's closure, windows-target-
+only (inert on every host noren builds, tests, or serves on). CI
+green at `1a5d297e`: Check / Build / deny 4/4 / Kani drift 103/32;
+Container green through build+static+shell-less, red ONLY at the
+Trivy scan — the pre-existing #10 class (6 HIGH, ALL in the bundled
+kubectl gobinary, zero in the noren binary).
+
+**The pin's clippy pair (`2af99671`).** The 1.101 floor exposes
+what the 1.98-era battery and Fedora-1.100 CI never saw
+(`cargo::unused_dependencies`, a 1.101 lint). Root-caused, both
+real: (a) **the rag feature-graph bug** — the default-on `onnx`
+feature carried BOTH the strong `noren-rag/onnx` AND the weak
+`noren-rag?/onnx`; the strong form unconditionally activated the
+implicit noren-rag feature, so the default build RESOLVED AND
+COMPILED the crate the konro #1 Phase-2 posture ruling says lean
+builds cut (the vision/voice members use the `?` form correctly).
+Strong form removed: default builds no longer pull noren-rag
+(cargo tree verified), `--features rag` restores it with onnx
+forwarded through the weak form. This also corrects `52a47d60`'s
+recorded claim that rcgen "is used under the non-default tls
+feature" — no tls feature exists. (b) **rcgen** is used ONLY in
+tls.rs's `#[cfg(test)]` module — the `[dependencies]` entry was
+dead weight in every non-test build; removed (the
+`[dev-dependencies]` entry carries the tests). Post-fix the
+default-build clippy `-D warnings --workspace --all-targets` is
+CLEAN under 1.101.0 (was exit 101 at the pin).
+
+**Round 2 — item 3, the /v1 implicit-upstream fallback (`e373517c`,
+the S4-era defect class persisting, live-proven by the pentest).**
+`/v1/chat/completions` with a model name matching no config entry
+silently proxied to an undeclared `http://localhost:11434` — a
+typo'd name sent the request (prompt content included) to whatever
+local model server happened to listen. Model-entry resolution now
+REQUIRES a resolved entry: unresolvable name = 404 naming it;
+configured entry with no proxy target (no base_url, no port) = 404
+naming the class; the 11434 fallthrough is DELETED. The
+`/v1/messages` sibling held the same class WORSE — a caller with no
+configured model silently proxied to the PUBLIC api.anthropic.com
+(prompt content left the machine before the absent credential
+failed upstream); same law, Anthropic error shape, api.anthropic.com
+deleted from the codebase. Rows: three unit rows (the pentest
+replay; the no-upstream arm; the messages sibling) + the live e2e
+row (spawned gateway, configured chat model, typo'd name → 404 with
+the mock upstream's hit counter proving NOTHING was proxied).
+
+**Item 2 — the listing-name leak (`a6d023f4`+).** `list_directory` /
+`directory_tree` on an allowed dir returned the NAMES of
+deny-globbed files (`[FILE] .env`, `[FILE] api.key`) — the deny
+list protected content; existence and names leaked. The fix sits at
+the tool-result seam (after the upstream handler returns, BEFORE
+safety/IFC/var-store processing — filtered names never enter the
+store): every entry a listing surfaces gets the SAME read-path ACL
+decision a read of that entry would get (canonicalizing resolution,
+deny-wins check_acl; NeedsApproval entries stay visible — approval
+gates the read, not the name). All three pinned-upstream formats
+covered: the flat `[FILE]`/`[DIR]` lines, the padded+size
+`list_directory_with_sizes` lines (two-token size peeling, `[DIR]  `
+double-space ordering, the `Total:` summary dropped — its counts
+would leak how many entries were hidden), and the `directory_tree`
+JSON (a denied entry drops TOGETHER WITH its subtree). Fail-closed
+arms: unparseable lines drop, unanchored listings withhold,
+non-text listing content drops, malformed tree entries drop with
+their subtrees, invalid tree JSON withholds the whole listing; no
+ACL for the caller = no filtering (consistent with the input-side
+check). Rows: six, in noren-core's server tests. Recorded residual,
+same leak class different result formats: `search_files` /
+`search_files_content` / `find_duplicate_files` echo matching paths
+back — filed for a follow-up row.
+
+**Item 1 — the hash-path entropy gap (`e80242ea`).** The pentest
+registered `noren-password-admin-token-1234567890ab` (two denylist
+hits) via its BLAKE3 hash and it authenticated — the denylist sees
+plaintext only, and every config agent registers by hash. The
+ledger's small arm: a startup WARN naming the gap when hash-bearing
+agents register (machine-generated 256-bit tokens only); the
+explicit-operator-marker alternative is recorded as the bigger
+design. The boundary row pins the attack's honest post-fix
+semantics: the plaintext REJECTS, the hash REGISTERS and
+AUTHENTICATES — a future change claiming denylist coverage on
+hashes must confront the row.
+
+**Item 5 — the keyring legacy entry (`fae1179e`).** The migration
+now DELETES the legacy `navra` entry after the copy-forward
+(best-effort — a deletion failure warns loudly but does not fail
+the boot; the seed lives on under `noren`). LIVE-VERIFIED on the
+build host, the pentest's own method: both entries re-confirmed
+same-seed (identical secret-line hashes), the noren entry deleted,
+the fixed gateway booted → noren restored with the SAME seed and
+navra GONE — the doubled read surface closed on a real host. The
+automated row is skip-and-record: keyring 4.2 pins the platform
+credential store (no mock injection in the v1 wrapper) — an
+injectable-seam design is its own round. Rollback note in the doc:
+a navra rollback generates a FRESH identity; re-copy from `noren`.
+
+**Item 7 — the X-Noren-DataLabel reader (`34d9033e`+).** The
+header had no server-side reader (a peer could claim any label,
+unobserved). Both of the ledger's arms, honestly: the A2A transport
+now READS the assertion into the audit log tagged as untrusted
+peer metadata — never enforced (enforcement on peer claims would
+be a downgrade primitive, not a fix) — and the contract is
+documented at the sender, the reader, and the security docs. The
+transport row pins NOT-ENFORCED: a "sensitive" claim must not
+block; an unlabeled request behaves identically.
+
+**Item 8 — the idjag/wimse fallback seams (`4c325e7d`+).** Both
+config-gated authenticators now fail closed: idjag REQUIRES the
+kid header (a no-kid JWT used to fall back to the provider's FIRST
+cached key — the row signs with the registered key and asserts the
+rejection); wimse REQUIRES the JWK-carried algorithm (a JWK
+without key_algorithm used to borrow the UNTRUSTED header's alg —
+the row builds exactly that JWK with a valid EdDSA signature and
+asserts the rejection; the control carries alg: EdDSA and
+verifies). Test seam: `seed_jwks_for_test` (cfg(test)) seeds the
+JWKS cache without a live endpoint.
+
+**Item 9 — the write-tool classification review (`87c86994`).**
+Root-caused: the name heuristic classifies write_file/edit_file as
+WRITE (pinned by existing rows); the DELETE class comes from the
+upstream's destructiveHint=true, and the MCP spec's destructiveHint
+BUNDLES creating/updating/deleting — the fail-closed mapping is the
+only sound reading. The security docs now carry the classification
+order, the bundling explanation, and the working override
+(`[permissions.<set>.tool_class]`). The semantic question (should
+"write" imply "delete"? should the mapping split update-vs-destroy?)
+is RECORDED for the owner — it changes what an operations list
+means; not a hardening-round decision.
+
+**Battery (fishtank, under the pinned 1.101.0).** At `2af03b6d`
+(after items 2+3): fmt clean; clippy `--workspace --all-targets
+-D warnings` clean; workspace (excl server) **2614/0** (2608 + the
+six listing rows); embedded **112/0**; e2e **8/0** (7 + the live
+v1 row); adversarial **45/0**; ifc **2/0**; openshell **7/0**;
+server units **517/0** (514 + the three v1 unit rows); Kani drift
+**103/32 exact**; deny **4/4**; schema regen clean under the
+canonical `--features rag` invocation (a default-features regen
+drops the cfg-gated rag entries — a generation-invocation artifact,
+not drift). Items 1/5/7/8 verified per-row on the same host:
+noren-auth **535/0** (531 + the four new rows), the a2a transport
+row green, clippy clean per touched crate. The final full battery
+at the round tip `87c86994` re-ran the whole shape — see the
+numbers in the round's ledger record on noren #16. CI green through
+the round's pushes (Check/Build/deny/Kani-drift; Container red only
+at Trivy — the pre-existing kubectl class, zero findings in the
+noren binary).
+
+**Process notes.** (1) The close battery's clippy is now
+`--all-targets` under the floor — it caught a test-only CapSigner
+import (`e54e492c`) and a 1.101 needless_borrow (`41a6fed8`) that
+CI's test-target-less clippy will never see; per-round clippy stays
+the cadence. (2) The `--features rag` schema regen is the canonical
+invocation — a default-features regen silently drops the rag module
+entries (the committed schema's feature set). (3) The wave-in's
+lock-seed and verification flow ran through temp branches
+(alignment-lock-seed, pin-clippy-pair, item3-v1-fallback,
+item2-listing-leak) — created, verified, fast-forwarded to main,
+deleted; one amend on the item-3 lint rider forced its own temp
+branch once (noted; subsequent fixes got their own commits).
+
 ## 2026-12-30 — the NAVRA-177 remainder round: revocation wired, audience + issuer bound, the fabricated parent closed (noren #16 item 6, NAVRA-177, konro #2's D4/D5)
 
 **The round.** The largest open token-soundness block, framed by the
