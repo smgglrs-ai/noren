@@ -380,7 +380,6 @@ async fn handle_konro_dispatch(
     #[state] state: Arc<KonroState>,
 ) -> CallToolResult {
     use noren_core::auth::capability::{CapabilityPayload, CapabilitySet};
-    use noren_core::identity::CapSigner;
 
     // Gate 1: capability-token session only — delegation is a token
     // operation; permission-set agents have nothing to attenuate from.

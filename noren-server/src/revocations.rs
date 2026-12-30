@@ -96,6 +96,7 @@ impl RevocationStore {
     }
 
     /// An in-memory store with no persistence (tests, tooling).
+    #[cfg(test)]
     pub(crate) fn in_memory() -> Self {
         Self {
             list: Arc::new(TokenRevocationList::new()),
