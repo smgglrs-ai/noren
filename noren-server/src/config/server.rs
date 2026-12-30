@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ServerConfig {
-    /// Unix socket path. Default: `$XDG_RUNTIME_DIR/navra/navra.sock`.
+    /// Unix socket path. Default: `$XDG_RUNTIME_DIR/noren/noren.sock`.
     #[serde(default = "default_socket")]
+    #[schemars(default = "schema_default_socket")]
     pub socket: Option<String>,
     /// TCP listen address (e.g., "127.0.0.1:9315"). Used instead of socket when set.
     pub tcp: Option<String>,
@@ -368,6 +369,17 @@ pub(super) fn default_socket() -> Option<String> {
     // units' RuntimeDirectory=noren. Configs that pin a socket path
     // are grandfathered unchanged.
     dirs::runtime_dir().map(|d| d.join("noren/noren.sock").to_string_lossy().into_owned())
+}
+
+/// The SCHEMA default for `socket`: a portable literal. The schema
+/// must not embed the generating user's runtime dir (the shrink
+/// round's XDG-leak class, resurfaced by the NAVRA-177 round's
+/// regen — `/run/user/<uid>/...` landed in the committed defaults).
+/// The RUNTIME default ([`default_socket`]) resolves
+/// `$XDG_RUNTIME_DIR` per-host; this is only what `noren schema`
+/// prints.
+pub(super) fn schema_default_socket() -> Option<String> {
+    Some("$XDG_RUNTIME_DIR/noren/noren.sock".to_string())
 }
 
 impl ServerConfig {
