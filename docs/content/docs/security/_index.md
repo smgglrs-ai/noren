@@ -40,8 +40,23 @@ Agents authenticate with Ed25519-signed capability tokens that encode:
 - **Permissions** — Allowed operations, tools, and path patterns
 - **Delegation chain** — Parent tokens, with each child ≤ parent scope
 - **Expiry** — Short-lived by default (configurable TTL)
+- **Audience** (`aud`, opt-in) — the server identity a token is
+  bound to: when `[server.identity] audience` is configured, the
+  server stamps it into every token it mints and rejects any token
+  not bound to it (mismatched = cross-server replay; absent =
+  unbound token — both fail closed)
+- **On-behalf-of** (`obo`) — the human principal the chain acts
+  for, carried through every delegation hop
 
 Tokens are CBOR-encoded (375–773 bytes) with 14 μs verification overhead.
+
+Authentication binds the token's issuer claim to the verifying root
+(a genuine signature under a forged `iss` is rejected), consults the
+revocation list on every request, and — when an audience is
+configured — requires the matching `aud` claim.
+
+Tokens can be revoked at runtime: see
+[`POST /api/tokens/revoke`](#per-caller-api-boundaries) below.
 
 ## Delegation Chains
 
@@ -56,6 +71,13 @@ Leader (full access)
 Each delegation step can only narrow permissions — never widen.
 This is enforced cryptographically: the child token includes the
 parent's signature, and the kernel verifies the full chain.
+
+The parent link names the parent token's REAL nonce (the chain
+walks end-to-end), and the parent's bindings carry to every child:
+the audience stays bound to the same server and the on-behalf-of
+identity stays in the audit trail. A child that drops or rebinds
+either fails delegation validation; the actor chain extends at each
+hop and the depth limit counts real hops.
 
 ## Information Flow Control
 
@@ -502,6 +524,16 @@ bind data to that caller (the multi-agent boundary):
   unrestricted filters.
 - **Permissions** (`/api/permissions`): the full ACL dump (every
   set's allow/deny globs and tool rules) requires elevation.
+- **Token revocation** (`POST /api/tokens/revoke`): the operator
+  kill switch for minted capability tokens
+  (`{"token": "noren_cap_v1.*"}`). Elevation-gated like every
+  mutating operator surface. The token is verified against the root
+  signer before it enters the list (garbage and foreign-signed
+  tokens never pollute it); the revoked nonce is checked on every
+  subsequent authentication (fail-closed in the resolution path)
+  and persists across restarts (`revocations.txt` under the data
+  dir). BLAKE3 config agents are removed from config.toml, not
+  revoked.
 - **Agentic chat** (`/api/chat/agent`): the inner tool loop runs
   under the HTTP CALLER's identity — its permission set, its tool
   policy, its session — never a fixed gateway-internal identity.
