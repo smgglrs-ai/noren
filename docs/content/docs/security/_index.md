@@ -482,3 +482,31 @@ delegated token subjects must be DID-shaped (`did:…`, `agent:…`,
 `obo:…`), so a delegated token cannot forge a config agent's name.
 The internal agent-label endpoint is restricted to the caller's
 own agent unless elevated.
+
+### The /api read surface is per-caller: authentication is not authorization
+
+Every `/api` route authenticates the caller, and the read routes
+bind data to that caller (the multi-agent boundary):
+
+- **Sessions** (`/api/sessions`, `/api/sessions/{id}`): each
+  session belongs to the agent whose turns populate it. A
+  non-elevated caller sees only its own sessions, reads and
+  deletes only its own, and can never append into another agent's
+  session; an unknown or turn-less session id is a 404, so one
+  agent cannot probe another's id space. Elevated callers
+  (`admin`/`root`) keep the operator view across all sessions.
+- **Audit** (`/api/audit`): non-elevated callers are scoped to
+  their own blackbox entries by default (an explicit `agent=`
+  filter for another agent requires elevation; the `tool` filter
+  applies within the caller's own scope). Elevated callers keep
+  unrestricted filters.
+- **Permissions** (`/api/permissions`): the full ACL dump (every
+  set's allow/deny globs and tool rules) requires elevation.
+- **Agentic chat** (`/api/chat/agent`): the inner tool loop runs
+  under the HTTP CALLER's identity — its permission set, its tool
+  policy, its session — never a fixed gateway-internal identity.
+
+`/api/status`, `/api/models`, `/api/agents`, and `/api/flows`
+remain authenticated-but-unscoped operator surface (model names,
+agent names, DIDs, capability flags): they back the web dashboard
+and carry no per-agent payloads.

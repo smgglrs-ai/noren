@@ -302,7 +302,52 @@ impl konro_agent::AuditSink for StreamingAuditSink {
 // Handlers
 // ---------------------------------------------------------------------------
 
+/// Authenticate the HTTP caller against the gateway's authenticator
+/// (the /api per-caller boundary, noren #14): the route-level
+/// `auth_middleware` only checks token validity — handlers
+/// re-authenticate to BIND the resource to the caller, mirroring
+/// `require_elevated` (fail closed).
+pub(crate) fn authenticate_caller(
+    server: &noren_core::McpServer,
+    headers: &axum::http::HeaderMap,
+) -> Result<noren_core::auth::AgentIdentity, axum::http::StatusCode> {
+    server
+        .authenticator()
+        .authenticate(headers)
+        .map_err(|_| axum::http::StatusCode::UNAUTHORIZED)
+}
+
+/// The caller's relationship to a session (the ownership predicate
+/// for the `/api/sessions` boundary, noren #14): a session belongs to
+/// the agent whose turns populate it — every turn's `agent` must be
+/// the caller (mixed-owner state fails closed to [`SessionAccess::Other`]).
+enum SessionAccess {
+    /// No turns stored: indistinguishable from a nonexistent session.
+    NotFound,
+    /// Every turn is the caller's own.
+    Own,
+    /// At least one turn belongs to another agent.
+    Other,
+}
+
+fn session_access(memory: &SessionJournal, session_id: &str, caller: &str) -> SessionAccess {
+    let turns = memory.get_session_turns(session_id).unwrap_or_default();
+    if turns.is_empty() {
+        SessionAccess::NotFound
+    } else if turns.iter().all(|t| t.agent == caller) {
+        SessionAccess::Own
+    } else {
+        SessionAccess::Other
+    }
+}
+
 /// POST /api/chat/agent — agentic multi-turn chat with ReAct tool-use loop.
+///
+/// Runs the loop under the HTTP CALLER's identity (noren #14): the
+/// old fixed `ui-agent`/`dev` identity was never registered, failed
+/// its own gateway's auth whenever agents were configured, and
+/// routed tool access through a permission set the caller may not
+/// hold.
 ///
 /// Returns NDJSON stream with event types:
 /// - `{"type": "tool_call", "tool": "...", "args": {...}}`
@@ -313,6 +358,7 @@ impl konro_agent::AuditSink for StreamingAuditSink {
 /// - `{"type": "error", "message": "..."}`
 pub(crate) async fn handle_agentic_chat(
     State(state): State<Arc<AgentChatState>>,
+    headers: axum::http::HeaderMap,
     axum::Json(req): axum::Json<AgentChatRequest>,
 ) -> impl IntoResponse {
     if req.prompt.is_empty() {
@@ -327,10 +373,58 @@ pub(crate) async fn handle_agentic_chat(
             .into_response();
     }
 
+    // The caller's identity (noren #14): authentication is not
+    // authorization — the loop below runs as THIS agent, under its
+    // permission set, with its tool policy.
+    let caller = match authenticate_caller(&state.server, &headers) {
+        Ok(c) => c,
+        Err(code) => {
+            return (
+                code,
+                [("content-type", "application/x-ndjson")],
+                format!(
+                    "{}\n",
+                    serde_json::json!({"type": "error", "message": "authentication required"})
+                ),
+            )
+                .into_response();
+        }
+    };
+
     // Get or create session
     let session_id = req
         .session_id
+        .clone()
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+
+    // Writing into another agent's session is a cross-agent write
+    // (noren #14): the pentest proved any authenticated agent could
+    // append to — and thereby poison — any session id. Ownership is
+    // strict here (no elevation bypass): a turn's `agent` field IS
+    // the ownership record, and an elevated append would create a
+    // mixed-owner session both agents then fail closed on.
+    if let SessionAccess::Other = state
+        .memory
+        .with(|mem| session_access(mem, &session_id, &caller.name))
+    {
+        tracing::warn!(
+            caller = %caller.name,
+            session_id = %session_id,
+            "Agentic chat denied: session belongs to another agent (noren #14)"
+        );
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            [("content-type", "application/x-ndjson")],
+            format!(
+                "{}\n",
+                serde_json::json!({
+                    "type": "error",
+                    "message": "session belongs to another agent"
+                })
+            ),
+        )
+            .into_response();
+    }
 
     // Build the NDJSON event channel
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
@@ -364,7 +458,8 @@ pub(crate) async fn handle_agentic_chat(
     let context_retriever = state.context_retriever.clone();
     let sid = session_id.clone();
 
-    // Store the user turn
+    // Store the user turn — under the CALLER's name: the turn's
+    // agent field is the session's ownership record.
     let now_ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -373,7 +468,7 @@ pub(crate) async fn handle_agentic_chat(
     let user_turn = Turn {
         turn_id: uuid::Uuid::new_v4().to_string(),
         session_id: sid.clone(),
-        agent: "ui-agent".to_string(),
+        agent: caller.name.clone(),
         messages: vec![Message {
             role: Role::User,
             content: prompt.clone(),
@@ -394,13 +489,14 @@ pub(crate) async fn handle_agentic_chat(
     let tx_done = tx.clone();
     let sid_bg = sid.clone();
     let memory_bg = shared_memory.clone();
+    let caller_bg = caller.clone();
 
     tokio::spawn(async move {
-        // Create in-process transport and connect
-        let transport = DirectTransport::new(
-            server,
-            noren_core::auth::AgentIdentity::new("ui-agent", "dev"),
-        );
+        // Create in-process transport and connect — under the
+        // CALLER's identity (noren #14): the loop's tool calls hit
+        // the same tool-policy engine as any other call the caller
+        // makes.
+        let transport = DirectTransport::new(server, caller_bg);
         let peer = match crate::direct_transport::connect_direct_peer(transport).await {
             Ok(p) => p,
             Err(e) => {
@@ -446,7 +542,7 @@ pub(crate) async fn handle_agentic_chat(
                 let assistant_turn = Turn {
                     turn_id: uuid::Uuid::new_v4().to_string(),
                     session_id: sid_bg.clone(),
-                    agent: "ui-agent".to_string(),
+                    agent: caller.name.clone(),
                     messages: vec![Message {
                         role: Role::Assistant,
                         content: tool_result.response.clone(),
@@ -511,10 +607,33 @@ pub(crate) async fn handle_agentic_chat(
 // ---------------------------------------------------------------------------
 
 /// GET /api/sessions — list chat sessions.
+///
+/// Non-elevated callers see only their OWN sessions (noren #14): the
+/// pentest proved any authenticated agent could enumerate every
+/// other agent's session ids, turn counts, and timestamps.
 pub(crate) async fn handle_list_sessions(
     State(state): State<Arc<AgentChatState>>,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    let sessions = state.memory.with(list_sessions_from_memory);
+    let caller = match authenticate_caller(&state.server, &headers) {
+        Ok(c) => c,
+        Err(code) => {
+            return (
+                code,
+                axum::Json(serde_json::json!({"error": "unauthorized"})),
+            )
+                .into_response();
+        }
+    };
+    let elevated = crate::memory_tools::is_elevated(caller.permissions.as_str());
+    let sessions = state.memory.with(|mem| {
+        list_sessions_from_memory(mem)
+            .into_iter()
+            .filter(|s| {
+                elevated || matches!(session_access(mem, &s.id, &caller.name), SessionAccess::Own)
+            })
+            .collect::<Vec<_>>()
+    });
     axum::Json(serde_json::json!({ "sessions": sessions }))
 }
 
@@ -535,13 +654,55 @@ pub(crate) async fn handle_create_session(
 }
 
 /// GET /api/sessions/{id} — get session history.
+///
+/// Owner-or-elevated (noren #14): the pentest proved a deny-all
+/// readonly agent could read ANY session's full turn content.
 pub(crate) async fn handle_get_session(
     State(state): State<Arc<AgentChatState>>,
+    headers: axum::http::HeaderMap,
     axum::extract::Path(session_id): axum::extract::Path<String>,
 ) -> impl IntoResponse {
+    let caller = match authenticate_caller(&state.server, &headers) {
+        Ok(c) => c,
+        Err(code) => {
+            return (
+                code,
+                axum::Json(serde_json::json!({"error": "unauthorized"})),
+            )
+                .into_response();
+        }
+    };
+
     let turns = state
         .memory
         .with(|mem| mem.get_session_turns(&session_id).unwrap_or_default());
+
+    // A session with no stored turns is indistinguishable from a
+    // nonexistent one: 404, never an empty 200 (no existence oracle
+    // for other agents' id space).
+    if turns.is_empty() {
+        return (
+            axum::http::StatusCode::NOT_FOUND,
+            axum::Json(serde_json::json!({"error": "session not found"})),
+        )
+            .into_response();
+    }
+
+    let elevated = crate::memory_tools::is_elevated(caller.permissions.as_str());
+    if !elevated && turns.iter().any(|t| t.agent != caller.name) {
+        tracing::warn!(
+            caller = %caller.name,
+            session_id = %session_id,
+            "Session read denied: session belongs to another agent (noren #14)"
+        );
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            axum::Json(serde_json::json!({
+                "error": "session belongs to another agent"
+            })),
+        )
+            .into_response();
+    }
 
     let turn_infos: Vec<TurnInfo> = turns
         .iter()
@@ -568,10 +729,55 @@ pub(crate) async fn handle_get_session(
 }
 
 /// DELETE /api/sessions/{id} — delete a session.
+///
+/// Owner-or-elevated (noren #14): the pentest proved a deny-all
+/// readonly agent could delete ANY session.
 pub(crate) async fn handle_delete_session(
     State(state): State<Arc<AgentChatState>>,
+    headers: axum::http::HeaderMap,
     axum::extract::Path(session_id): axum::extract::Path<String>,
 ) -> impl IntoResponse {
+    let caller = match authenticate_caller(&state.server, &headers) {
+        Ok(c) => c,
+        Err(code) => {
+            return (
+                code,
+                axum::Json(serde_json::json!({"error": "unauthorized"})),
+            )
+                .into_response();
+        }
+    };
+
+    // Ownership before the clear: clear_session succeeds even for
+    // unknown ids, so the existence/ownership check comes first.
+    let access = state
+        .memory
+        .with(|mem| session_access(mem, &session_id, &caller.name));
+    match access {
+        SessionAccess::NotFound => {
+            return (
+                axum::http::StatusCode::NOT_FOUND,
+                axum::Json(serde_json::json!({"error": "session not found"})),
+            )
+                .into_response();
+        }
+        SessionAccess::Other if !crate::memory_tools::is_elevated(caller.permissions.as_str()) => {
+            tracing::warn!(
+                caller = %caller.name,
+                session_id = %session_id,
+                "Session delete denied: session belongs to another agent (noren #14)"
+            );
+            return (
+                axum::http::StatusCode::FORBIDDEN,
+                axum::Json(serde_json::json!({
+                    "error": "session belongs to another agent"
+                })),
+            )
+                .into_response();
+        }
+        _ => {}
+    }
+
     match state.memory.with(|mem| mem.clear_session(&session_id)) {
         Ok(()) => axum::Json(serde_json::json!({"deleted": true})),
         Err(e) => axum::Json(serde_json::json!({"deleted": false, "error": format!("{e}")})),
@@ -940,6 +1146,439 @@ mod tests {
         assert!(
             turn_count >= 2,
             "expected at least 2 turns (2 user messages), got {turn_count}"
+        );
+    }
+
+    // --- The /api per-caller boundary (noren #14 regression rows) ---
+    //
+    // The S7 pentest (konro #1) proved the /api surface treated
+    // authentication as authorization: a deny-all readonly agent
+    // read AND deleted another agent's session (full CLASSIFIED
+    // turn content), enumerated every session id, and dumped the
+    // full ACL config. These rows replay the live attack cases
+    // against the gated surface.
+
+    /// Machine-generated-looking tokens that pass the entropy guard.
+    const PENTEST_TOKEN: &str = "9f3k2m8q4v7w1z5x0b6n3c8d5g4h2j7l9r4t6y8u";
+    const WEAK_TOKEN: &str = "0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
+    const ROOT_TOKEN: &str = "z9y8x7w6v5u4t3s2r1q0p9o8n7m6l5k4j3i2h1g0f";
+
+    fn build_multi_agent_state() -> Arc<AgentChatState> {
+        use noren_core::auth::TokenAuthenticator;
+        let mut auth = TokenAuthenticator::new();
+        auth.register(
+            PENTEST_TOKEN,
+            noren_core::auth::AgentIdentity::new("pentest-agent", "agent"),
+        )
+        .unwrap();
+        auth.register(
+            WEAK_TOKEN,
+            noren_core::auth::AgentIdentity::new("weak-agent", "readonly"),
+        )
+        .unwrap();
+        auth.register(
+            ROOT_TOKEN,
+            noren_core::auth::AgentIdentity::new("root-agent", "root"),
+        )
+        .unwrap();
+
+        let server = Arc::new(noren_core::McpServer::builder().authenticator(auth).build());
+        let model = Arc::new(StubBackend) as Arc<dyn ModelBackend>;
+        let forge = Arc::new(ForgeService::empty());
+        let memory = Arc::new(SharedMemory::new(SessionJournal::open_memory().unwrap()));
+
+        Arc::new(AgentChatState {
+            server,
+            model,
+            forge,
+            memory,
+            _listen_addr: "127.0.0.1:0".to_string(),
+            context_retriever: None,
+        })
+    }
+
+    /// Seed a session owned by `agent`, pentest-repro shape: a turn
+    /// holding classified content.
+    fn seed_session(state: &Arc<AgentChatState>, session_id: &str, agent: &str) {
+        state
+            .memory
+            .with(|mem| {
+                mem.add_turn(&Turn {
+                    turn_id: uuid::Uuid::new_v4().to_string(),
+                    session_id: session_id.to_string(),
+                    agent: agent.to_string(),
+                    messages: vec![Message {
+                        role: Role::User,
+                        content: "create a session with secret content CLASSIFIED-XYZ".to_string(),
+                        timestamp: 1000,
+                        metadata: None,
+                    }],
+                    created_at: 1000,
+                    fork_id: None,
+                    parent_fork: None,
+                })
+            })
+            .unwrap();
+    }
+
+    async fn req_with_token(
+        router: &axum::Router,
+        method: &str,
+        path: &str,
+        token: &str,
+        body: Option<serde_json::Value>,
+    ) -> (StatusCode, serde_json::Value) {
+        let builder = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", format!("Bearer {token}"));
+        let req = match body {
+            Some(b) => builder
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::to_string(&b).unwrap()))
+                .unwrap(),
+            None => builder.body(Body::empty()).unwrap(),
+        };
+        let resp = router.clone().oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or(serde_json::json!({
+            "raw": String::from_utf8_lossy(&bytes).to_string()
+        }));
+        (status, json)
+    }
+
+    #[tokio::test]
+    async fn cross_agent_session_read_denied() {
+        // The pentest's live attack: weak-agent (deny-all readonly)
+        // read pentest-agent's session — the full CLASSIFIED-XYZ
+        // turn content came back 200. Now: 403 for the cross-agent
+        // read; owner and elevated still pass.
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state.clone());
+        seed_session(&state, "pentest-private-s1", "pentest-agent");
+
+        // The attack: weak-agent reads pentest-agent's session.
+        let (status, json) = req_with_token(
+            &router,
+            "GET",
+            "/sessions/pentest-private-s1",
+            WEAK_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "cross-agent read must 403");
+        assert!(
+            json["error"].as_str().unwrap().contains("another agent"),
+            "the denial must name the boundary, got: {json}"
+        );
+
+        // Control: the owner reads it.
+        let (status, json) = req_with_token(
+            &router,
+            "GET",
+            "/sessions/pentest-private-s1",
+            PENTEST_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            json["turns"][0]["messages"][0]["content"],
+            "create a session with secret content CLASSIFIED-XYZ"
+        );
+
+        // Control: elevated override (operator recovery).
+        let (status, _) = req_with_token(
+            &router,
+            "GET",
+            "/sessions/pentest-private-s1",
+            ROOT_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn cross_agent_session_delete_denied() {
+        // The pentest's live attack: weak-agent DELETED pentest-agent's
+        // session (200). Now: 403, the session survives, and the
+        // owner's delete still works.
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state.clone());
+        seed_session(&state, "pentest-private-s1", "pentest-agent");
+
+        let (status, json) = req_with_token(
+            &router,
+            "DELETE",
+            "/sessions/pentest-private-s1",
+            WEAK_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "cross-agent delete must 403");
+        assert!(
+            json["error"].as_str().unwrap().contains("another agent"),
+            "got: {json}"
+        );
+        assert_eq!(
+            state
+                .memory
+                .with(|mem| mem.turn_count("pentest-private-s1").unwrap()),
+            1,
+            "the session must survive the denied delete"
+        );
+
+        // Control: the owner deletes it.
+        let (status, json) = req_with_token(
+            &router,
+            "DELETE",
+            "/sessions/pentest-private-s1",
+            PENTEST_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["deleted"], true);
+        assert_eq!(
+            state
+                .memory
+                .with(|mem| mem.turn_count("pentest-private-s1").unwrap()),
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn cross_agent_session_write_denied() {
+        // The write-side boundary the pentest's repro implies: a
+        // cross-agent POST /chat/agent into another agent's session
+        // id must 403 BEFORE any turn is stored (poisoning another
+        // agent's history is the same disclosure in reverse).
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state.clone());
+        seed_session(&state, "pentest-private-s1", "pentest-agent");
+
+        let (status, body) = req_with_token(
+            &router,
+            "POST",
+            "/chat/agent",
+            WEAK_TOKEN,
+            Some(serde_json::json!({
+                "prompt": "poison attempt",
+                "session_id": "pentest-private-s1",
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "cross-agent write must 403");
+        assert!(
+            body["error"].as_str().unwrap().contains("another agent")
+                || body["message"].as_str().unwrap().contains("another agent"),
+            "got: {body}"
+        );
+        // Exactly the seeded turn — nothing appended.
+        assert_eq!(
+            state
+                .memory
+                .with(|mem| mem.turn_count("pentest-private-s1").unwrap()),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn session_list_scoped_to_caller() {
+        // The enumeration leak: the pentest's weak-agent could list
+        // every agent's session ids and turn counts. Non-elevated
+        // callers now see only their own; elevated see all.
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state.clone());
+        seed_session(&state, "pentest-private-s1", "pentest-agent");
+        seed_session(&state, "weak-own-s1", "weak-agent");
+
+        let (status, json) = req_with_token(&router, "GET", "/sessions", WEAK_TOKEN, None).await;
+        assert_eq!(status, StatusCode::OK);
+        let ids: Vec<&str> = json["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["id"].as_str())
+            .collect();
+        assert_eq!(ids, vec!["weak-own-s1"], "weak-agent sees only its own");
+
+        let (status, json) = req_with_token(&router, "GET", "/sessions", PENTEST_TOKEN, None).await;
+        assert_eq!(status, StatusCode::OK);
+        let ids: Vec<&str> = json["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["id"].as_str())
+            .collect();
+        assert_eq!(ids, vec!["pentest-private-s1"]);
+
+        // Elevated: the operator view sees everything.
+        let (status, json) = req_with_token(&router, "GET", "/sessions", ROOT_TOKEN, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["sessions"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn unknown_session_is_404_not_empty_200() {
+        // No existence oracle for other agents' id space: a session
+        // with no stored turns is indistinguishable from a
+        // nonexistent one.
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state);
+
+        let (status, _) =
+            req_with_token(&router, "GET", "/sessions/never-created", WEAK_TOKEN, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _) = req_with_token(
+            &router,
+            "DELETE",
+            "/sessions/never-created",
+            WEAK_TOKEN,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn chat_loop_records_and_runs_under_caller_identity() {
+        // noren #14: the loop ran under the FIXED `ui-agent`/`dev`
+        // identity — unregistered (auth failure whenever agents are
+        // configured) and privilege-routing through a set the caller
+        // may not hold. The turn's `agent` field — the ownership
+        // record — must be the HTTP caller's name.
+        let state = build_multi_agent_state();
+        let router = build_agent_routes(state.clone());
+        let session_id = uuid::Uuid::new_v4().to_string();
+
+        let (status, _body) = req_with_token(
+            &router,
+            "POST",
+            "/chat/agent",
+            PENTEST_TOKEN,
+            Some(serde_json::json!({
+                "prompt": "hello from pentest-agent",
+                "session_id": session_id,
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+
+        // The user turn is stored synchronously before the loop
+        // spawns — assert its owner immediately.
+        let owner = state.memory.with(|mem| {
+            mem.get_session_turns(&session_id)
+                .unwrap_or_default()
+                .first()
+                .map(|t| t.agent.clone())
+                .unwrap_or_default()
+        });
+        assert_eq!(
+            owner, "pentest-agent",
+            "the turn's agent field must be the caller's name, not the fixed ui-agent"
+        );
+
+        // The loop runs under the caller's identity end-to-end: the
+        // in-process transport presents it to the gateway (pinned
+        // directly below).
+    }
+
+    #[tokio::test]
+    async fn direct_transport_presents_identity_to_gateway() {
+        // The transport's identity was constructed but never wired
+        // into the handler — in-process calls authenticated against
+        // EMPTY headers (the pentest's "Authentication required"
+        // failure whenever agents are configured). A registered
+        // tool must observe the CALLER's identity through the
+        // transport, and an unregistered identity must fail closed.
+        use noren_core::permissions::tool_rules::{ToolPermissions, ToolPolicy};
+        use noren_protocol::ToolDefinition;
+
+        let observed: Arc<std::sync::Mutex<String>> =
+            Arc::new(std::sync::Mutex::new(String::new()));
+
+        let mut def = ToolDefinition::new(
+            "whoami",
+            "Echoes the calling agent's name",
+            noren_protocol::compat::tool_input_schema(None, None),
+        );
+        def.annotations = Some(noren_protocol::ToolAnnotations::new().read_only(true));
+
+        let mut auth = noren_core::auth::TokenAuthenticator::new();
+        auth.register(
+            PENTEST_TOKEN,
+            noren_core::auth::AgentIdentity::new("pentest-agent", "agent"),
+        )
+        .unwrap();
+
+        let obs = observed.clone();
+        let server = Arc::new(
+            noren_core::McpServer::builder()
+                .authenticator(auth)
+                .tool(def, move |_args, ctx| {
+                    let obs = obs.clone();
+                    Box::pin(async move {
+                        *obs.lock().unwrap() = ctx.agent.name.clone();
+                        noren_protocol::CallToolResponse::Complete(
+                            noren_protocol::CallToolResult::text("ok"),
+                        )
+                    })
+                })
+                // The fail-closed carve-out is anonymous-mode only:
+                // allow the tool for the registered set so the call
+                // reaches the handler.
+                .tool_permissions("agent", ToolPermissions::new(vec![], ToolPolicy::Allow))
+                .build(),
+        );
+
+        // The caller's identity flows through the transport.
+        let transport = DirectTransport::new(
+            Arc::clone(&server),
+            noren_core::auth::AgentIdentity::new("pentest-agent", "agent"),
+        );
+        let peer = crate::direct_transport::connect_direct_peer(transport)
+            .await
+            .expect("connect");
+        let mut client = McpClient::new(peer);
+        client
+            .call_tool("whoami", serde_json::json!({}))
+            .await
+            .expect("tool call");
+        assert_eq!(
+            *observed.lock().unwrap(),
+            "pentest-agent",
+            "the gateway must see the transport's caller identity"
+        );
+        client.close();
+
+        // An UNREGISTERED identity fails closed — the old behavior
+        // authenticated against empty headers and leaked the
+        // anonymous path; with the identity wired, an unknown agent
+        // is rejected (at the handshake or at the call, whichever
+        // the transport surfaces first).
+        *observed.lock().unwrap() = String::new();
+        let transport = DirectTransport::new(
+            server,
+            noren_core::auth::AgentIdentity::new("ghost-agent", "agent"),
+        );
+        match crate::direct_transport::connect_direct_peer(transport).await {
+            // Fail-closed at the handshake — correct.
+            Err(_) => {}
+            Ok(peer) => {
+                let mut client = McpClient::new(peer);
+                let result = client.call_tool("whoami", serde_json::json!({})).await;
+                assert!(
+                    result.is_err(),
+                    "an unregistered identity must fail closed through the transport"
+                );
+            }
+        }
+        assert!(
+            observed.lock().unwrap().is_empty(),
+            "no handler may run for the unregistered identity"
         );
     }
 }

@@ -671,38 +671,95 @@ pub(crate) fn attach_ui_routes(
         })
 
         // --- API: Audit log (blackbox entries with pagination) ---
+        // The per-caller boundary (noren #14): authentication is not
+        // authorization. Non-elevated callers are scoped to their OWN
+        // entries by default (no `agent` filter = own); querying
+        // another agent's trail requires elevation — the pentest
+        // proved a deny-all readonly agent could read any agent's
+        // blackbox with arbitrary filters.
         .route("/audit", {
             let server = Arc::clone(server);
-            axum::routing::get(move |query: axum::extract::Query<std::collections::HashMap<String, String>>| {
+            axum::routing::get(move |headers: axum::http::HeaderMap,
+                                    query: axum::extract::Query<std::collections::HashMap<String, String>>| {
                 let server = server.clone();
                 async move {
-                    let limit: usize = query.get("limit").and_then(|s| s.parse().ok()).unwrap_or(50);
-                    let offset: usize = query.get("offset").and_then(|s| s.parse().ok()).unwrap_or(0);
-                    let agent = query.get("agent").map(|s| s.as_str());
+                    let caller = match server
+                        .authenticator()
+                        .authenticate(&headers)
+                    {
+                        Ok(c) => c,
+                        Err(_) => {
+                            return (
+                                axum::http::StatusCode::UNAUTHORIZED,
+                                axum::Json(serde_json::json!({"error": "unauthorized"})),
+                            )
+                                .into_response();
+                        }
+                    };
+                    let elevated =
+                        crate::memory_tools::is_elevated(caller.permissions.as_str());
+                    let limit: usize =
+                        query.get("limit").and_then(|s| s.parse().ok()).unwrap_or(50);
+                    let offset: usize =
+                        query.get("offset").and_then(|s| s.parse().ok()).unwrap_or(0);
                     let tool = query.get("tool").map(|s| s.as_str());
+                    let agent_filter: Option<String> = match query.get("agent") {
+                        Some(a) if !elevated && a != &caller.name => {
+                            tracing::warn!(
+                                caller = %caller.name,
+                                target_agent = %a,
+                                "Audit query for another agent denied: caller is not elevated (noren #14)"
+                            );
+                            return (
+                                axum::http::StatusCode::FORBIDDEN,
+                                axum::Json(serde_json::json!({
+                                    "error": "agents may only query their own audit entries"
+                                })),
+                            )
+                                .into_response();
+                        }
+                        // Default scope: the caller's own entries.
+                        None if !elevated => Some(caller.name.clone()),
+                        other => other.cloned(),
+                    };
 
                     if let Some(bb) = server.blackbox() {
-                        let (entries, total) = bb.query(limit, offset, agent, tool);
+                        let (entries, total) =
+                            bb.query(limit, offset, agent_filter.as_deref(), tool);
                         axum::Json(serde_json::json!({
                             "entries": entries,
                             "total": total,
                         }))
+                        .into_response()
                     } else {
                         axum::Json(serde_json::json!({
                             "entries": [],
                             "total": 0,
                         }))
+                        .into_response()
                     }
                 }
             })
         })
 
         // --- API: Permissions ---
+        // Elevation-gated (noren #14): the full ACL config — every
+        // set's allow/deny globs and tool rules — is operator
+        // intelligence; the pentest proved any authenticated agent
+        // could dump it.
         .route("/permissions", {
             let permissions = cfg.permissions.clone();
-            axum::routing::get(move || {
+            let auth_server = Arc::clone(server);
+            axum::routing::get(move |headers: axum::http::HeaderMap| {
                 let permissions = permissions.clone();
+                let auth_server = auth_server.clone();
                 async move {
+                    if let Err(code) = require_elevated(&auth_server, &headers) {
+                        return (code, axum::Json(serde_json::json!({
+                            "error": "elevated permission set (admin/root) required"
+                        })))
+                            .into_response();
+                    }
                     let sets: serde_json::Map<String, serde_json::Value> = permissions.iter().map(|(name, pset)| {
                         (name.clone(), serde_json::json!({
                             "ring": pset.ring,
@@ -718,7 +775,7 @@ pub(crate) fn attach_ui_routes(
                             }).collect::<Vec<_>>(),
                         }))
                     }).collect();
-                    axum::Json(serde_json::json!({ "permission_sets": sets }))
+                    axum::Json(serde_json::json!({ "permission_sets": sets })).into_response()
                 }
             })
         })

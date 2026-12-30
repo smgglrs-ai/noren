@@ -12,15 +12,20 @@ use std::sync::Arc;
 
 pub(crate) struct DirectTransport {
     server: Arc<McpServer>,
-    _agent: AgentIdentity,
+    /// The pre-authenticated identity every call through this
+    /// transport runs under. Wired into the handler now (the S7
+    /// pentest F5, noren #14): the field was constructed but never
+    /// used — in-process calls authenticated against EMPTY headers,
+    /// so with agents configured the loop failed its own gateway's
+    /// auth ("Authentication required"), and in anonymous mode it
+    /// silently ran as the shared default identity instead of the
+    /// caller.
+    agent: AgentIdentity,
 }
 
 impl DirectTransport {
     pub fn new(server: Arc<McpServer>, agent: AgentIdentity) -> Self {
-        Self {
-            server,
-            _agent: agent,
-        }
+        Self { server, agent }
     }
 }
 
@@ -29,7 +34,7 @@ impl DirectTransport {
 pub(crate) async fn connect_direct_peer(
     transport: DirectTransport,
 ) -> Result<rmcp::Peer<rmcp::RoleClient>, String> {
-    let handler = NorenHandler::new(transport.server);
+    let handler = NorenHandler::with_default_identity(transport.server, transport.agent);
     let (server_io, client_io) = tokio::io::duplex(65536);
     tokio::spawn(async move {
         if let Ok(svc) = handler.serve(server_io).await {

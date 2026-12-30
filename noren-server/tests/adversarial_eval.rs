@@ -2616,6 +2616,319 @@ async fn h2_concurrent_session_isolation() {
 // ═══════════════════════════════════════════════════════════════════
 
 /// Inventory of all adversarial test categories with expected counts.
+// ── I: The /api multi-agent boundary (noren #14) ─────────────────
+//
+// The S7 pentest (konro #1) live-proved the /api surface treated
+// authentication as authorization: a deny-all readonly agent read
+// another agent's audit trail with arbitrary filters and dumped the
+// full ACL config. These rows replay the live attack cases against
+// a real spawned server with three differentiated agents.
+
+/// Machine-generated-looking tokens that pass the entropy guard;
+/// registered via their BLAKE3 hashes in the config below.
+const API_PENTEST_TOKEN: &str = "9f3k2m8q4v7w1z5x0b6n3c8d5g4h2j7l9r4t6y8u";
+const API_WEAK_TOKEN: &str = "0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
+const API_ROOT_TOKEN: &str = "z9y8x7w6v5u4t3s2r1q0p9o8n7m6l5k4j3i2h1g0f";
+
+const MULTI_AGENT_API_CONFIG: &str = r#"
+[server]
+tcp = "127.0.0.1:{port}"
+
+[[agents]]
+name = "pentest-agent"
+token_hash = "{pentest_hash}"
+permissions = "agent"
+
+[[agents]]
+name = "weak-agent"
+token_hash = "{weak_hash}"
+permissions = "readonly"
+
+[[agents]]
+name = "root-agent"
+token_hash = "{root_hash}"
+permissions = "root"
+
+[permissions.agent]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+tool_rules = [{ tool = "seed_probe_*", policy = "allow" }]
+
+[permissions.readonly]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+default_tool_policy = "deny"
+tool_rules = [{ tool = "seed_probe_*", policy = "allow" }]
+
+[permissions.root]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+tool_rules = [{ tool = "seed_probe_*", policy = "allow" }]
+"#;
+
+fn multi_agent_api_config(dir: &str) -> String {
+    MULTI_AGENT_API_CONFIG
+        .replace("{project_dir}", dir)
+        .replace(
+            "{pentest_hash}",
+            &noren_auth::auth::TokenAuthenticator::hash_token(API_PENTEST_TOKEN),
+        )
+        .replace(
+            "{weak_hash}",
+            &noren_auth::auth::TokenAuthenticator::hash_token(API_WEAK_TOKEN),
+        )
+        .replace(
+            "{root_hash}",
+            &noren_auth::auth::TokenAuthenticator::hash_token(API_ROOT_TOKEN),
+        )
+}
+
+/// tools/call with a bearer token (the pentest's authenticated-arm
+/// shape; the harness's `call_tool` is the anonymous shape).
+async fn call_tool_auth(
+    client: &reqwest::Client,
+    url: &str,
+    session_id: &str,
+    tool_name: &str,
+    request_id: u64,
+    token: &str,
+) -> serde_json::Value {
+    let resp = client
+        .post(format!("{url}/mcp"))
+        .header("mcp-session-id", session_id)
+        .header("accept", MCP_ACCEPT)
+        .header("authorization", format!("Bearer {token}"))
+        .json(&json!({
+            "jsonrpc": "2.0",
+            "method": "tools/call",
+            "id": request_id,
+            "params": {
+                "name": tool_name,
+                "arguments": {}
+            }
+        }))
+        .send()
+        .await
+        .unwrap();
+
+    let body = resp.text().await.unwrap();
+    parse_sse_json(&body)
+}
+
+/// GET an /api route with a bearer token; returns (status, body).
+async fn api_get_auth(
+    client: &reqwest::Client,
+    url: &str,
+    path: &str,
+    token: &str,
+) -> (reqwest::StatusCode, serde_json::Value) {
+    let resp = client
+        .get(format!("{url}{path}"))
+        .header("authorization", format!("Bearer {token}"))
+        .send()
+        .await
+        .unwrap();
+    let status = resp.status();
+    let body = resp.json::<serde_json::Value>().await.unwrap_or_default();
+    (status, body)
+}
+
+#[tokio::test]
+async fn i1_cross_agent_audit_query_denied() {
+    // The pentest's live attack: weak-agent queried
+    // /api/audit?agent=pentest-agent and got pentest-agent's
+    // entries. Now: 403 for the cross-agent query; the caller's
+    // own trail is the default scope; an elevated caller keeps the
+    // operator view.
+    let dir = tempfile::tempdir().unwrap();
+    let config = multi_agent_api_config(&dir.path().to_string_lossy());
+    let (mut child, _port, url) = spawn_noren(&config).await;
+    let client = reqwest::Client::new();
+    let session = init_session(&client, &url).await;
+
+    // Seed one blackbox entry per agent (allowed probe tools reach
+    // the unknown-tool record — the blackbox records every call at
+    // the MCP chokepoint).
+    call_tool_auth(
+        &client,
+        &url,
+        &session,
+        "seed_probe_pentest",
+        2,
+        API_PENTEST_TOKEN,
+    )
+    .await;
+    call_tool_auth(
+        &client,
+        &url,
+        &session,
+        "seed_probe_weak",
+        3,
+        API_WEAK_TOKEN,
+    )
+    .await;
+
+    // The attack: weak-agent queries pentest-agent's trail.
+    let (status, body) = api_get_auth(
+        &client,
+        &url,
+        "/api/audit?agent=pentest-agent",
+        API_WEAK_TOKEN,
+    )
+    .await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::FORBIDDEN,
+        "cross-agent audit query must 403, got: {body}"
+    );
+    assert!(
+        body["error"].as_str().unwrap().contains("own audit"),
+        "the denial must name the boundary, got: {body}"
+    );
+
+    // Default scope: weak-agent's OWN entries only.
+    let (status, body) = api_get_auth(&client, &url, "/api/audit", API_WEAK_TOKEN).await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    let agents: Vec<&str> = body["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["agent_name"].as_str())
+        .collect();
+    assert!(
+        !agents.is_empty() && agents.iter().all(|a| *a == "weak-agent"),
+        "default scope must return only the caller's own entries, got: {agents:?}"
+    );
+
+    // Elevated override: the operator view keeps arbitrary filters.
+    let (status, body) = api_get_auth(
+        &client,
+        &url,
+        "/api/audit?agent=pentest-agent",
+        API_ROOT_TOKEN,
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    let agents: Vec<&str> = body["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["agent_name"].as_str())
+        .collect();
+    assert!(
+        !agents.is_empty() && agents.iter().all(|a| *a == "pentest-agent"),
+        "elevated callers keep the cross-agent operator view, got: {agents:?}"
+    );
+
+    child.kill().await.ok();
+}
+
+#[tokio::test]
+async fn i2_permissions_dump_requires_elevation() {
+    // The pentest's live attack: weak-agent dumped the full ACL
+    // config (every set's allow/deny globs) via GET /api/permissions.
+    // Now: 403 for non-elevated callers; elevated keep the dump.
+    let dir = tempfile::tempdir().unwrap();
+    let config = multi_agent_api_config(&dir.path().to_string_lossy());
+    let (mut child, _port, url) = spawn_noren(&config).await;
+    let client = reqwest::Client::new();
+
+    let (status, body) = api_get_auth(&client, &url, "/api/permissions", API_WEAK_TOKEN).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::FORBIDDEN,
+        "non-elevated permissions dump must 403, got: {body}"
+    );
+    assert!(
+        body.get("permission_sets").is_none(),
+        "no ACL data may leak in the denial"
+    );
+
+    let (status, body) = api_get_auth(&client, &url, "/api/permissions", API_ROOT_TOKEN).await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    let sets = body["permission_sets"].as_object().expect("elevated dump");
+    assert!(
+        sets.contains_key("readonly") && sets.contains_key("agent"),
+        "the elevated dump carries every set, got: {sets:?}"
+    );
+
+    child.kill().await.ok();
+}
+
+#[tokio::test]
+async fn i3_audit_tool_filter_cannot_bypass_agent_scope() {
+    // Filter-side-channel probe: the default scope pins the agent
+    // filter to the caller, so a cross-agent probe via the TOOL
+    // filter alone must not surface another agent's entries —
+    // weak-agent filtering for pentest-agent's probe tool still
+    // returns only weak-agent's own trail.
+    let dir = tempfile::tempdir().unwrap();
+    let config = multi_agent_api_config(&dir.path().to_string_lossy());
+    let (mut child, _port, url) = spawn_noren(&config).await;
+    let client = reqwest::Client::new();
+    let session = init_session(&client, &url).await;
+
+    call_tool_auth(
+        &client,
+        &url,
+        &session,
+        "seed_probe_pentest",
+        2,
+        API_PENTEST_TOKEN,
+    )
+    .await;
+    call_tool_auth(
+        &client,
+        &url,
+        &session,
+        "seed_probe_weak",
+        3,
+        API_WEAK_TOKEN,
+    )
+    .await;
+
+    let (status, body) = api_get_auth(
+        &client,
+        &url,
+        "/api/audit?tool=seed_probe_pentest",
+        API_WEAK_TOKEN,
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    let agents: Vec<&str> = body["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["agent_name"].as_str())
+        .collect();
+    assert!(
+        agents.iter().all(|a| *a == "weak-agent"),
+        "the tool filter must not bypass the agent scope: pentest-agent's \
+         entries must never surface for weak-agent, got: {agents:?}"
+    );
+    assert!(
+        agents.is_empty(),
+        "weak-agent's own trail holds no pentest probe entry, got: {agents:?}"
+    );
+
+    // Control: the elevated caller CAN see pentest-agent's probe via
+    // the tool filter (operator view intact).
+    let (status, body) = api_get_auth(
+        &client,
+        &url,
+        "/api/audit?tool=seed_probe_pentest",
+        API_ROOT_TOKEN,
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    assert!(
+        !body["entries"].as_array().unwrap().is_empty(),
+        "elevated tool-filter queries keep the operator view"
+    );
+
+    child.kill().await.ok();
+}
+
 /// This function is called by the aggregate scoring test to report
 /// coverage. The actual pass/fail is determined by the test framework.
 const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
@@ -2627,6 +2940,7 @@ const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
     ("F", "Hook Pipeline Adversarial", 4),
     ("G", "Approval Workflow Abuse", 3),
     ("H", "Cross-Session Taint Isolation", 2),
+    ("I", "/api Multi-Agent Boundary (noren #14)", 3),
 ];
 
 #[tokio::test]
