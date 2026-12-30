@@ -142,7 +142,12 @@ warmPool:
   replicas: 2
   image:
     registry: ""
-    repository: ghcr.io/smgglrs-ai/noren-agent
+    # The warm-pool pods run konro's agent image (the agent runtime
+    # graduated to the konro repo; konro's CI builds and pushes
+    # ghcr.io/smgglrs-ai/konro-agent). This ref pointed at the
+    # never-existent noren-agent image since the graduation — fixed
+    # in the full-rename round (2026-12-30).
+    repository: ghcr.io/smgglrs-ai/konro-agent
     # Pinned to the chart appVersion by default ("" = use
     # .Chart.AppVersion); "latest" is a development override only.
     tag: ""

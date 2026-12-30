@@ -1,7 +1,20 @@
 use crate::config::{DomainRuleConfig, ToolRuleConfig};
 use serde::{Deserialize, Serialize};
 
-pub const AGENT_BUNDLE_ARTIFACT_TYPE: &str = "application/vnd.navra.agent-bundle.v1+json";
+/// The canonical artifact type for noren agent bundles pushed as OCI
+/// artifacts (the wire-format rename: new pushes carry this type).
+pub const AGENT_BUNDLE_ARTIFACT_TYPE: &str = "application/vnd.noren.agent-bundle.v1+json";
+
+/// The pre-rename artifact type. Kept for the read-old leg of the
+/// navra→noren migration: bundles pushed before the rename sit in
+/// registries carrying this type and must keep resolving.
+pub const LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE: &str = "application/vnd.navra.agent-bundle.v1+json";
+
+/// Whether an OCI artifact type is a noren agent bundle (either era).
+pub fn is_agent_bundle_artifact_type(artifact_type: &str) -> bool {
+    artifact_type == AGENT_BUNDLE_ARTIFACT_TYPE
+        || artifact_type == LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AgentManifest {

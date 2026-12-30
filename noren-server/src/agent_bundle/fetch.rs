@@ -1,4 +1,6 @@
-use super::manifest::{AGENT_BUNDLE_ARTIFACT_TYPE, AgentManifest};
+use super::manifest::{
+    AGENT_BUNDLE_ARTIFACT_TYPE, LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE, AgentManifest,
+};
 
 /// Fetch an agent bundle manifest from an OCI registry.
 ///
@@ -39,8 +41,11 @@ pub async fn fetch_agent_manifest(
     let tag_manifest: serde_json::Value = resp.json().await?;
 
     // 2a. Direct artifact: the tag itself points at a noren bundle
-    // artifact (oras push --artifact-type). No referrer dance needed.
-    if tag_manifest["artifactType"].as_str() == Some(AGENT_BUNDLE_ARTIFACT_TYPE)
+    // artifact (oras push --artifact-type). Both era's types match —
+    // the navra→noren migration's read-old leg.
+    if tag_manifest["artifactType"]
+        .as_str()
+        .is_some_and(super::manifest::is_agent_bundle_artifact_type)
         && let Some(layer_digest) = bundle_layer_digest(&tag_manifest)
     {
         let blob = blob_url(&registry, &repo, &layer_digest);
@@ -56,23 +61,35 @@ pub async fn fetch_agent_manifest(
     }
 
     // 2b. Attached artifact: query the Referrers API for noren
-    // bundle artifacts attached to the tag's digest.
-    let referrers_url = referrers_url(&registry, &repo, &digest);
-    let resp = match authed_get(client, &mut auth, &repo, &referrers_url).await? {
-        Resp::Ok(r) => r,
-        Resp::NotFound => {
-            tracing::debug!(
-                oci_ref,
-                "referrers API unavailable or no agent bundle artifact"
-            );
-            return Ok(None);
+    // bundle artifacts attached to the tag's digest — canonical type
+    // first, then the legacy navra type (standing pre-rename pushes
+    // carry it; the migration's read-old leg).
+    let mut index: Option<serde_json::Value> = None;
+    for artifact_type in [AGENT_BUNDLE_ARTIFACT_TYPE, LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE] {
+        let referrers_url = referrers_url(&registry, &repo, &digest, artifact_type);
+        let resp = match authed_get(client, &mut auth, &repo, &referrers_url).await? {
+            Resp::Ok(r) => r,
+            Resp::NotFound => {
+                tracing::debug!(
+                    oci_ref,
+                    artifact_type,
+                    "referrers API unavailable or no agent bundle artifact"
+                );
+                continue;
+            }
+        };
+        let resp = resp
+            .error_for_status()
+            .map_err(registry_err("referrers query"))?;
+        let value: serde_json::Value = resp.json().await?;
+        if first_referrer_digest(&value).is_some() {
+            index = Some(value);
+            break;
         }
+    }
+    let Some(index) = index else {
+        return Ok(None);
     };
-    let resp = resp
-        .error_for_status()
-        .map_err(registry_err("referrers query"))?;
-
-    let index: serde_json::Value = resp.json().await?;
     let Some(artifact_digest) = first_referrer_digest(&index) else {
         return Ok(None);
     };
@@ -121,10 +138,8 @@ pub fn manifest_url(registry: &str, repo: &str, reference: &str) -> String {
     format!("https://{registry}/v2/{repo}/manifests/{reference}")
 }
 
-pub fn referrers_url(registry: &str, repo: &str, digest: &str) -> String {
-    format!(
-        "https://{registry}/v2/{repo}/referrers/{digest}?artifactType={AGENT_BUNDLE_ARTIFACT_TYPE}"
-    )
+pub fn referrers_url(registry: &str, repo: &str, digest: &str, artifact_type: &str) -> String {
+    format!("https://{registry}/v2/{repo}/referrers/{digest}?artifactType={artifact_type}")
 }
 
 pub fn blob_url(registry: &str, repo: &str, digest: &str) -> String {
@@ -326,7 +341,24 @@ mod tests {
 
     #[test]
     fn referrers_url_includes_artifact_type() {
-        let url = referrers_url("ghcr.io", "owner/agent", "sha256:abc");
+        // Both eras' types are queryable (the navra→noren migration).
+        let url = referrers_url(
+            "ghcr.io",
+            "owner/agent",
+            "sha256:abc",
+            AGENT_BUNDLE_ARTIFACT_TYPE,
+        );
+        assert_eq!(
+            url,
+            "https://ghcr.io/v2/owner/agent/referrers/sha256:abc\
+             ?artifactType=application/vnd.noren.agent-bundle.v1+json"
+        );
+        let url = referrers_url(
+            "ghcr.io",
+            "owner/agent",
+            "sha256:abc",
+            LEGACY_AGENT_BUNDLE_ARTIFACT_TYPE,
+        );
         assert_eq!(
             url,
             "https://ghcr.io/v2/owner/agent/referrers/sha256:abc\

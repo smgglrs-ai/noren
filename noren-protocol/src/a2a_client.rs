@@ -1,7 +1,7 @@
 //! Outbound A2A (Agent-to-Agent) protocol client.
 //!
 //! Sends tasks to remote agent endpoints using the A2A protocol.
-//! Supports IFC label propagation via `X-Navra-DataLabel` header
+//! Supports IFC label propagation via `X-Noren-DataLabel` header
 //! and authentication via scoped capability tokens.
 
 use crate::a2a::{
@@ -14,7 +14,7 @@ use std::time::Duration;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Custom header for IFC data label propagation.
-pub const DATA_LABEL_HEADER: &str = "X-Navra-DataLabel";
+pub const DATA_LABEL_HEADER: &str = "X-Noren-DataLabel";
 
 /// Client for outbound A2A protocol calls.
 ///
@@ -433,7 +433,7 @@ mod tests {
 
     #[test]
     fn data_label_header_constant() {
-        assert_eq!(DATA_LABEL_HEADER, "X-Navra-DataLabel");
+        assert_eq!(DATA_LABEL_HEADER, "X-Noren-DataLabel");
     }
 
     #[test]

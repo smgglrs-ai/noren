@@ -9,7 +9,7 @@
 //! - **Warm-pool bootstrap tokens** (`did:pool:{pool}`) — a
 //!   pre-warmed Sandbox adopted via SandboxClaim holds no per-spawn
 //!   credentials. It presents its pool bootstrap token plus its
-//!   sandbox name (downward API) in the `X-Navra-Sandbox` header;
+//!   sandbox name (downward API) in the `X-Noren-Sandbox` (legacy `X-Navra-Sandbox` accepted — the navra→noren migration) header;
 //!   the gateway resolves the teammate registered for that sandbox,
 //!   mints a fresh delegated token scoped to that teammate, and
 //!   returns it with the task spec. The agent switches to the fresh
@@ -31,8 +31,9 @@
 //!    (`agent_spawn::mint_pool_bootstrap_token`), so a leaked
 //!    bootstrap token is inert beyond the task poll and expires
 //!    quickly.
-//! 3. **Known limitation / long-term fix** — the `X-Navra-Sandbox`
-//!    header is still self-asserted within a pool, and the route
+//! 3. **Known limitation / long-term fix** — the `X-Noren-Sandbox`
+//!    header (legacy `X-Navra-Sandbox` accepted — the navra→noren
+//!    migration) is still self-asserted within a pool, and the route
 //!    (ui.rs) only forwards the decoded DID, so the task endpoint
 //!    cannot yet require the bootstrap-token marker claim or inspect
 //!    capabilities. The proper fix is transport-level: issue each
@@ -69,7 +70,7 @@ pub(crate) enum TaskFetchError {
     NotATeammate,
     /// Team/teammate (or sandbox → teammate mapping) not found.
     NotFound,
-    /// Pool identity without an `X-Navra-Sandbox` header.
+    /// Pool identity without an `X-Noren-Sandbox` header (legacy `X-Navra-Sandbox` accepted).
     MissingSandboxHeader,
     /// Token minting failed (surface the error text).
     Mint(String),
@@ -79,7 +80,7 @@ impl AgentTaskApi {
     /// Serve a task spec for an authenticated caller.
     ///
     /// `did` is the authenticated subject; `sandbox` is the optional
-    /// `X-Navra-Sandbox` header value (the caller's Kubernetes
+    /// `X-Noren-Sandbox` header (legacy `X-Navra-Sandbox` accepted) value (the caller's Kubernetes
     /// Sandbox name, set via the downward API in the pool template).
     pub(crate) fn task_for(
         &self,

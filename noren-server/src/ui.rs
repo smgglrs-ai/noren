@@ -363,8 +363,13 @@ pub(crate) fn attach_ui_routes(
                                     .into_response();
                             }
                         };
+                        // The warm-pool sandbox header: X-Noren-Sandbox
+                        // canonical, x-navra-sandbox legacy (the
+                        // navra→noren migration — standing agent
+                        // images keep adopting).
                         let sandbox = headers
-                            .get("x-navra-sandbox")
+                            .get("x-noren-sandbox")
+                            .or_else(|| headers.get("x-navra-sandbox"))
                             .and_then(|v| v.to_str().ok());
                         match api.task_for(agent.did.as_deref(), sandbox) {
                             Ok(spec) => axum::Json(spec).into_response(),
@@ -380,7 +385,7 @@ pub(crate) fn attach_ui_routes(
                             ) => (
                                 axum::http::StatusCode::FORBIDDEN,
                                 axum::Json(serde_json::json!({
-                                    "error": "warm-pool identity requires X-Navra-Sandbox header"
+                                    "error": "warm-pool identity requires X-Noren-Sandbox header"
                                 })),
                             )
                                 .into_response(),
@@ -3518,7 +3523,7 @@ mod tests {
             builder = builder.header("authorization", format!("Bearer {t}"));
         }
         if let Some(s) = sandbox {
-            builder = builder.header("x-navra-sandbox", s);
+            builder = builder.header("x-noren-sandbox", s);
         }
         let req = match body {
             Some(b) => builder
@@ -3602,6 +3607,28 @@ mod tests {
         assert_eq!(json["task"], "analyze the dataset");
         let token = json["token"].as_str().expect("fresh token in spec");
         assert!(token.starts_with("noren_cap_v1."));
+    }
+
+    #[tokio::test]
+    async fn agent_task_warm_pool_legacy_sandbox_header_still_adopts() {
+        // navra→noren migration: standing agent images send the
+        // legacy x-navra-sandbox header; adoption must keep working.
+        let reg = registry_with_teammate();
+        reg.set_k8s_sandbox_with_pool(
+            "team-1",
+            "researcher",
+            "noren-agents-wxyz9".to_string(),
+            "did:pool:noren-agents".to_string(),
+        );
+        let (router, _, _, pool_token) = build_agent_api_router(reg);
+        let builder = Request::builder()
+            .method("GET")
+            .uri("/api/agent/task")
+            .header("authorization", format!("Bearer {pool_token}"))
+            .header("x-navra-sandbox", "noren-agents-wxyz9");
+        let req = builder.body(Body::empty()).unwrap();
+        let resp = router.clone().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
     }
 
     #[tokio::test]

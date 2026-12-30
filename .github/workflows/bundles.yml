@@ -2,7 +2,7 @@
 # (NAVRA-157).
 #
 # Each bundle JSON is pushed with oras as an OCI artifact whose
-# artifactType is application/vnd.navra.agent-bundle.v1+json — the
+# artifactType is application/vnd.noren.agent-bundle.v1+json — the
 # direct-artifact path `noren agent install` resolves (see
 # noren-server/src/agent_bundle/fetch.rs). The artifact is then
 # signed keyless with cosign: the certificate identity is this
@@ -33,7 +33,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  BUNDLE_ARTIFACT_TYPE: application/vnd.navra.agent-bundle.v1+json
+  BUNDLE_ARTIFACT_TYPE: application/vnd.noren.agent-bundle.v1+json
 
 jobs:
   publish:
