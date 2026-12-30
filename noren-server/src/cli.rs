@@ -171,9 +171,10 @@ pub(crate) enum Commands {
         /// Model to use (default: auto-detect from Ollama)
         #[arg(short, long)]
         model: Option<String>,
-        /// Persona to use (default: leader)
-        #[arg(short, long, default_value = "leader")]
-        persona: String,
+        /// Persona to weave (opt-in; default: no persona — the
+        /// vanilla model per the owner's S2 ruling, 2026-12-30)
+        #[arg(short, long)]
+        persona: Option<String>,
         /// noren endpoint URL
         #[arg(short, long, default_value = "http://127.0.0.1:9315/mcp")]
         endpoint: String,
@@ -395,9 +396,10 @@ pub(crate) enum AgentAction {
         /// Model to use (default: auto-detect from Ollama)
         #[arg(short, long)]
         model: Option<String>,
-        /// Persona to use (default: leader)
-        #[arg(short, long, default_value = "leader")]
-        persona: String,
+        /// Persona to weave (opt-in; default: no persona — the
+        /// vanilla model per the owner's S2 ruling, 2026-12-30)
+        #[arg(short, long)]
+        persona: Option<String>,
         /// noren endpoint URL
         #[arg(short, long, default_value = "http://127.0.0.1:9315/mcp")]
         endpoint: String,
@@ -682,6 +684,27 @@ mod tests {
     }
 
     #[test]
+    fn cli_run_persona_is_opt_in_not_defaulted() {
+        // S2 ruling (2026-12-30): no persona by default — the vanilla
+        // model. The old `default_value = "leader"` is gone; the
+        // persona appears only when explicitly passed.
+        let cli = Cli::try_parse_from(["navra", "run", "Do something"]).unwrap();
+        match cli.command {
+            Commands::Run { persona, .. } => assert_eq!(persona, None),
+            _ => panic!("Expected Run command"),
+        }
+
+        let cli =
+            Cli::try_parse_from(["navra", "run", "Do something", "--persona", "leader"]).unwrap();
+        match cli.command {
+            Commands::Run { persona, .. } => {
+                assert_eq!(persona.as_deref(), Some("leader"));
+            }
+            _ => panic!("Expected Run command"),
+        }
+    }
+
+    #[test]
     fn cli_init_default() {
         let cli = Cli::try_parse_from(["navra", "init"]).unwrap();
         match cli.command {
@@ -863,7 +886,9 @@ mod tests {
                     },
             } => {
                 assert_eq!(prompt, "hello world");
-                assert_eq!(persona, "leader");
+                // S2 ruling (2026-12-30): no persona defaulted — the
+                // vanilla model unless one is explicitly passed.
+                assert_eq!(persona, None);
                 assert_eq!(max_iterations, 200);
             }
             _ => panic!("Expected Agent Run command"),

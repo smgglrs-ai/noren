@@ -41,6 +41,7 @@ mod mdns;
 mod memory_tools;
 mod model_selection;
 mod network_discovery;
+mod persona;
 mod plan_execute;
 mod policy_sync;
 #[cfg(feature = "rag")]
@@ -306,30 +307,47 @@ async fn main() -> anyhow::Result<()> {
                     println!("--- Dry Run ---");
                     println!("Endpoint: {endpoint}");
                     println!("Model: {}", model.as_deref().unwrap_or("auto-detect"));
-                    println!("Persona: {persona}");
+                    match persona.as_deref() {
+                        Some(name) => println!("Persona: {name}"),
+                        None => println!("Persona: (none — vanilla model)"),
+                    }
                     println!("Max iterations: {max_iterations}");
                     if !upstream_prompts.is_empty() {
                         println!("Upstream prompts: {}", upstream_prompts.join(", "));
                     }
-                    let forge = konro_cognitive::ForgeService::empty();
-                    match konro_cognitive::assemble(&forge, &persona, &prompt, None, None) {
-                        Ok(output) => {
+                    // Preview resolves the persona exactly as the real
+                    // run would (default-path forge, fail-closed).
+                    match persona.as_deref() {
+                        None => {
                             println!("\n--- System Prompt ---");
-                            println!("{}", output.system_prompt());
+                            println!("(none — the vanilla model)");
                             println!("\n--- User Prompt ---");
                             println!("{prompt}");
                         }
-                        Err(e) => {
-                            println!("\nPersona '{persona}' not found: {e}");
-                            println!("\n--- User Prompt ---");
-                            println!("{prompt}");
+                        Some(name) => {
+                            let forge = cmd_run::load_default_forge()
+                                .unwrap_or_else(konro_cognitive::ForgeService::empty);
+                            match konro_cognitive::assemble(&forge, name, &prompt, None, None) {
+                                Ok(output) => {
+                                    println!("\n--- System Prompt ---");
+                                    println!("{}", output.system_prompt());
+                                    println!("\n--- User Prompt ---");
+                                    println!("{prompt}");
+                                }
+                                Err(e) => {
+                                    println!("\nPersona '{name}' unavailable: {e}");
+                                    println!("(the real run fails closed on this)");
+                                    println!("\n--- User Prompt ---");
+                                    println!("{prompt}");
+                                }
+                            }
                         }
                     }
                 } else {
                     cmd_run::run_agent(cmd_run::RunAgentParams {
                         prompt: &prompt,
                         model_name: model.as_deref(),
-                        persona_name: &persona,
+                        persona_name: persona.as_deref(),
                         endpoint: &endpoint,
                         token: token.as_deref(),
                         max_iterations,
@@ -608,30 +626,47 @@ async fn main() -> anyhow::Result<()> {
                 println!("--- Dry Run ---");
                 println!("Endpoint: {endpoint}");
                 println!("Model: {}", model.as_deref().unwrap_or("auto-detect"));
-                println!("Persona: {persona}");
+                match persona.as_deref() {
+                    Some(name) => println!("Persona: {name}"),
+                    None => println!("Persona: (none — vanilla model)"),
+                }
                 println!("Max iterations: {max_iterations}");
                 if !upstream_prompts.is_empty() {
                     println!("Upstream prompts: {}", upstream_prompts.join(", "));
                 }
-                let forge = konro_cognitive::ForgeService::empty();
-                match konro_cognitive::assemble(&forge, &persona, &prompt, None, None) {
-                    Ok(output) => {
+                // Preview resolves the persona exactly as the real
+                // run would (default-path forge, fail-closed).
+                match persona.as_deref() {
+                    None => {
                         println!("\n--- System Prompt ---");
-                        println!("{}", output.system_prompt());
+                        println!("(none — the vanilla model)");
                         println!("\n--- User Prompt ---");
                         println!("{prompt}");
                     }
-                    Err(e) => {
-                        println!("\nPersona '{persona}' not found: {e}");
-                        println!("\n--- User Prompt ---");
-                        println!("{prompt}");
+                    Some(name) => {
+                        let forge = cmd_run::load_default_forge()
+                            .unwrap_or_else(konro_cognitive::ForgeService::empty);
+                        match konro_cognitive::assemble(&forge, name, &prompt, None, None) {
+                            Ok(output) => {
+                                println!("\n--- System Prompt ---");
+                                println!("{}", output.system_prompt());
+                                println!("\n--- User Prompt ---");
+                                println!("{prompt}");
+                            }
+                            Err(e) => {
+                                println!("\nPersona '{name}' unavailable: {e}");
+                                println!("(the real run fails closed on this)");
+                                println!("\n--- User Prompt ---");
+                                println!("{prompt}");
+                            }
+                        }
                     }
                 }
             } else {
                 cmd_run::run_agent(cmd_run::RunAgentParams {
                     prompt: &prompt,
                     model_name: model.as_deref(),
-                    persona_name: &persona,
+                    persona_name: persona.as_deref(),
                     endpoint: &endpoint,
                     token: token.as_deref(),
                     max_iterations,

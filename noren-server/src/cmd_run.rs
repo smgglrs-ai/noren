@@ -3,6 +3,16 @@
 #[cfg(feature = "embedded")]
 use noren_model_runtime::ModelRuntime;
 
+/// Resolve the default cognitive core, if one exists on the standard
+/// search paths. Shared by the run paths and the dry-run previews so
+/// both resolve personas identically (the S2 ruling's fail-closed
+/// seam: a preview must not show a persona the real run would reject).
+pub(crate) fn load_default_forge() -> Option<konro_cognitive::ForgeService> {
+    ["cognitive_core", "../cognitive_core", "/etc/noren/cognitive_core"]
+        .iter()
+        .find_map(|p| konro_cognitive::ForgeService::load(std::path::Path::new(p)).ok())
+}
+
 /// Create a configured MCP transport with optional auth header.
 macro_rules! authed_transport {
     ($endpoint:expr, $token:expr) => {{
@@ -20,7 +30,7 @@ macro_rules! authed_transport {
 pub(crate) struct RunAgentParams<'a> {
     pub prompt: &'a str,
     pub model_name: Option<&'a str>,
-    pub persona_name: &'a str,
+    pub persona_name: Option<&'a str>,
     pub endpoint: &'a str,
     pub token: Option<&'a str>,
     pub max_iterations: usize,
@@ -64,7 +74,12 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
     };
 
     eprintln!("Model:    {model_name}");
-    eprintln!("Persona:  {persona_name}");
+    match persona_name {
+        Some(name) => eprintln!("Persona:  {name}"),
+        // The vanilla model (owner S2 ruling, 2026-12-30): no
+        // persona woven — the model runs with auth + default policy.
+        None => eprintln!("Persona:  (none — vanilla model)"),
+    }
     eprintln!("Endpoint: {endpoint}");
     eprintln!();
 
@@ -116,20 +131,13 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
         ModelProvider::Ollama
     };
 
-    // Load persona if cognitive_core exists
-    let mut forge = konro_cognitive::ForgeService::load(std::path::Path::new("cognitive_core"))
-        .ok()
-        .or_else(|| {
-            // Try common locations
-            for p in ["../cognitive_core", "/etc/noren/cognitive_core"] {
-                if let Ok(f) = konro_cognitive::ForgeService::load(std::path::Path::new(p)) {
-                    return Some(f);
-                }
-            }
-            None
-        });
+    // Load the cognitive core (the persona substrate — always
+    // available per the owner's S2 ruling, 2026-12-30; the DEFAULT
+    // configuration uses no persona, so the forge loading here only
+    // matters when a persona is explicitly requested).
+    let mut forge = load_default_forge();
 
-    // Discover upstream personas from the running navra server
+    // Discover upstream personas from the running noren server
     if let Some(ref mut f) = forge {
         let discover_peer = {
             let transport = authed_transport!(endpoint, token);
@@ -292,9 +300,19 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
         eprintln!("Upstream prompts: {}", cli_prompt_refs.len());
     }
 
-    // Apply persona
-    if let Some(ref forge) = forge {
-        if let Some(persona) = forge.get_persona(persona_name) {
+    // Fail closed on an explicitly requested persona that cannot
+    // resolve (owner S2 ruling, 2026-12-30): a named persona is
+    // configuration intent — never silently demote it to the
+    // vanilla model.
+    crate::persona::validate_requested_persona(forge.as_ref(), persona_name)
+        .map_err(anyhow::Error::msg)?;
+
+    // Apply persona (opt-in: `None` = the vanilla model — auth +
+    // default policy, no woven prompt)
+    if let Some(ref forge) = forge
+        && let Some(persona_name) = persona_name
+        && let Some(persona) = forge.get_persona(persona_name)
+    {
             // Check if this is an MCP-sourced persona
             let has_source = persona.source.is_some();
 
@@ -361,7 +379,6 @@ pub(crate) async fn run_agent(params: RunAgentParams<'_>) -> anyhow::Result<()> 
             }
 
             eprintln!("Loaded persona: {persona_name}");
-        }
     } else if !cli_prompt_refs.is_empty() {
         // No persona loaded but CLI prompts were specified — resolve and append
         let resolver_peer = {

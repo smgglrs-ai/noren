@@ -336,18 +336,26 @@ pub(crate) async fn handle_agentic_chat(
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
     let audit_sink: konro_agent::SharedAuditSink = Arc::new(StreamingAuditSink { tx: tx.clone() });
 
-    // Build system prompt from persona if specified
-    let system_prompt = if let Some(ref persona_name) = req.persona {
-        if !persona_name.is_empty() {
-            konro_cognitive::assemble(&state.forge, persona_name, &req.prompt, None, None)
-                .map(|w| w.system_prompt())
-                .ok()
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    // The persona seam (owner S2 ruling, 2026-12-30): no persona =
+    // the vanilla model; an explicitly requested persona that cannot
+    // resolve FAILS CLOSED — never a silent demotion to vanilla.
+    let system_prompt =
+        match crate::persona::weave_persona_prompt(&state.forge, req.persona.as_deref(), &req.prompt)
+        {
+            crate::persona::PersonaPrompt::Vanilla => None,
+            crate::persona::PersonaPrompt::Woven(p) => Some(p),
+            crate::persona::PersonaPrompt::Unresolvable(msg) => {
+                return (
+                    axum::http::StatusCode::NOT_FOUND,
+                    [("content-type", "application/x-ndjson")],
+                    format!(
+                        "{}\n",
+                        serde_json::json!({"type": "error", "message": msg})
+                    ),
+                )
+                    .into_response();
+            }
+        };
 
     let prompt = req.prompt.clone();
     let max_iterations = req.max_iterations.unwrap_or(10);

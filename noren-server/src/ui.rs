@@ -596,14 +596,19 @@ pub(crate) fn attach_ui_routes(
                         ).into_response();
                     };
 
-                    // Assemble prompt with Weaver if persona is set
-                    let system_prompt = if !persona.is_empty() {
-                        konro_cognitive::assemble(&forge, &persona, &prompt, None, None)
-                            .map(|w| w.system_prompt())
-                            .unwrap_or_default()
-                    } else {
-                        String::new()
-                    };
+                    // The persona seam (owner S2 ruling, 2026-12-30):
+                    // no persona = the vanilla model; an explicitly
+                    // requested persona that cannot resolve FAILS
+                    // CLOSED — never a silent demotion to vanilla.
+                    let system_prompt =
+                        match crate::persona::weave_persona_prompt(&forge, Some(&persona), &prompt)
+                        {
+                            crate::persona::PersonaPrompt::Vanilla => String::new(),
+                            crate::persona::PersonaPrompt::Woven(p) => p,
+                            crate::persona::PersonaPrompt::Unresolvable(msg) => {
+                                return (axum::http::StatusCode::NOT_FOUND, msg).into_response();
+                            }
+                        };
 
                     let mut input = Vec::new();
                     if !system_prompt.is_empty() {
@@ -1345,7 +1350,12 @@ pub(crate) fn attach_ui_routes(
                             }
                         }
 
-                        // Inject persona system prompt if requested
+                        // Inject persona system prompt if requested.
+                        // The S2 ruling (2026-12-30): no persona
+                        // header = the vanilla model, proxied
+                        // untouched; an explicitly requested persona
+                        // that cannot resolve FAILS CLOSED — never a
+                        // silent demotion to vanilla.
                         let persona_name = headers
                             .get("x-persona")
                             .and_then(|v| v.to_str().ok())
@@ -1358,15 +1368,28 @@ pub(crate) fn attach_ui_routes(
                                     .and_then(|c| c.strip_prefix("persona:"))
                                     .map(|p| p.trim().to_string())
                             });
-                        if let Some(ref pname) = persona_name
-                            && let Ok(output) =
-                                konro_cognitive::assemble(&forge, pname, "", None, None)
-                            {
+                        match crate::persona::weave_persona_prompt(
+                            &forge,
+                            persona_name.as_deref(),
+                            "",
+                        ) {
+                            crate::persona::PersonaPrompt::Vanilla => {}
+                            crate::persona::PersonaPrompt::Woven(text) => {
                                 messages.insert(0, serde_json::json!({
                                     "role": "system",
-                                    "content": output.system_prompt(),
+                                    "content": text,
                                 }));
                             }
+                            crate::persona::PersonaPrompt::Unresolvable(msg) => {
+                                return (
+                                    axum::http::StatusCode::NOT_FOUND,
+                                    axum::Json(serde_json::json!({
+                                        "error": {"message": msg, "type": "invalid_request_error"}
+                                    })),
+                                )
+                                    .into_response();
+                            }
+                        }
 
                         // Within-session cost routing (NAVRA-190):
                         // transparently serve simple turns from a
@@ -1958,7 +1981,12 @@ pub(crate) fn attach_ui_routes(
                                 }
                             }
 
-                            // Persona injection into the system prompt
+                            // Persona injection into the system prompt.
+                            // The S2 ruling (2026-12-30): no persona
+                            // header = the vanilla model, proxied
+                            // untouched; an explicitly requested persona
+                            // that cannot resolve FAILS CLOSED — never a
+                            // silent demotion to vanilla.
                             let persona_name = headers
                                 .get("x-persona")
                                 .and_then(|v| v.to_str().ok())
@@ -1969,28 +1997,41 @@ pub(crate) fn attach_ui_routes(
                                         .and_then(|s| s.strip_prefix("persona:"))
                                         .map(|p| p.trim().to_string())
                                 });
-                            if let Some(ref pname) = persona_name
-                                && let Ok(output) =
-                                    konro_cognitive::assemble(&forge, pname, "", None, None)
-                            {
-                                let persona_text = output.system_prompt().to_string();
-                                match proxy_body.get("system") {
-                                    Some(serde_json::Value::String(existing)) => {
-                                        proxy_body["system"] = serde_json::Value::String(
-                                            format!("{persona_text}\n\n{existing}"),
-                                        );
-                                    }
-                                    Some(serde_json::Value::Array(_)) => {
-                                        if let Some(blocks) = proxy_body["system"].as_array_mut() {
-                                            blocks.insert(0, serde_json::json!({
-                                                "type": "text",
-                                                "text": persona_text,
-                                            }));
+                            match crate::persona::weave_persona_prompt(
+                                &forge,
+                                persona_name.as_deref(),
+                                "",
+                            ) {
+                                crate::persona::PersonaPrompt::Vanilla => {}
+                                crate::persona::PersonaPrompt::Woven(persona_text) => {
+                                    match proxy_body.get("system") {
+                                        Some(serde_json::Value::String(existing)) => {
+                                            proxy_body["system"] = serde_json::Value::String(
+                                                format!("{persona_text}\n\n{existing}"),
+                                            );
+                                        }
+                                        Some(serde_json::Value::Array(_)) => {
+                                            if let Some(blocks) = proxy_body["system"].as_array_mut() {
+                                                blocks.insert(0, serde_json::json!({
+                                                    "type": "text",
+                                                    "text": persona_text,
+                                                }));
+                                            }
+                                        }
+                                        _ => {
+                                            proxy_body["system"] = serde_json::Value::String(persona_text);
                                         }
                                     }
-                                    _ => {
-                                        proxy_body["system"] = serde_json::Value::String(persona_text);
-                                    }
+                                }
+                                crate::persona::PersonaPrompt::Unresolvable(msg) => {
+                                    return (
+                                        axum::http::StatusCode::NOT_FOUND,
+                                        axum::Json(serde_json::json!({
+                                            "type": "error",
+                                            "error": {"type": "invalid_request_error", "message": msg}
+                                        })),
+                                    )
+                                        .into_response();
                                 }
                             }
 
@@ -2684,6 +2725,182 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
         format!("http://{addr}")
+    }
+
+    /// A mock upstream that echoes the FIRST system message's
+    /// content back in the completion — proves what the proxy
+    /// actually sent upstream (the persona-weave pin).
+    async fn spawn_echo_system_upstream() -> String {
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(
+                |axum::Json(body): axum::Json<serde_json::Value>| async move {
+                    let system = body["messages"]
+                        .as_array()
+                        .and_then(|m| m.first())
+                        .filter(|m| m["role"].as_str() == Some("system"))
+                        .and_then(|m| m["content"].as_str())
+                        .unwrap_or("<no-system>")
+                        .to_string();
+                    axum::Json(serde_json::json!({
+                        "id": "chatcmpl_mock",
+                        "object": "chat.completion",
+                        "model": "echo",
+                        "choices": [{
+                            "index": 0,
+                            "message": {"role": "assistant", "content": format!("system:{system}")},
+                            "finish_reason": "stop"
+                        }],
+                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                    }))
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        format!("http://{addr}")
+    }
+
+    async fn post_json_with_request_headers(
+        router: &axum::Router,
+        path: &str,
+        body: serde_json::Value,
+        extra: &[(&str, &str)],
+    ) -> (StatusCode, serde_json::Value) {
+        let mut builder = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json");
+        for (k, v) in extra {
+            builder = builder.header(*k, *v);
+        }
+        let req = builder
+            .body(Body::from(serde_json::to_string(&body).unwrap()))
+            .unwrap();
+        let resp = router.clone().oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&bytes)
+            .unwrap_or(serde_json::json!({"raw": String::from_utf8_lossy(&bytes).to_string()}));
+        (status, json)
+    }
+
+    /// A minimal cognitive core with one persona whose mandate
+    /// carries a recognizable marker; checksums generated with the
+    /// forge's own generator so the router's signed `load()` accepts
+    /// it exactly as a production core would be.
+    fn fixture_core_dir() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let personas = dir.path().join("personas");
+        std::fs::create_dir_all(&personas).expect("personas dir");
+        std::fs::write(
+            personas.join("probe.yaml"),
+            "persona_name: probe\ndisplay_name: \"Probe\"\ncore_mandate: >\n  S2-SEAM-PROBE-MANDATE-MARKER: act as the fixture persona.\n",
+        )
+        .expect("persona yaml");
+        konro_cognitive::generate_checksums(dir.path()).expect("checksums");
+        dir
+    }
+
+    #[tokio::test]
+    async fn v1_chat_completions_unknown_persona_fails_closed() {
+        // S2 ruling (2026-12-30): an explicitly requested persona
+        // that cannot resolve FAILS CLOSED — the proxy rejects the
+        // request; it never silently serves the vanilla model. No
+        // cognitive core is configured here, so every persona name
+        // is unresolvable.
+        let mock_url = spawn_mock_upstream().await;
+        let mut cfg = test_config();
+        if let Some(stub) = cfg.models.get_mut("stub") {
+            stub.base_url = Some(mock_url);
+        }
+        let router = build_router_with_config(&cfg);
+        let (status, json) = post_json_with_request_headers(
+            &router,
+            "/v1/chat/completions",
+            serde_json::json!({
+                "model": "stub",
+                "messages": [{"role": "user", "content": "say hello"}],
+                "max_tokens": 5
+            }),
+            &[("x-persona", "ghost")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
+        assert!(
+            json["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("ghost"),
+            "error names the requested persona: {json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn v1_chat_completions_known_persona_weaves_into_proxy() {
+        // The opt-in path is UNCHANGED by the ruling: with a
+        // cognitive core that carries the persona, the woven prompt
+        // is injected as the leading system message and reaches the
+        // upstream (the echo mock proves what was sent).
+        let core = fixture_core_dir();
+        let mock_url = spawn_echo_system_upstream().await;
+        let mut cfg = test_config();
+        cfg.cognitive_core = Some(core.path().display().to_string());
+        if let Some(stub) = cfg.models.get_mut("stub") {
+            stub.base_url = Some(mock_url);
+        }
+        let router = build_router_with_config(&cfg);
+        let (status, json) = post_json_with_request_headers(
+            &router,
+            "/v1/chat/completions",
+            serde_json::json!({
+                "model": "stub",
+                "messages": [{"role": "user", "content": "say hello"}],
+                "max_tokens": 5
+            }),
+            &[("x-persona", "probe")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+        let content = json["choices"][0]["message"]["content"].as_str().unwrap_or_default();
+        assert!(
+            content.contains("S2-SEAM-PROBE-MANDATE-MARKER"),
+            "woven persona prompt reached the upstream: {content}"
+        );
+    }
+
+    #[tokio::test]
+    async fn api_chat_unknown_persona_fails_closed() {
+        // The /api/chat handler carries the same seam: an explicitly
+        // requested unresolvable persona fails closed; with no
+        // persona the vanilla path answers (StubBackend).
+        let router = build_router_with_config(&test_config());
+        let (status, json) = post_json(
+            &router,
+            "/api/chat",
+            serde_json::json!({"prompt": "hi", "persona": "ghost"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
+        assert!(
+            json["raw"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("ghost"),
+            "error names the requested persona: {json}"
+        );
+        // The vanilla default: same request without a persona
+        // proceeds to the backend (200, NDJSON events).
+        let (status, _json) = post_json(
+            &router,
+            "/api/chat",
+            serde_json::json!({"prompt": "hi"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
     }
 
     fn routed_test_config(mock_url: &str) -> config::Config {

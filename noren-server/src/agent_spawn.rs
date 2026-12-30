@@ -2007,26 +2007,39 @@ pub fn spawn_teammate_agent(
                 ""
             };
 
+            // The S2 ruling (2026-12-30): a teammate with NO persona
+            // is the vanilla specialist (the else arm below); a
+            // teammate whose EXPLICITLY configured persona cannot
+            // resolve FAILS CLOSED — never a generic prompt that
+            // names a persona the agent does not have.
             let system_prompt = if let Some(ref persona_name) = tm_persona {
                 let persona_prompt = forge.as_ref().and_then(|f| {
                     let output = konro_cognitive::assemble(f, persona_name, "", None, None).ok()?;
                     Some(output.system_prompt())
                 });
-                match persona_prompt {
-                    Some(prompt) => format!(
-                        "{prompt}\n\n\
-                         You are working as part of a team.\n\
-                         You have access to MCP tools: {tools}.{escalate_hint}\n\
-                         Your team_id is: {team_id}",
-                        tools = tm_tools_desc
-                    ),
-                    None => format!(
-                        "You are a specialist agent named '{}' (persona: {}).\n\n\
-                         You have access to MCP tools: {}.{escalate_hint}\n\
-                         Your team_id is: {}",
-                        teammate_id, persona_name, tm_tools_desc, team_id
-                    ),
-                }
+                let prompt = match persona_prompt {
+                    Some(p) => p,
+                    None => {
+                        let reason = crate::persona::validate_requested_persona(
+                            forge.as_ref().map(|v| &**v),
+                            Some(persona_name),
+                        )
+                        .expect_err("unresolvable by construction");
+                        tracing::error!(
+                            team = %team_id, teammate = %teammate_id,
+                            "Teammate persona unresolvable: {reason}"
+                        );
+                        reg.set_failed(&team_id, &teammate_id, format!("Persona error: {reason}"));
+                        return;
+                    }
+                };
+                format!(
+                    "{prompt}\n\n\
+                     You are working as part of a team.\n\
+                     You have access to MCP tools: {tools}.{escalate_hint}\n\
+                     Your team_id is: {team_id}",
+                    tools = tm_tools_desc
+                )
             } else {
                 format!(
                     "You are a specialist agent named '{}'.\n\n\

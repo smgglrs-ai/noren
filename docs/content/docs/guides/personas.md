@@ -485,12 +485,26 @@ Validation checks:
 
 ## Config integration
 
-Point noren at your cognitive core directory in `config.toml`:
+Point noren at your cognitive core directory in `config.toml` (a
+top-level key; un-set by default, which is the vanilla-model
+configuration):
 
 ```toml
-[server]
 cognitive_core = "/path/to/cognitive_core"
 ```
+
+### The vanilla default (personas are opt-in)
+
+Personas follow the OpenCode agent-definition model (owner ruling,
+2026-12-30): the substrate is always present, but **no persona is
+used by default**. A gateway with no `cognitive_core` configured —
+or a request that names no persona — runs the **vanilla model**: no
+woven system prompt, with auth and the default policy applied
+exactly as before. A persona takes effect only where one is
+explicitly configured, and an explicitly requested persona that
+cannot resolve **fails closed** with a named error (`404`, the
+request is rejected) rather than silently falling back to vanilla —
+a request that names a persona is configuration intent.
 
 Personas are referenced by name in flow task definitions, agent
 configurations, and the CLI:
@@ -511,6 +525,7 @@ model = "gemma4:26b"
 ```
 
 ```bash
-# CLI
+# CLI — the persona is opt-in; without --persona the agent runs
+# the vanilla model
 noren agent run --persona security_auditor "Audit src/"
 ```
