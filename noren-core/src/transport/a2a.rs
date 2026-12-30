@@ -197,11 +197,11 @@ pub(crate) async fn handle_a2a_post(
 mod tests {
     use super::*;
     use crate::auth::{AgentIdentity, NoAuthenticator};
+    use crate::protocol::RequestId;
     use crate::protocol::a2a::{Message, MessageKind, MessageRole, MessageSendParams, Part};
     use crate::protocol::{CallToolResult, ToolDefinition};
     use http_body_util::BodyExt;
-    use noren_protocol::compat::empty_input_schema;
-    use noren_protocol::jsonrpc::RequestId;
+    use noren_protocol::compat::{CallToolResultExt, empty_input_schema};
     use std::collections::HashMap;
 
     fn a2a_test_server() -> Arc<McpServer> {
