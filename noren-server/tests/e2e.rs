@@ -402,6 +402,78 @@ async fn v1_chat_completions_returns_openai_format() {
     child.kill().await.ok();
 }
 
+#[tokio::test]
+async fn v1_unknown_model_fails_closed() {
+    // noren #16 item 3, the live row: the gateway has a configured
+    // chat model (qwen on the mock upstream); a request naming
+    // anything else must 404 — the undeclared localhost:11434
+    // fallthrough the S7 pentest live-proved is dead. The mock's hit
+    // counter proves the negative: the typo'd request (prompt
+    // content included) reached NO upstream.
+    let mock = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream_port = mock.local_addr().unwrap().port();
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hits_for_route = hits.clone();
+    let app = axum::Router::new().route(
+        "/v1/chat/completions",
+        axum::routing::post(
+            move |axum::Json(body): axum::Json<serde_json::Value>| {
+                let hits = hits_for_route.clone();
+                async move {
+                    hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let served = body["model"].as_str().unwrap_or("unknown").to_string();
+                    axum::Json(serde_json::json!({
+                        "id": "chatcmpl_mock",
+                        "object": "chat.completion",
+                        "model": served,
+                        "choices": [{
+                            "index": 0,
+                            "message": {"role": "assistant", "content": format!("served:{served}")},
+                            "finish_reason": "stop"
+                        }],
+                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                    }))
+                }
+            },
+        ),
+    );
+    tokio::spawn(async move {
+        let _ = axum::serve(mock, app).await;
+    });
+
+    let config = CHAT_UPSTREAM_CONFIG.replace("{upstream_port}", &upstream_port.to_string());
+    let (mut child, _port, url, _data_dir) = spawn_noren(&config).await;
+    let client = reqwest::Client::new();
+
+    let resp = client
+        .post(format!("{url}/v1/chat/completions"))
+        .json(&serde_json::json!({
+            "model": "typo-of-qwen",
+            "messages": [{"role": "user", "content": "say hello in one word"}],
+            "max_tokens": 5
+        }))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), 404);
+    let json: serde_json::Value = resp.json().await.unwrap();
+    assert!(
+        json["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("typo-of-qwen"),
+        "error names the requested model: {json}"
+    );
+    assert_eq!(
+        hits.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "no request reached any upstream"
+    );
+
+    child.kill().await.ok();
+}
+
 // --- API Tests ---
 
 #[tokio::test]

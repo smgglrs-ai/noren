@@ -1555,7 +1555,10 @@ pub(crate) fn attach_ui_routes(
                             let decided_cleared = match model_entries.get(decision.model.as_str())
                             {
                                 Some(e) => e.ifc_cleared(),
-                                // No entry → default Ollama on localhost.
+                                // No entry: the request fails closed at
+                                // model resolution below (no implicit
+                                // upstream since noren #16 item 3) —
+                                // nothing can leak either way.
                                 None => true,
                             };
                             if !decided_cleared {
@@ -1623,6 +1626,51 @@ pub(crate) fn attach_ui_routes(
                                 .or_else(|| model_entries.get(model_name))
                         };
 
+                        // noren #16 item 3 (the S7 pentest): unknown
+                        // model names FAIL CLOSED. The old fallthrough
+                        // silently proxied to an undeclared
+                        // http://localhost:11434/v1/chat/completions —
+                        // a typo'd model name sent the request (prompt
+                        // content included) to whatever local model
+                        // server happened to listen. An unresolvable
+                        // name is a 404 that names it; there is no
+                        // implicit default upstream.
+                        let model_entry = match model_entry {
+                            Some(entry) => entry,
+                            None => {
+                                let msg = if decision.routed {
+                                    format!(
+                                        "Model '{requested_model}' was routed to '{}', which is not a configured [models] entry",
+                                        decision.model
+                                    )
+                                } else {
+                                    format!(
+                                        "Model '{requested_model}' is not configured: no matching [models] entry and no caller default; the gateway has no implicit upstream"
+                                    )
+                                };
+                                tracing::warn!(
+                                    model = %requested_model,
+                                    "v1 chat/completions: unresolvable model — failing closed"
+                                );
+                                return (
+                                    axum::http::StatusCode::NOT_FOUND,
+                                    axum::Json(serde_json::json!({
+                                        "error": {"message": msg, "type": "invalid_request_error"}
+                                    })),
+                                )
+                                    .into_response();
+                            }
+                        };
+
+                        // A configured entry that carries no proxy
+                        // target (no base_url, no port) is a local or
+                        // managed backend the proxy-only /v1 path
+                        // cannot serve — same fail-closed law, and the
+                        // localhost:11434 default it used to fall into
+                        // is dead.
+                        let model_has_upstream = model_entry.base_url.is_some()
+                            || model_entry.port.is_some();
+
                         let mut proxy_body = body.0.clone();
                         proxy_body["messages"] = serde_json::Value::Array(messages);
                         let is_streaming = proxy_body["stream"].as_bool().unwrap_or(false);
@@ -1631,20 +1679,22 @@ pub(crate) fn attach_ui_routes(
                         // when routing rewrote it.
                         if decision.routed {
                             let upstream_model = model_entry
-                                .and_then(|e| e.model_name.clone())
+                                .model_name
+                                .clone()
                                 .unwrap_or_else(|| model_name.to_string());
                             proxy_body["model"] = serde_json::json!(upstream_model);
                         }
 
                         let is_vertex = model_entry
-                            .and_then(|e| e.base_url.as_deref())
+                            .base_url
+                            .as_deref()
                             .map(|u| u.contains("googleapis.com"))
                             .unwrap_or(false);
 
                         // Build upstream URL and request body
                         let (upstream_url, send_body) = if is_vertex {
                             // Vertex AI: translate OpenAI format → Anthropic Messages format
-                            let entry = model_entry.unwrap();
+                            let entry = model_entry;
                             let base = entry.base_url.as_deref().unwrap().trim_end_matches('/');
 
                             // Use model_name from config, or from request body
@@ -1757,18 +1807,37 @@ pub(crate) fn attach_ui_routes(
                             }
                             (url, body)
                         } else {
-                            // Standard OpenAI-compatible upstream
-                            let url = model_entry
-                                .and_then(|e| {
-                                    if let Some(url) = e.base_url.as_deref() {
-                                        return Some(format!("{url}/v1/chat/completions"));
-                                    }
-                                    if let Some(port) = e.port {
-                                        return Some(format!("http://127.0.0.1:{port}/v1/chat/completions"));
-                                    }
-                                    None
-                                })
-                                .unwrap_or_else(|| "http://localhost:11434/v1/chat/completions".to_string());
+                            // Standard OpenAI-compatible upstream: the
+                            // entry's base_url/port — and nothing else.
+                            // The undeclared localhost:11434 default
+                            // is GONE (noren #16 item 3): an entry
+                            // with neither is a backend the proxy-only
+                            // /v1 path cannot serve, and that fails
+                            // closed below, never by inventing an
+                            // upstream.
+                            if !model_has_upstream {
+                                let msg = format!(
+                                    "Model '{requested_model}' is configured but carries no proxy upstream (no base_url, no port); the /v1 surface is proxy-only"
+                                );
+                                tracing::warn!(
+                                    model = %requested_model,
+                                    "v1 chat/completions: configured model has no upstream — failing closed"
+                                );
+                                return (
+                                    axum::http::StatusCode::NOT_FOUND,
+                                    axum::Json(serde_json::json!({
+                                        "error": {"message": msg, "type": "invalid_request_error"}
+                                    })),
+                                )
+                                    .into_response();
+                            }
+                            let url = if let Some(url) = model_entry.base_url.as_deref() {
+                                format!("{url}/v1/chat/completions")
+                            } else if let Some(port) = model_entry.port {
+                                format!("http://127.0.0.1:{port}/v1/chat/completions")
+                            } else {
+                                unreachable!("model_has_upstream guarded above")
+                            };
                             (url, proxy_body)
                         };
 
@@ -1780,9 +1849,7 @@ pub(crate) fn attach_ui_routes(
 
                         // Upstream auth
                         if is_vertex {
-                            if let Some(entry) = model_entry
-                                && let Some(ref key) = entry.api_key
-                            {
+                            if let Some(ref key) = model_entry.api_key {
                                 req = req.header("Authorization", format!("Bearer {key}"));
                             } else if let Some(ref cache) = gcp {
                                 match cache.token().await {
@@ -1798,9 +1865,7 @@ pub(crate) fn attach_ui_routes(
                                     "error": {"message": "No Vertex AI credentials", "type": "authentication_error"}
                                 })).into_response();
                             }
-                        } else if let Some(key) =
-                            model_entry.and_then(|e| e.api_key.as_deref())
-                        {
+                        } else if let Some(key) = model_entry.api_key.as_deref() {
                             // Generic OpenAI-compatible upstream: attach
                             // the configured api_key as a bearer token.
                             req = req.header("Authorization", format!("Bearer {key}"));
@@ -2180,11 +2245,45 @@ pub(crate) fn attach_ui_routes(
                                 .as_ref()
                                 .and_then(|name| model_entries.get(name));
 
+                            // noren #16 item 3 (the S7 pentest), the
+                            // /v1/messages sibling: this handler used
+                            // to fall back to the PUBLIC
+                            // https://api.anthropic.com/v1/messages —
+                            // a caller with no configured model sent
+                            // its conversation to a third party,
+                            // silently, with no configured credential
+                            // (the request failed auth upstream, but
+                            // the prompt content had already left the
+                            // machine). Same fail-closed law as
+                            // /v1/chat/completions: no configured
+                            // entry = 404, never an implicit upstream.
+                            let model_entry = match model_entry {
+                                Some(entry) => entry,
+                                None => {
+                                    let requested = proxy_body["model"]
+                                        .as_str()
+                                        .unwrap_or("(none)");
+                                    let msg = format!(
+                                        "Model '{requested}' is not configured for this caller: /v1/messages requires an agent with a configured [models] entry; the gateway has no implicit upstream"
+                                    );
+                                    tracing::warn!(
+                                        model = %requested,
+                                        "v1 messages: no configured model — failing closed"
+                                    );
+                                    return (
+                                        axum::http::StatusCode::NOT_FOUND,
+                                        axum::Json(serde_json::json!({
+                                            "type": "error",
+                                            "error": {"type": "invalid_request_error", "message": msg}
+                                        })),
+                                    )
+                                        .into_response();
+                                }
+                            };
+
                             let is_vertex;
                             let is_streaming = proxy_body["stream"].as_bool().unwrap_or(false);
-                            let upstream_url = if let Some(entry) = model_entry
-                                && let Some(ref base) = entry.base_url
-                            {
+                            let upstream_url = if let Some(ref base) = model_entry.base_url {
                                 is_vertex = base.contains("googleapis.com");
                                 if is_vertex {
                                     let base = base.trim_end_matches('/');
@@ -2211,8 +2310,26 @@ pub(crate) fn attach_ui_routes(
                                     format!("{base}/v1/messages")
                                 }
                             } else {
-                                is_vertex = false;
-                                "https://api.anthropic.com/v1/messages".to_string()
+                                // Configured entry without a base_url:
+                                // the api.anthropic.com default it used to
+                                // fall into is dead (noren #16 item 3) —
+                                // fail closed, never an implicit upstream.
+                                let requested = proxy_body["model"].as_str().unwrap_or("(none)");
+                                let msg = format!(
+                                    "Model '{requested}' is configured but carries no base_url; the /v1/messages surface is proxy-only"
+                                );
+                                tracing::warn!(
+                                    model = %requested,
+                                    "v1 messages: configured model has no upstream — failing closed"
+                                );
+                                return (
+                                    axum::http::StatusCode::NOT_FOUND,
+                                    axum::Json(serde_json::json!({
+                                        "type": "error",
+                                        "error": {"type": "invalid_request_error", "message": msg}
+                                    })),
+                                )
+                                    .into_response();
                             };
 
                             // Vertex AI body adjustments: model goes in URL, version in body
@@ -2235,9 +2352,7 @@ pub(crate) fn attach_ui_routes(
                             // token — never forward it upstream. Model config api_key
                             // is used when set; for Vertex without a configured key,
                             // shell out to gcloud for a fresh OAuth token.
-                            if let Some(entry) = model_entry
-                                && let Some(ref key) = entry.api_key
-                            {
+                            if let Some(ref key) = model_entry.api_key {
                                 if is_vertex {
                                     req = req.header("Authorization", format!("Bearer {key}"));
                                 } else {
@@ -2839,6 +2954,97 @@ mod tests {
         assert!(json["choices"].is_array());
         assert_eq!(json["choices"][0]["message"]["role"], "assistant");
         assert!(json["usage"].is_object());
+    }
+
+    #[tokio::test]
+    async fn v1_unknown_model_fails_closed_no_implicit_upstream() {
+        // noren #16 item 3 (S7 pentest, live-proven class): a model
+        // name that matches no [models] entry used to fall through
+        // to an undeclared http://localhost:11434 — the request
+        // (prompt content included) went to whatever local model
+        // server happened to listen. The gateway now fails closed:
+        // 404 naming the requested model, nothing proxied. (If the
+        // old fallthrough were still live, this test env has
+        // nothing on 11434 — the response would be an upstream
+        // error, never this named 404.)
+        let router = build_router_with_config(&test_config());
+        let (status, json) = post_json(
+            &router,
+            "/v1/chat/completions",
+            serde_json::json!({
+                "model": "noren-typo-of-stub",
+                "messages": [{"role": "user", "content": "say hello in one word"}],
+                "max_tokens": 5
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
+        assert_eq!(json["error"]["type"], "invalid_request_error");
+        assert!(
+            json["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("noren-typo-of-stub"),
+            "error names the requested model: {json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn v1_configured_model_without_upstream_fails_closed() {
+        // The other arm of the same law (noren #16 item 3): the entry
+        // EXISTS but is a local backend — no base_url, no port. The
+        // proxy-only /v1 surface cannot serve it; the old code fell
+        // to localhost:11434 anyway. Fail closed with the no-upstream
+        // error, never by inventing an upstream.
+        let router = build_router_with_config(&test_config());
+        let (status, json) = post_json(
+            &router,
+            "/v1/chat/completions",
+            serde_json::json!({
+                "model": "stub",
+                "messages": [{"role": "user", "content": "say hello in one word"}],
+                "max_tokens": 5
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
+        assert!(
+            json["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("no proxy upstream"),
+            "error names the no-upstream class: {json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn v1_messages_without_configured_model_fails_closed() {
+        // The /v1/messages sibling of the same defect (noren #16
+        // item 3): a caller with no configured model used to fall
+        // through to the PUBLIC https://api.anthropic.com — the
+        // conversation left the machine before the (absent)
+        // credential failed upstream. Fails closed now, with the
+        // Anthropic error shape, naming the requested model.
+        let router = build_router_with_config(&test_config());
+        let (status, json) = post_json(
+            &router,
+            "/v1/messages",
+            serde_json::json!({
+                "model": "claude-sonnet-4-5",
+                "max_tokens": 8,
+                "messages": [{"role": "user", "content": "hi"}]
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
+        assert_eq!(json["error"]["type"], "invalid_request_error");
+        assert!(
+            json["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("claude-sonnet-4-5"),
+            "error names the requested model: {json}"
+        );
     }
 
     /// Spawn a mock OpenAI-compatible upstream on an ephemeral port.
