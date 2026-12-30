@@ -1,5 +1,76 @@
 # noren — status
 
+## 2026-12-30 — the F1/F2 fix round: the two EXPLOITABLE-HIGH findings closed (noren #11, noren #12)
+
+**The round.** The S7 pentest's fix queue, first two rows: both
+EXPLOITABLE-HIGH findings, each its own commit, each replaying the
+pentest's live attack cases as regression rows (the attack corpus is
+now the regression suite). Tips `46f5f44c` (F1) and `fa029485` (F2);
+both issues closed with the battery evidence.
+
+**F1 — multi-path tool arguments bypass the path ACL (noren #11, at
+`46f5f44c`).** The gateway's path-ACL layer extracted only the FIRST
+path-like STRING argument: array-valued path arguments were invisible
+entirely (`read_multiple_files` never checked), and two-path tools
+checked one side (`copy_file` — destination only; the source side of
+the deny was an exfiltration primitive). The fix: the schema walk
+covers array-of-string path-shaped properties, `extract_path_args`
+collects every path value the candidate keys carry (schema-declared
+keys are the authority; the no-schema fallback stays lenient), the
+deny-wins check runs per path — deny-wins across the set, the error
+names the offending path — and a schema-declared path argument that
+cannot be extracted (number, object, mixed array) fails closed. The
+per-path resolution/classification logic moved into `check_path_acl`
+unchanged. Eight regression rows replay the live attacks (the mixed
+array with `.env`/`api.key`, the denied-only array, the copy with a
+denied source and a denied destination, both all-allowed controls,
+both fail-closed shapes). Operator note (recorded on the issue): a
+schema-declared `target`/`source`-named NON-path string is now
+ACL-checked under a configured path ACL — the intended semantics;
+the deny names the value.
+
+**F2 — bundle-name path traversal on agent install (noren #12, at
+`fa029485`).** `meta.name` was joined into filesystem paths
+unvalidated: `install_from_dir` delete+replaced OUTSIDE the bundles
+dir (`../victim-dir`), and the upgrade-diff read, `agent init`,
+`agent upgrade`, and the registry save/remove joins carried the same
+class — on the local install path, the signature-less arm. The fix:
+`validate_component_name` allowlists every name joined into a path
+(single component `[A-Za-z0-9._-]`), `load_bundle` enforces it at the
+load boundary (every consumer inherits), `install_target` asserts
+lexical + canonical containment (a planted symlinked bundle dir
+cannot aim the remove/copy outside), the CLI arms validate before any
+join (the `exists()` probe included — no path-probing oracle), the
+OCI arm validates the manifest name before it reaches the registry
+join or the printed config snippet (closing the TOML-text-injection
+variant too), and the registry joins validate (`remove` was an
+arbitrary-file-delete primitive). Five regression rows replay the
+repro names plus the containment/symlink variants. Migration note
+(on the issue): pre-existing non-allowlist bundle names stop
+loading/upgrading — rename dir + `agent.yaml` to migrate; registry
+entries with such names lose CLI removal (delete the JSON by hand).
+
+**Battery** (fishtank, serialized discipline, fishtank-cpu claim
+released at close; the fishtank checkout `~/noren-f12-round` on
+branch `f12-fix-round` of the bare mirror): fmt clean; clippy
+`-D warnings` clean (one `needless_borrow` fixed en route); workspace
+**2586/0** (+8 = the F1 rows); server serialized: e2e **7/0**,
+adversarial **40/0**, ifc **2/0**, openshell **7/0**, units
+**489/0** (+5 = the F2 rows); embedded **112/0**; Kani drift **102
+stay / 32 gated exact**; deny all four green. **CI GREEN on the
+pushed tip `fa029485`** (Check 11m19s incl. the full serialized
+server battery, deny, Kani drift gate, release build). Container:
+noren-mcp-filesystem green; noren-server red on the Trivy scan ONLY
+(build/size/shell-less/static green) — the pre-existing image-CVE
+class, noren #10, red on every main push since 2026-12-25 (verified
+unbroken across five unrelated tips).
+
+**Disposition:** the MEDIUM findings are NOT this round — #13
+(containerized-upstream ACL degradation), #14 (/api multi-agent
+boundary), #15 (legacy navra-file adoption) queue as their own fix
+rounds; #16 stays the hardening ledger. The issues carry the fix
+commits + the row tables; this entry cites them.
+
 ## 2026-12-30 — S7: the agentic pentest (konro #1; findings, no code changes)
 
 **The round.** The owner's 2026-12-29 ruling ("the pentest proceeds
