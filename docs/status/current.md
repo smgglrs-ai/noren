@@ -1,5 +1,158 @@
 # noren — status
 
+## 2026-12-30 — the NAVRA-177 remainder round: revocation wired, audience + issuer bound, the fabricated parent closed (noren #16 item 6, NAVRA-177, konro #2's D4/D5)
+
+**The round.** The largest open token-soundness block, framed by the
+F3/F5/F6 close and the `#16` ledger's item-6 family — the four
+enforcement gaps the S7 pentest code-verified, each its own
+commit-class with attack-shaped regression rows, plus the lint
+rider held from konro's `b5c4d28`. Tips: `cd249b03` (revocation) →
+`fa866177` + `9dc98fa3` (audience + issuer) → `052021c5` (the
+fabricated parent) → `26c07234`/`28c15a84` (docs) → `85f928cd`
+(the lint rider) → `a1c6ec67` (the clippy pair CI caught) →
+`06eea7d5`/`6bc37f9c` (the schema regen: the audience key + the
+pre-existing socket-default leak the regen resurfaced).
+
+**Revocation wired (`cd249b03`).** `with_revocation_list` had no
+callers — the list was a dead seam, a revoked-but-valid token kept
+authenticating forever (TTL-bounded only). The store now loads
+BEFORE the chain is wired; BOTH `wire_auth` branches wire the
+shared list (fail-closed in the resolution path — every
+authentication consults it, never an opt-in); `revoke_token`
+verifies against the root signer FIRST (only tokens this server
+would accept can enter the list — garbage and foreign-signed
+tokens never pollute it) and returns the nonce for persistence
+(`revocations.txt` under the canonical data dir, per-file
+read-old-migrate-new so standing navra deployments keep their
+revocation history; a restart does not resurrect revoked tokens;
+malformed lines warn + skip); `POST /api/tokens/revoke` is the
+elevation-gated operator surface (`#14`'s boundary pattern). Rows:
+the store units (persist/reload restart-resurrection;
+foreign-signed + garbage refused, list unpolluted), the router rows
+(revoked-token-fails-closed-on-next-use, elevation required,
+bystander tokens survive, missing-body 400), and the live `j1`
+adversarial row (a spawned gateway with a file-backed root
+identity, isolated XDG dirs: pre-revoke 200 → non-elevated 403 →
+elevated revoke 200 → post-revoke 401 → the persisted nonce
+matches the response) — the live row is what proves the PRODUCTION
+wiring, not test wiring.
+
+**Audience + issuer (`fa866177`).** `[server.identity] audience`
+is the opt-in binding: when set, every token the server mints
+carries it (config-agent tokens; the root delegation template — so
+teammate/pool/task-adoption children inherit through
+`build_delegated_payload`; the refresher's re-mint keeps the
+binding — a refresh must not silently unbind a template's
+descendants) and authentication is STRICT: mismatched `aud` is
+cross-server replay (401) and `aud: None` is an unbound token
+failing closed (401) — the exact "accepted by any server" hole the
+ledger recorded. The compat row that pinned the lenient semantics
+is replaced by the strict row (the pentest's framing named
+lenient-acceptance as the defect). Issuer binding is unconditional
+in the resolution path: a root-signed token claiming a foreign
+`iss` is rejected — the signature is genuine, the provenance claim
+is not; every mint path stamps `iss = signer.did()` (cap_delegate's
+child was the one inconsistent site — the caller's DID under a
+root signature — fixed at the mint). Rows: chain units (strict /
+forged-issuer / control), mint rows, and the live `j2` row (bound
+200 / unbound 401 / cross-server 401 / forged-iss 401).
+
+**The fabricated parent (`052021c5`, the D4/D5 class).** Both
+delegation reconstructions (cap_delegate, konro_dispatch)
+fabricated the parent payload — a fresh nonce (pointing at nothing
+the server issued), a dropped parent link, `iat: 0`, `iss` forced
+to the root, `aud`/`obo` nulled — so the child chained from a
+parent that never existed, escaped every binding its real parent
+had (audience laundering, accountability laundering), and reset
+the depth counter at every hop (the limit was vacuous: unlimited
+chains). `ResolvedCapabilities` now carries the verified token's
+full provenance (`obo`, `aud`, `nonce`, `parent`, `iat`) and both
+reconstructions are FAITHFUL; `validate_delegation` enforces the
+D4 carry laws — a child cannot DROP or REBIND its parent's
+audience and cannot DROP its parent's on-behalf-of identity
+(adding an audience the parent lacked is a tightening, allowed);
+cap_delegate children inherit obo + sandbox (a sandboxed parent's
+delegation previously failed its own attenuation check) and the
+act_chain EXTENDS by the hop so the depth limit counts real hops.
+Rows: validate_delegation units (aud drop/mismatch/carry/tighten;
+obo drop/carry), the cap_delegate attack rows (real parent nonce;
+obo inherits; act_chain extends; the vacuous-depth fourth-hop
+denial at max_depth 3), and the konro_dispatch row (real nonce +
+aud + obo through the persona mint — the dispatched child now
+chains from the caller's actual token). Kani: the obo harness
+extended with the drop arm + the new `aud_binding_enforced`
+harness — **stay-set 102 → 103** (the CI gate bumped with the
+recorded justification; growth honest, never silent), both
+harnesses PROVEN under `cargo kani` on fishtank (memory-capped);
+the verus specs/proofs mirror the new laws (the verus block stays
+compiled-through per the repo's standing practice — full verus
+verification is not part of the battery, unchanged this round).
+
+**The lint rider (`85f928cd`).** The noren half of the
+manifest-lint debt konro's `b5c4d28` cleared and held for this
+round: `cargo::redundant_homepage` ×15 (every member inheriting
+`[workspace.package]` homepage = repository), removed per the
+lint's own suggestion from the members AND the workspace field
+(dropping only the members would orphan the field and mint a
+fresh unused-field warning). The unused-dep warnings + the
+workspace `publish` named alongside were already cleared at
+`52a47d60` (the org#10 class-1 round). Post-fix: zero `cargo::`
+manifest lines in the close battery's output — cached-silence is
+conclusive for manifest lints (konro's throwaway-worktree proof:
+cargo re-emits them on every invocation including cached ones).
+
+**The battery (fishtank, serialized, at `a1c6ec67`).** fmt clean;
+clippy `-D warnings` clean (workspace + server bins + tests —
+after the pair CI's clippy caught at `a1c6ec67`: the orphaned
+CapSigner import the faithful reconstruction left behind, and the
+test-only `RevocationStore::in_memory` ungated in the bin build);
+workspace (excl server) ****2608** green**, noren-auth **531/0** (+8
+rows over the F5/F6 baseline: strict-audience, forged-issuer,
+issuer-control, and the six delegation carry laws), noren-core
+green, server units ****514**/0 serialized**, e2e **7/0**,
+adversarial **45/0** (43 + the live j1/j2 token-soundness rows),
+ifc **2/0**, openshell **7/0**, embedded ****112**/0**, **Kani
+drift 103/32 exact** (the recorded +1) with the two
+changed/new harnesses proven under the memory cap, deny **4/4**,
+config.schema.json regenerated for the `audience` key (with
+`--features rag`, the feature set the committed file has always
+carried — a default-features regen drops the cfg-gated rag module
+entries; the regen resurfaced and fixed the pre-existing
+socket-default leak: the committed default embedded
+`/run/user/22065/...`, now the portable `$XDG_RUNTIME_DIR`
+literal via the established schemars/serde default split). The
+final tip `6bc37f9c` (schema-only commits) re-verified: clippy
+workspace clean + the server units **514/0** identical. **CI green
+at the landed tip** (Check / Build / deny / Kani-drift; Deploy Docs
+green after the anchor fix; Container's noren-server Trivy scan
+stays the pre-existing `#10` red, byte-identical class). Process
+note recorded for the next round: the per-round batteries ran
+tests but not the clippy stages — CI's clippy caught the two
+`-D warnings` promotions the close battery confirmed; clippy runs
+per-round from now on.
+
+**Disposition.** Item 6's family is FULLY closed — the NAVRA-177
+remainder that survived the KONRO-002 mint round (revocation,
+audience, issuer) plus the D4/D5 delegation class, all landed with
+rows. The token is now the sound security primitive the wave-A
+audits asked for: revocable, audience-bound, issuer-bound, and
+delegation chains that carry their real provenance end-to-end.
+The `#16` ledger keeps items 1, 2, 3, 5, 7, 8, 9 open as filed
+(each its own fix class; item 3 — the /v1 unknown-model fallback —
+or item 2 — the listing-name leak — are the suggested next rows).
+konro's workspace lock pins the pre-round noren rev; its
+konro-adapters battery is unaffected at that pin, and noren's own
+battery compiles + tests konro-adapters against the LOCAL
+noren-auth via the workspace patch (the cross-repo proof for this
+round's semantics). The konro lock re-point is konro's next round,
+not this one's.
+
+Cross-refs: noren `#16` (the ledger + this round's close comment),
+NAVRA-177 (the .lean-era record: aud/obo carry, real parent links,
+revocation posture), konro #2 (the mint round whose
+spec-version/persona surface this round extends), konro #1
+(D4/D5's step-3 design), konro `b5c4d28` (the lint pattern).
+
 ## 2026-12-30 — the F3/F5/F6 fix round: the three MEDIUM findings closed (noren #13, noren #14, noren #15)
 
 **The round.** The S7 pentest's fix queue, the three MEDIUM rows,
