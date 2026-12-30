@@ -489,6 +489,7 @@ mod tests {
         kid: &str,
         with_alg: bool,
     ) -> (serde_json::Value, crate::identity::Ed25519Signer) {
+        use crate::identity::CapSigner as _;
         let signer = crate::identity::Ed25519Signer::generate();
         use base64::Engine;
         let x = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(signer.public_key_bytes());
