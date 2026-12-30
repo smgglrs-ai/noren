@@ -3186,7 +3186,7 @@ allow = ["{project_dir}/**"]
             credentials: vec![],
         };
         let mut p = noren_core::auth::capability::build_payload(
-            &signer.did(),
+            signer.did(),
             "did:key:z6MkForgedIssuer",
             cap,
             2,

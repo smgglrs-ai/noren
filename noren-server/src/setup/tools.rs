@@ -1594,7 +1594,6 @@ mod tests {
         // act_chain EXTENDS by this hop so the depth limit counts
         // real hops (was: a fabricated nonce + an empty chain —
         // every delegation reset depth to 1, the limit was vacuous).
-        use noren_core::identity::CapSigner as _;
         let real_nonce: [u8; 16] = [
             0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
             0x18, 0x19,
