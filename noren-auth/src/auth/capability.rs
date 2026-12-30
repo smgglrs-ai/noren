@@ -220,16 +220,19 @@ impl TokenRevocationList {
     ///
     /// Verifies the token's signature and expiry first (only tokens
     /// this server would have accepted can be revoked), then adds
-    /// the token's nonce to the revocation list. This is the public
-    /// API noren-server uses to insert revoked token IDs.
+    /// the token's nonce to the revocation list and returns that
+    /// nonce (the caller persists it — the list itself is
+    /// in-memory). This is the public API noren-server uses to
+    /// insert revoked token IDs. Revoking an already-revoked token
+    /// is idempotent.
     pub fn revoke_token(
         &self,
         token: &str,
         verifier: &dyn CapSigner,
-    ) -> Result<(), CapabilityError> {
+    ) -> Result<[u8; 16], CapabilityError> {
         let payload = decode_token(token, verifier)?;
         self.revoke(payload.nonce);
-        Ok(())
+        Ok(payload.nonce)
     }
 }
 

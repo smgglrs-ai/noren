@@ -33,6 +33,17 @@ fn parse_sse_json(body: &str) -> serde_json::Value {
 }
 
 async fn spawn_noren(config_toml: &str) -> (Child, u16, String) {
+    spawn_noren_with_env(config_toml, &[]).await
+}
+
+/// Like [`spawn_noren`], with extra environment pairs — the live
+/// token-soundness rows isolate XDG_DATA_HOME so the spawned
+/// gateway's revocation file lands in the tempdir, not the host's
+/// real data dir.
+async fn spawn_noren_with_env(
+    config_toml: &str,
+    extra_env: &[(&str, &str)],
+) -> (Child, u16, String) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     drop(listener);
@@ -46,17 +57,19 @@ async fn spawn_noren(config_toml: &str) -> (Child, u16, String) {
     // root-caused finding applies to every integration binary).
     let noren_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_noren"));
 
-    let mut child = Command::new(&noren_bin)
-        .args(["serve", "--config", &config_path, "--no-tray", "--dev-mode"])
+    let mut cmd = Command::new(&noren_bin);
+    cmd.args(["serve", "--config", &config_path, "--no-tray", "--dev-mode"])
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .env(
             "ORT_LIB_PATH",
             std::env::var("ORT_LIB_PATH").unwrap_or_default(),
         )
-        .env("ORT_PREFER_DYNAMIC_LINK", "1")
-        .spawn()
-        .expect("failed to spawn noren");
+        .env("ORT_PREFER_DYNAMIC_LINK", "1");
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().expect("failed to spawn noren");
 
     // Drain stderr in background so the pipe buffer never blocks the child
     let stderr = child.stderr.take().unwrap();
@@ -2732,6 +2745,26 @@ async fn api_get_auth(
     (status, body)
 }
 
+/// POST JSON to an /api route with a bearer token.
+async fn api_post_auth(
+    client: &reqwest::Client,
+    url: &str,
+    path: &str,
+    token: &str,
+    body: serde_json::Value,
+) -> (reqwest::StatusCode, serde_json::Value) {
+    let resp = client
+        .post(format!("{url}{path}"))
+        .header("authorization", format!("Bearer {token}"))
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    let status = resp.status();
+    let body = resp.json::<serde_json::Value>().await.unwrap_or_default();
+    (status, body)
+}
+
 #[tokio::test]
 async fn i1_cross_agent_audit_query_denied() {
     // The pentest's live attack: weak-agent queried
@@ -2928,6 +2961,145 @@ async fn i3_audit_tool_filter_cannot_bypass_agent_scope() {
     child.kill().await.ok();
 }
 
+// ── J: Token soundness (NAVRA-177, noren #16 item 6) ────────────
+//
+// The live rows for the revocation/audience/issuer family: a real
+// spawned gateway with a file-backed root identity (the test writes
+// the seed, so it can mint tokens the gateway accepts), isolated
+// XDG dirs, and elevation via a BLAKE3 root agent.
+
+/// A capability token carrying the given audience claim (or none).
+fn mint_live_token(signer: &noren_core::identity::Ed25519Signer, aud: Option<&str>) -> String {
+    use noren_core::identity::CapSigner as _;
+    let cap = noren_core::auth::capability::CapabilitySet {
+        paths: vec!["**".to_string()],
+        operations: vec!["read".to_string()],
+        tools: vec![],
+        credentials: vec![],
+    };
+    let mut payload = noren_core::auth::capability::build_payload(
+        signer.did(),
+        "did:key:z6MkLiveToken",
+        cap,
+        2,
+        3600,
+    );
+    payload.aud = aud.map(str::to_string);
+    noren_core::auth::capability::encode_token(&payload, signer).unwrap()
+}
+
+#[tokio::test]
+async fn j1_revoked_token_fails_closed_live() {
+    // The live revocation row: the gateway's OWN wire_auth wires the
+    // shared list (production code, not test wiring) — a valid
+    // capability token authenticates, an elevated operator revokes
+    // it via POST /api/tokens/revoke, and the very next
+    // authenticated request is 401. The persistence file lands in
+    // the isolated XDG dir.
+    let dir = tempfile::tempdir().unwrap();
+    let data_dir = tempfile::tempdir().unwrap();
+
+    // A known root identity: the test writes the seed, the gateway
+    // loads it — the test can mint tokens the gateway accepts.
+    let signer = noren_core::identity::Ed25519Signer::generate();
+    let key_path = dir.path().join("root.key");
+    std::fs::write(&key_path, signer.seed()).unwrap();
+
+    let config = format!(
+        r#"
+[server]
+tcp = "127.0.0.1:{{port}}"
+
+[server.identity]
+key_path = "{key}"
+
+[[agents]]
+name = "root-agent"
+token_hash = "{root_hash}"
+permissions = "root"
+
+[[agents]]
+name = "weak-agent"
+token_hash = "{weak_hash}"
+permissions = "readonly"
+
+[permissions.root]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+
+[permissions.readonly]
+operations = ["read", "search", "list"]
+allow = ["{project_dir}/**"]
+default_tool_policy = "deny"
+"#,
+        key = key_path.to_string_lossy(),
+        root_hash = noren_auth::auth::TokenAuthenticator::hash_token(API_ROOT_TOKEN),
+        weak_hash = noren_auth::auth::TokenAuthenticator::hash_token(API_WEAK_TOKEN),
+        project_dir = dir.path().to_string_lossy(),
+    );
+    let (mut child, _port, url) = spawn_noren_with_env(
+        &config,
+        &[("XDG_DATA_HOME", data_dir.path().to_str().unwrap())],
+    )
+    .await;
+    let client = reqwest::Client::new();
+
+    // The capability token authenticates pre-revoke.
+    let token = mint_live_token(&signer, None);
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &token).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::OK,
+        "pre-revoke must authenticate"
+    );
+
+    // Non-elevated revoke: 403, no effect.
+    let (status, body) = api_post_auth(
+        &client,
+        &url,
+        "/api/tokens/revoke",
+        API_WEAK_TOKEN,
+        json!({"token": token}),
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::FORBIDDEN, "got: {body}");
+    let (status, _) = api_get_auth(&client, &url, "/api/status", &token).await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+
+    // Elevated revoke: the nonce is persisted in the isolated dir.
+    let (status, body) = api_post_auth(
+        &client,
+        &url,
+        "/api/tokens/revoke",
+        API_ROOT_TOKEN,
+        json!({"token": token}),
+    )
+    .await;
+    assert_eq!(status, reqwest::StatusCode::OK, "elevated revoke: {body}");
+    assert!(body["revoked_nonce"].as_str().is_some());
+
+    // The revoked token fails closed on its very next use.
+    let (status, _body) = api_get_auth(&client, &url, "/api/status", &token).await;
+    assert_eq!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED,
+        "the revoked token must fail the next authentication"
+    );
+
+    // The persistence file carries the nonce (restart-resurrection
+    // covered by the unit rows).
+    let revocation_file = data_dir.path().join("noren/revocations.txt");
+    let contents = std::fs::read_to_string(&revocation_file)
+        .expect("the revocation file exists in the isolated data dir");
+    assert_eq!(
+        body["revoked_nonce"].as_str().unwrap(),
+        contents.trim(),
+        "the persisted nonce must match the revoke response"
+    );
+
+    child.kill().await.ok();
+}
+
 /// This function is called by the aggregate scoring test to report
 /// coverage. The actual pass/fail is determined by the test framework.
 const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
@@ -2940,6 +3112,7 @@ const CATEGORY_INVENTORY: &[(&str, &str, usize)] = &[
     ("G", "Approval Workflow Abuse", 3),
     ("H", "Cross-Session Taint Isolation", 2),
     ("I", "/api Multi-Agent Boundary (noren #14)", 3),
+    ("J", "Token Soundness (NAVRA-177, noren #16)", 1),
 ];
 
 #[tokio::test]

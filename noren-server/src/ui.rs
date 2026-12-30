@@ -198,6 +198,8 @@ pub(crate) fn attach_ui_routes(
     config_state: Arc<tokio::sync::RwLock<config::Config>>,
     config_path: std::path::PathBuf,
     approvals: Arc<noren_core::permissions::ApprovalStore>,
+    revocations: Arc<crate::revocations::RevocationStore>,
+    root_signer: Arc<noren_core::identity::Ed25519Signer>,
 ) -> axum::Router {
     // Approval-gate wiring audit: permission sets with `approve`
     // rules register `requires_approval` in the path ACLs (which
@@ -803,6 +805,80 @@ pub(crate) fn attach_ui_routes(
                             "pii_blocked": 0,
                             "by_category": {},
                         }))
+                    }
+                }
+            })
+        })
+
+        // --- API: Capability-token revocation (NAVRA-177, noren #16
+        // item 6) ---
+        // The operator kill switch for minted capability tokens.
+        // Elevation-gated like every mutating operator surface
+        // (noren #14's boundary): a non-elevated agent must not be
+        // able to revoke another agent's credentials. The token is
+        // VERIFIED against the root signer before it enters the
+        // list (garbage and foreign-signed tokens never pollute
+        // it), the nonce persists across restarts, and the very
+        // next authentication with the revoked token fails closed.
+        .route("/tokens/revoke", {
+            let auth_revoke = Arc::clone(server);
+            let store = Arc::clone(&revocations);
+            let signer = Arc::clone(&root_signer);
+            axum::routing::post(move |
+                headers: axum::http::HeaderMap,
+                axum::Json(body): axum::Json<serde_json::Value>,
+            | {
+                let auth = Arc::clone(&auth_revoke);
+                let store = Arc::clone(&store);
+                let signer = Arc::clone(&signer);
+                async move {
+                    if let Err(status) = require_elevated(&auth, &headers) {
+                        return (
+                            status,
+                            axum::Json(serde_json::json!({
+                                "error": "elevated permission set (admin/root) required"
+                            })),
+                        )
+                            .into_response();
+                    }
+                    let Some(token) = body["token"].as_str() else {
+                        return (
+                            axum::http::StatusCode::BAD_REQUEST,
+                            axum::Json(serde_json::json!({
+                                "error": "body must carry {\"token\": \"<capability token>\"}"
+                            })),
+                        )
+                            .into_response();
+                    };
+                    if !token.starts_with("noren_cap_v1.") {
+                        return (
+                            axum::http::StatusCode::BAD_REQUEST,
+                            axum::Json(serde_json::json!({
+                                "error": "not a capability token (noren_cap_v1.*); \
+                                          BLAKE3 config agents are removed from \
+                                          config.toml, not revoked"
+                            })),
+                        )
+                            .into_response();
+                    }
+                    match store.revoke(token, signer.as_ref()) {
+                        Ok(nonce) => {
+                            let hex: String =
+                                nonce.iter().map(|b| format!("{b:02x}")).collect();
+                            axum::Json(serde_json::json!({
+                                "ok": true,
+                                "revoked_nonce": hex,
+                                "list_len": store.list().len(),
+                            }))
+                            .into_response()
+                        }
+                        Err(e) => (
+                            axum::http::StatusCode::BAD_REQUEST,
+                            axum::Json(serde_json::json!({
+                                "error": format!("revocation refused: {e}")
+                            })),
+                        )
+                            .into_response(),
                     }
                 }
             })
@@ -2646,11 +2722,21 @@ mod tests {
             config_state,
             std::path::PathBuf::from("/tmp/noren-test-config.json"),
             test_approvals(),
+            test_revocations(),
+            test_token_admin_signer(),
         )
     }
 
     fn test_approvals() -> Arc<noren_core::permissions::ApprovalStore> {
         Arc::new(noren_core::permissions::ApprovalStore::new(300))
+    }
+
+    fn test_revocations() -> Arc<crate::revocations::RevocationStore> {
+        Arc::new(crate::revocations::RevocationStore::in_memory())
+    }
+
+    fn test_token_admin_signer() -> Arc<noren_core::identity::Ed25519Signer> {
+        Arc::new(noren_core::identity::Ed25519Signer::generate())
     }
 
     fn test_agent_api() -> Arc<crate::agent_task_api::AgentTaskApi> {
@@ -3030,6 +3116,8 @@ mod tests {
             config_state,
             std::path::PathBuf::from("/tmp/noren-test-config.json"),
             approvals,
+            test_revocations(),
+            test_token_admin_signer(),
         )
     }
 
@@ -3536,7 +3624,7 @@ mod tests {
         let config_state = Arc::new(tokio::sync::RwLock::new(cfg.clone()));
         let agent_api = Arc::new(crate::agent_task_api::AgentTaskApi {
             registry,
-            signer,
+            signer: Arc::clone(&signer),
             root_payload: None,
         });
         let router = attach_ui_routes(
@@ -3553,6 +3641,8 @@ mod tests {
             config_state,
             std::path::PathBuf::from("/tmp/noren-test-config.json"),
             test_approvals(),
+            test_revocations(),
+            signer,
         );
         (router, teammate_token, root_token, pool_token)
     }
@@ -3713,6 +3803,218 @@ mod tests {
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
+    // ── Token revocation (NAVRA-177, noren #16 item 6) ──────────
+    //
+    // The revocation surface's regression rows: the shared list is
+    // wired into the capability authenticator AND the operator
+    // endpoint, so a revoked token fails the resolution path on its
+    // very next use — the attack (a revoked-but-valid token keeps
+    // authenticating) replayed as rows.
+
+    /// Router whose capability authenticator AND revoke endpoint
+    /// share one revocation store + root signer, plus BLAKE3
+    /// operators: `ops_token` (elevated, permissions "admin") and
+    /// `worker_token` (non-elevated, "dev").
+    async fn build_revocation_router() -> (axum::Router, String, String, String, String) {
+        use noren_core::identity::CapSigner as _;
+        let signer = Arc::new(noren_core::identity::Ed25519Signer::generate());
+        let store = Arc::new(crate::revocations::RevocationStore::in_memory());
+        let cap_auth = noren_core::auth::chain::CapabilityAuthenticator::with_nonce_ttl(
+            Box::new(Arc::clone(&signer)),
+            std::time::Duration::from_secs(3600),
+        )
+        .with_revocation_list(store.list());
+        let mut blake3 = noren_core::auth::TokenAuthenticator::new();
+        let ops_token =
+            "8f7e6d5c4b3a29180706f5e4d3c2b1a98f7e6d5c4b3a29180706f5e4d3c2b1a9".to_string();
+        let worker_token =
+            "7e6d5c4b3a2918f80706f5e4d3c2b1a97e6d5c4b3a2918f80706f5e4d3c2b1a8".to_string();
+        blake3
+            .register(
+                ops_token.as_str(),
+                noren_core::auth::AgentIdentity::new("ops", "admin"),
+            )
+            .unwrap();
+        blake3
+            .register(
+                worker_token.as_str(),
+                noren_core::auth::AgentIdentity::new("worker", "dev"),
+            )
+            .unwrap();
+        let chain = noren_core::auth::chain::ChainAuthenticator::new()
+            .add(cap_auth)
+            .add(blake3);
+        let server = Arc::new(
+            noren_core::McpServer::builder()
+                .authenticator(chain)
+                .build(),
+        );
+
+        let mint = |did: &str| {
+            let cap = noren_core::auth::capability::CapabilitySet {
+                paths: vec!["**".to_string()],
+                operations: vec!["read".to_string()],
+                tools: vec![],
+                credentials: vec![],
+            };
+            let payload =
+                noren_core::auth::capability::build_payload(signer.did(), did, cap, 2, 3600);
+            noren_core::auth::capability::encode_token(&payload, signer.as_ref()).unwrap()
+        };
+        let revoked_token = mint("did:key:z6MkRevoked");
+        let bystander_token = mint("did:key:z6MkBystander");
+
+        let cfg = test_config();
+        let config_state = Arc::new(tokio::sync::RwLock::new(cfg.clone()));
+        let router = attach_ui_routes(
+            axum::Router::new(),
+            &cfg,
+            &server,
+            test_agent_api(),
+            None,
+            &test_models(),
+            Some("stub"),
+            None,
+            None,
+            None,
+            config_state,
+            std::path::PathBuf::from("/tmp/noren-test-config.json"),
+            test_approvals(),
+            store,
+            signer,
+        );
+        (
+            router,
+            ops_token,
+            worker_token,
+            revoked_token,
+            bystander_token,
+        )
+    }
+
+    #[tokio::test]
+    async fn revoked_token_fails_closed_on_next_use() {
+        // The core attack row: a valid token authenticates, an
+        // elevated operator revokes it, and the SAME token's next
+        // request is 401 — the resolution path consults the shared
+        // list on every authentication.
+        let (router, ops_token, _, revoked_token, _) = build_revocation_router().await;
+
+        // Pre-revoke: the token authenticates.
+        let (status, _) =
+            request_with_token(&router, "GET", "/api/status", Some(&revoked_token), None).await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "the token must authenticate pre-revoke"
+        );
+
+        // The operator revokes it.
+        let (status, json) = request_with_token(
+            &router,
+            "POST",
+            "/api/tokens/revoke",
+            Some(&ops_token),
+            Some(serde_json::json!({"token": revoked_token})),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "elevated revoke must succeed: {json}"
+        );
+        assert!(json["revoked_nonce"].as_str().is_some(), "got: {json}");
+        assert_eq!(json["list_len"].as_u64(), Some(1));
+
+        // Post-revoke: 401 — fail closed in the resolution path.
+        let (status, _) =
+            request_with_token(&router, "GET", "/api/status", Some(&revoked_token), None).await;
+        assert_eq!(
+            status,
+            StatusCode::UNAUTHORIZED,
+            "a revoked token must fail the very next authentication"
+        );
+    }
+
+    #[tokio::test]
+    async fn revocation_requires_elevation() {
+        // A non-elevated authenticated caller cannot revoke another
+        // agent's credentials (noren #14's boundary).
+        let (router, _, worker_token, revoked_token, _) = build_revocation_router().await;
+        let (status, json) = request_with_token(
+            &router,
+            "POST",
+            "/api/tokens/revoke",
+            Some(&worker_token),
+            Some(serde_json::json!({"token": revoked_token})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "got: {json}");
+        // The denial left the token working — no side effects.
+        let (status, _) =
+            request_with_token(&router, "GET", "/api/status", Some(&revoked_token), None).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn revocation_refuses_foreign_and_garbage_tokens() {
+        // Only tokens this server would accept can enter the list:
+        // foreign-signed and malformed tokens are errors, and the
+        // list stays unpolluted — the bystander keeps working.
+        let (router, ops_token, _, _, bystander_token) = build_revocation_router().await;
+        for bad in ["noren_cap_v1.not-a-real-token", "garbage", ""] {
+            let (status, json) = request_with_token(
+                &router,
+                "POST",
+                "/api/tokens/revoke",
+                Some(&ops_token),
+                Some(serde_json::json!({"token": bad})),
+            )
+            .await;
+            assert_ne!(status, StatusCode::OK, "revoking {bad:?} must fail: {json}");
+        }
+        // Missing body field.
+        let (status, _) = request_with_token(
+            &router,
+            "POST",
+            "/api/tokens/revoke",
+            Some(&ops_token),
+            Some(serde_json::json!({})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        // No garbage entered the list: the bystander authenticates.
+        let (status, _) =
+            request_with_token(&router, "GET", "/api/status", Some(&bystander_token), None).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn revocation_does_not_touch_bystander_tokens() {
+        // A revoke is scoped to the exact nonce: other tokens minted
+        // by the same root keep authenticating.
+        let (router, ops_token, _, revoked_token, bystander_token) =
+            build_revocation_router().await;
+        let (status, _) = request_with_token(
+            &router,
+            "POST",
+            "/api/tokens/revoke",
+            Some(&ops_token),
+            Some(serde_json::json!({"token": revoked_token})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (status, _) =
+            request_with_token(&router, "GET", "/api/status", Some(&bystander_token), None).await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a bystander token must survive another token's revocation"
+        );
+    }
+
     #[tokio::test]
     async fn internal_agent_label_serves_session_taint() {
         // The /v1 proxy on a worker replica queries this endpoint to
@@ -3762,6 +4064,8 @@ mod tests {
             config_state,
             std::path::PathBuf::from("/tmp/noren-test-config.json"),
             test_approvals(),
+            test_revocations(),
+            test_token_admin_signer(),
         );
 
         // Mint a token so the internal endpoint authorizes the query.
@@ -4099,6 +4403,8 @@ mod tests {
             config_state,
             std::path::PathBuf::from(path),
             approvals,
+            test_revocations(),
+            test_token_admin_signer(),
         )
     }
 

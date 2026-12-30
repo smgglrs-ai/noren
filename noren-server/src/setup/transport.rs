@@ -12,6 +12,10 @@ pub(crate) struct TransportState {
     pub(crate) broadcaster: noren_core::transport::SseBroadcaster,
     pub(crate) cfg: config::Config,
     pub(crate) root_signer: Arc<Ed25519Signer>,
+    /// The capability-token revocation store (NAVRA-177): the shared
+    /// list wired into the authenticator chain, its persistence, and
+    /// the backing for the /api/tokens/revoke operator surface.
+    pub(crate) revocations: Arc<crate::revocations::RevocationStore>,
     pub(crate) approvals: Arc<noren_core::permissions::ApprovalStore>,
     pub(crate) flow_registry: Arc<flow_tools::FlowRegistry>,
     pub(crate) agent_task_api: Arc<crate::agent_task_api::AgentTaskApi>,
@@ -287,6 +291,8 @@ pub(crate) async fn run_http_transport(state: TransportState, no_tray: bool) -> 
         Arc::clone(&config_state),
         config_path,
         Arc::clone(&state.approvals),
+        Arc::clone(&state.revocations),
+        Arc::clone(&state.root_signer),
     );
 
     // Worker replicas: intercept coordinator-owned traffic and

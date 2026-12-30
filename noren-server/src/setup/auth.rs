@@ -23,6 +23,7 @@ pub(crate) fn wire_auth(
     cfg: &mut config::Config,
     root_signer: &Arc<Ed25519Signer>,
     dev_mode: bool,
+    revocation_list: std::sync::Arc<noren_core::auth::capability::TokenRevocationList>,
 ) -> anyhow::Result<noren_core::McpServerBuilder> {
     // Defense-in-depth: always register a deny-all "default"
     // permission set (tools, paths, safety) so agents whose
@@ -109,11 +110,14 @@ pub(crate) fn wire_auth(
         // (teams/flows) regardless of how the configured human agents
         // authenticate. Gating it on has_cap_agents left teammates
         // unauthenticated whenever no agent used capability auth.
+        // The revocation list is ALWAYS wired (NAVRA-177): the check
+        // is fail-closed in the resolution path, not an opt-in.
         let cap_auth = noren_core::auth::chain::CapabilityAuthenticator::with_nonce_ttl(
             Box::new(Arc::clone(root_signer)),
             nonce_cache_ttl,
         )
-        .with_permission_set(capability_default_permission_set(cfg));
+        .with_permission_set(capability_default_permission_set(cfg))
+        .with_revocation_list(std::sync::Arc::clone(&revocation_list));
         let mut chain = noren_core::auth::chain::ChainAuthenticator::new().add(cap_auth);
 
         if let Some(wimse_config) = cfg.server.wimse_auth.clone()
@@ -143,7 +147,8 @@ pub(crate) fn wire_auth(
             Box::new(Arc::clone(root_signer)),
             nonce_cache_ttl,
         )
-        .with_permission_set(capability_default_permission_set(cfg));
+        .with_permission_set(capability_default_permission_set(cfg))
+        .with_revocation_list(std::sync::Arc::clone(&revocation_list));
         let mut chain = noren_core::auth::chain::ChainAuthenticator::new().add(cap_auth);
 
         if let Some(wimse_config) = cfg.server.wimse_auth.clone()

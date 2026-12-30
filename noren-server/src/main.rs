@@ -47,6 +47,7 @@ mod policy_sync;
 #[cfg(feature = "rag")]
 mod rag_retriever;
 mod registry_tools;
+mod revocations;
 #[cfg(feature = "memory")]
 mod session_distillation;
 pub(crate) mod setup;
@@ -1381,7 +1382,19 @@ async fn serve_inner(
     }
 
     // --- Authentication ---
-    builder = setup::auth::wire_auth(builder, &mut cfg, &root_signer, dev_mode)?;
+    // The revocation store loads BEFORE the authenticator chain is
+    // wired: the shared list is both wired into the capability
+    // authenticator (consulted on every authentication, fail-closed)
+    // and handed to the /api operator surface (NAVRA-177, noren #16
+    // item 6 — `with_revocation_list` had no callers before this).
+    let revocations = Arc::new(crate::revocations::RevocationStore::load());
+    builder = setup::auth::wire_auth(
+        builder,
+        &mut cfg,
+        &root_signer,
+        dev_mode,
+        revocations.list(),
+    )?;
 
     // --- Models and safety filters ---
     let mf = setup::models::load_models_and_filters(&cfg).await?;
@@ -1714,6 +1727,7 @@ async fn serve_inner(
                     broadcaster,
                     cfg: cfg.clone(),
                     root_signer: Arc::clone(&root_signer),
+                    revocations,
                     approvals,
                     flow_registry,
                     agent_task_api,
