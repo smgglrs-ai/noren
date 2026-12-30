@@ -117,6 +117,41 @@ Outer rings cannot access inner ring resources. The deny-wins
 principle ensures that explicit denials in any ring override
 allows in all rings.
 
+### Tool classification: what `operations` actually gates (noren #16 item 9)
+
+Every tool call is classified into one `domain:operation` pair, and
+the permission set's `operations` list gates the operation. The
+classification order matters:
+
+1. **Operator classification wins**: a `tool_operations` entry names
+   the tool's operation explicitly and overrides everything below.
+2. **Upstream annotations next**: `readOnlyHint: true` → `read`;
+   `destructiveHint: true` → `delete`. NOTE the MCP spec's
+   `destructiveHint` bundles *creating, updating, and deleting* — so
+   an upstream that marks `write_file`/`edit_file` destructive (the
+   rust-mcp-filesystem convention) classifies them `delete`, and a
+   permission set holding `operations = ["read", "write"]` denies
+   them: the write path is unreachable without granting `delete`.
+   This is the fail-closed reading of a hint that cannot
+   distinguish "updates" from "destroys".
+3. **Name heuristics last**: `delete_file` → `delete`,
+   `write_file` → `write`, `exec*` → `execute`, etc.
+
+If your write-privileged agents are denied on a destructive-hinted
+write tool, classify it explicitly per permission set:
+
+```toml
+[permissions.writer.tool_class]
+write_file = { domain = "filesystem", operation = "write" }
+edit_file = { domain = "filesystem", operation = "write" }
+```
+
+The open design question (recorded on noren #16 item 9, for the
+owner): whether `write` should imply `delete` for destructive-hinted
+tools, or the annotation mapping should split update-vs-destroy —
+both change what an operator's `operations` list means, so neither
+happens in a hardening round.
+
 ## Credential Brokering
 
 Agents never see raw secrets. The kernel:
