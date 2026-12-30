@@ -1,5 +1,52 @@
 # noren — status
 
+## 2026-12-30 — the KONRO-002 companion legs: persona claims + the claim-bound shell gate (konro #2)
+
+**The round.** The S7 pentest's KONRO-002 measurement (konro #2 /
+F4: the persona-exact shape forged past the destructive-git shell
+gate, live-proven) closed on the konro side; these are the two noren
+legs it needed — the payload fields the konro mint stamps, and the
+shell gate's switch from shape-matching to claim-bound resolution.
+Tips `16b70dc6` (auth) and `87e9f340` (gate); the konro-side commits
+are `4115b36` → `b438fcd`.
+
+**The payload extension (`16b70dc6`).** `CapabilityPayload` +
+`ResolvedCapabilities` gain `persona: Option<String>` +
+`spec_version: Option<String>` — serde-default, skip-if-none. Wire
+back-compat pinned BOTH directions: legacy tokens decode claim-less
+(the grandfathering path), and a pre-field reader (a legacy mirror
+struct over the raw CBOR) decodes claim-bearing bytes — mixed fleets
+upgrade without a flag day. `build_payload` / `build_delegated_
+payload` construct `None` (pinned by test): only konro-adapters'
+`mint_persona_token` can produce a claim, and delegated children
+never INHERIT one — the "free-form delegate path routes around"
+class closes structurally.
+
+**The claim-bound gate (`87e9f340`).** `ShellGate::policy_for`
+resolves via `konro_adapters::personas::resolve_persona` — the
+stamped claims are the authority, the shape a cross-check. The
+pentest's forged orchestrator (claim-less, shape-exact) now gets the
+deployment DEFAULT + a loud warn naming the FORGERY class; a stale
+spec version gets the re-mint error, loudly; ghost claims and
+claim/shape mismatches fail closed with their signals; ordinary
+non-persona callers stay quiet; konro-minted, version-current tokens
+keep their persona's own policy (no over-block). The konro git edge
+re-pins to `b438fcd` (the mint stamping — dispatched persona
+children carry claims end-to-end).
+
+**The battery (fishtank, fishtank-cpu, memory-capped).** Workspace
+green, noren-auth **516/0** + 3, server serialized **units 491/0**
+(the 484 baseline + 7 exec rows), e2e **7/0**, adversarial **40/0**,
+ifc **2/0**, openshell **7/0**, fmt + clippy clean, **Kani drift
+HOLDS (134 = 102/32)**, deny green. CI green on the landed tips;
+Container red on the noren-server Trivy scan only (the pre-existing
+noren #10 class, byte-identical at the F1/F2 tips).
+
+**The replay (the closing evidence, from the KONRO-002 round).**
+The pentest's exact scenario against this tree: plain → blocked;
+forged → BLOCKED (the live warn names the forgery class); legit →
+past the gate. konro #2 carries the full record.
+
 ## 2026-12-30 — the F1/F2 fix round: the two EXPLOITABLE-HIGH findings closed (noren #11, noren #12)
 
 **The round.** The S7 pentest's fix queue, first two rows: both
