@@ -634,7 +634,7 @@ pub(crate) async fn handle_list_sessions(
             })
             .collect::<Vec<_>>()
     });
-    axum::Json(serde_json::json!({ "sessions": sessions }))
+    axum::Json(serde_json::json!({ "sessions": sessions })).into_response()
 }
 
 /// POST /api/sessions — create a new chat session.
@@ -726,6 +726,7 @@ pub(crate) async fn handle_get_session(
         "session_id": session_id,
         "turns": turn_infos,
     }))
+    .into_response()
 }
 
 /// DELETE /api/sessions/{id} — delete a session.
@@ -779,8 +780,9 @@ pub(crate) async fn handle_delete_session(
     }
 
     match state.memory.with(|mem| mem.clear_session(&session_id)) {
-        Ok(()) => axum::Json(serde_json::json!({"deleted": true})),
-        Err(e) => axum::Json(serde_json::json!({"deleted": false, "error": format!("{e}")})),
+        Ok(()) => axum::Json(serde_json::json!({"deleted": true})).into_response(),
+        Err(e) => axum::Json(serde_json::json!({"deleted": false, "error": format!("{e}")}))
+            .into_response(),
     }
 }
 
