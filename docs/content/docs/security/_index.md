@@ -55,8 +55,8 @@ Authentication binds the token's issuer claim to the verifying root
 revocation list on every request, and — when an audience is
 configured — requires the matching `aud` claim.
 
-Tokens can be revoked at runtime: see
-[`POST /api/tokens/revoke`](#per-caller-api-boundaries) below.
+Tokens can be revoked at runtime: see `POST /api/tokens/revoke`
+under "The /api read surface is per-caller" below.
 
 ## Delegation Chains
 
