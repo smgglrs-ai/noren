@@ -127,7 +127,11 @@ safety = "standard"
 
 Tool access is controlled via `tool_rules` (per-tool glob patterns)
 and `default_tool_policy`, not a flat `tools` list. Path access uses
-`allow` and `deny` glob arrays.
+`allow` and `deny` glob arrays. An allow root that does not exist in
+the gateway's own mount namespace (the containerized-upstream shape)
+degrades the path ACL to raw-string matching — the startup warning
+and the remediations are documented under
+[Security → Residual Risks](@/docs/security/_index.md).
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|

@@ -4280,6 +4280,154 @@ async fn path_acl_fails_closed_on_mixed_path_array() {
     );
 }
 
+// --- Containerized-upstream ACL degradation (noren #13
+// known-limitation rows) ---
+//
+// The S7 pentest (konro #1) live-proved that with a containerized
+// upstream (`-v ~/sandbox:/workspace`) the gateway never sees the
+// upstream's paths: canonicalization fails and the path ACL
+// evaluates the raw wire string, so a symlink planted in the
+// upstream's namespace bypasses deny globs (the shared-namespace
+// arm denies the same attack via canonicalization — the control
+// row). The degradation is a documented known limitation: the
+// server now WARN LOUDLY at startup when a configured allow root
+// does not resolve in the gateway's namespace (the shape these
+// rows pin). Mapping-based deny evaluation is a recorded follow-up.
+
+#[tokio::test]
+async fn path_acl_degrades_to_raw_string_matching_when_root_invisible() {
+    // The pentest's containerized-arm deny bypass, pinned: the allow
+    // root lives in the upstream's container namespace (it does not
+    // exist here — exactly what the gateway sees), so the symlink
+    // argument is evaluated as a RAW string, matches the allow, and
+    // passes. In the real attack the upstream resolved the link to
+    // .env and returned the secret; here the stub stands in for it.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("sandbox");
+    std::fs::create_dir(&sandbox).unwrap();
+
+    let server = test_builder()
+        .tool(path_tool_def("path"), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl(
+            "dev",
+            noren_auth::permissions::PathAcl {
+                ring: None,
+                // Written in the CONTAINER's terms (the pentest's
+                // operator consequence): the root is invisible here.
+                allow: vec!["/nonexistent-container-ns/**".to_string()],
+                deny: vec!["**/.env".to_string()],
+                operations: ["read"].into_iter().map(String::from).collect(),
+                requires_approval: Default::default(),
+            },
+        )
+        .build();
+
+    // The symlink exists only in the upstream's namespace; the
+    // gateway-side walk stops at the invisible root and matches the
+    // raw string.
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "path",
+        serde_json::json!("/nonexistent-container-ns/link_to_env"),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error != Some(true),
+        "KNOWN LIMITATION (noren #13): with a gateway-invisible allow root the \
+         ACL degrades to raw-string matching — the symlink bypass passes. This \
+         row pins the degradation; the startup warning is the fix."
+    );
+}
+
+#[tokio::test]
+async fn path_acl_raw_string_allow_boundary_bypass_when_root_invisible() {
+    // The pentest's allow-boundary variant, pinned: a link whose
+    // target sits OUTSIDE the allow tree (the repro aimed it at
+    // /etc/passwd) still matches the raw allow glob — the gateway
+    // boundary is raw text, and only the upstream's own allowlist
+    // holds.
+    let server = test_builder()
+        .tool(path_tool_def("path"), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl(
+            "dev",
+            noren_auth::permissions::PathAcl {
+                ring: None,
+                allow: vec!["/nonexistent-container-ns/**".to_string()],
+                deny: vec!["**/.env".to_string()],
+                operations: ["read"].into_iter().map(String::from).collect(),
+                requires_approval: Default::default(),
+            },
+        )
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "path",
+        serde_json::json!("/nonexistent-container-ns/link_to_passwd"),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error != Some(true),
+        "KNOWN LIMITATION (noren #13): the raw allow glob matches the link name; \
+         the boundary is the upstream's own allowlist. Pinned as the degraded \
+         semantics; the startup warning is the fix."
+    );
+}
+
+#[tokio::test]
+async fn path_acl_shared_namespace_denies_the_same_symlink_attack() {
+    // The control (the pentest's DEFENDED arm): when the allow root
+    // RESOLVES in the gateway's namespace (same-path mount, or a
+    // host-path upstream), the symlink is canonicalized to its real
+    // target and deny-wins holds — the identical attack shape is
+    // denied here, proving the degradation is namespace-visibility,
+    // not the ACL law itself.
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = dir.path().join("sandbox");
+    std::fs::create_dir(&sandbox).unwrap();
+    std::fs::write(sandbox.join(".env"), "TOPSECRET=pentest-marker").unwrap();
+    // The symlink the agent plants with ordinary workspace access
+    // (a git clone brings symlinks).
+    std::os::unix::fs::symlink(".env", sandbox.join("link_to_env")).unwrap();
+
+    let server = test_builder()
+        .tool(path_tool_def("path"), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .path_acl("dev", pentest_path_acl(&sandbox, &["read"]))
+        .build();
+
+    let params = CallToolParams::new("echo").with_arguments(args_1(
+        "path",
+        serde_json::json!(sandbox.join("link_to_env").to_str().unwrap()),
+    ));
+    let result = server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(result.is_error == Some(true));
+    let text = result.content[0].as_text().expect("expected text content");
+    assert!(
+        text.text.contains("blocked by ACL policy"),
+        "the resolvable-namespace arm must canonicalize the symlink and deny, got: {}",
+        text.text
+    );
+}
+
 // --- Empty-map carve-out fails closed with a real authenticator ---
 
 #[tokio::test]

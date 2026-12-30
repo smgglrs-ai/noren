@@ -329,6 +329,52 @@ impl PermissionEngine {
         PermissionResult::Allowed
     }
 
+    /// Iterate all registered permission sets with their path ACLs
+    /// (the post-`apply_ring_inheritance` state when called after
+    /// inheritance). Used by the server's startup ACL-degradation
+    /// warning (noren #13).
+    pub fn sets(&self) -> impl Iterator<Item = (&String, &PathAcl)> {
+        self.permission_sets.iter()
+    }
+
+    /// Extract the literal filesystem root a path glob anchors at.
+    ///
+    /// The root is the longest wildcard-free leading path of the
+    /// pattern: `/workspace/**` → `/workspace`, `/a/b/*.log` →
+    /// `/a/b`, `~/docs/**` → `$HOME/docs`. Returns `None` when the
+    /// pattern has no absolute anchor (`**`, relative names) — such
+    /// globs govern no concrete namespace to check.
+    ///
+    /// Used by the startup ACL-degradation warning (the S7 pentest
+    /// F3 class, noren #13): an allow root that does not resolve in
+    /// the gateway's own mount namespace means the allowed tree
+    /// lives in an upstream's namespace (the containerized-upstream
+    /// shape), where the gateway cannot canonicalize argument paths —
+    /// symlink targets are never resolved and the ACL evaluates raw
+    /// wire strings.
+    pub fn glob_root(pattern: &str) -> Option<PathBuf> {
+        let expanded = Self::expand_tilde(pattern);
+        let path = Path::new(&expanded);
+        if !path.is_absolute() {
+            return None;
+        }
+        // Cut at the first component holding a glob metacharacter
+        // (`*` or a character class `[`): everything before it is
+        // the literal root.
+        let mut root = PathBuf::new();
+        for comp in path.components() {
+            let seg = comp.as_os_str().to_string_lossy();
+            if seg.contains('*') || seg.contains('[') {
+                break;
+            }
+            root.push(comp);
+        }
+        if root.as_os_str().is_empty() {
+            return None;
+        }
+        Some(root)
+    }
+
     /// Expand `~` to the user's home directory.
     fn expand_tilde(pattern: &str) -> String {
         if pattern.starts_with("~/")
@@ -1316,5 +1362,63 @@ mod drift_tests {
             PermissionEngine::deny_wins_eval(true, true, true),
             DeniedPath
         );
+    }
+
+    // --- glob_root extraction (noren #13: the startup
+    // ACL-degradation warning's namespace probe) ---
+
+    #[test]
+    fn glob_root_strips_wildcard_tail() {
+        // `/workspace/**` → `/workspace`: the containerized-upstream
+        // shape the S7 pentest proved (the allow root written in the
+        // upstream's path terms).
+        assert_eq!(
+            PermissionEngine::glob_root("/workspace/**"),
+            Some(PathBuf::from("/workspace"))
+        );
+        assert_eq!(
+            PermissionEngine::glob_root("/workspace/*"),
+            Some(PathBuf::from("/workspace"))
+        );
+        // The wildcard's COMPONENT is cut whole: `/a/b/*.log` roots
+        // at `/a/b`, not `/a/b/`.
+        assert_eq!(
+            PermissionEngine::glob_root("/a/b/f*x/c"),
+            Some(PathBuf::from("/a/b"))
+        );
+        // Character classes are glob metacharacters too.
+        assert_eq!(
+            PermissionEngine::glob_root("/data/[abc]/**"),
+            Some(PathBuf::from("/data"))
+        );
+    }
+
+    #[test]
+    fn glob_root_literal_glob_is_its_own_root() {
+        // A wildcard-free pattern anchors at itself.
+        assert_eq!(
+            PermissionEngine::glob_root("/srv/data"),
+            Some(PathBuf::from("/srv/data"))
+        );
+        // The root of `/**` is `/` — always resolvable, so the
+        // startup warning never fires for a whole-filesystem allow.
+        assert_eq!(PermissionEngine::glob_root("/**"), Some(PathBuf::from("/")));
+    }
+
+    #[test]
+    fn glob_root_none_for_unanchored_patterns() {
+        // No absolute anchor: relative names and bare `**` carry no
+        // namespace to probe.
+        assert_eq!(PermissionEngine::glob_root("**"), None);
+        assert_eq!(PermissionEngine::glob_root("docs/**"), None);
+        assert_eq!(PermissionEngine::glob_root("*.log"), None);
+        assert_eq!(PermissionEngine::glob_root(""), None);
+    }
+
+    #[test]
+    fn glob_root_expands_tilde() {
+        let root = PermissionEngine::glob_root("~/some-dir/**");
+        let home = dirs::home_dir().expect("home dir in test env");
+        assert_eq!(root, Some(home.join("some-dir")));
     }
 }

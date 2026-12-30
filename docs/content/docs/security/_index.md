@@ -432,6 +432,39 @@ means operators cannot allowlist a punycode-encoded domain by its
 readable form — a legitimate IDN must be listed by its exact
 `xn--` encoding.
 
+### Containerized upstreams degrade the path ACL to raw-string matching
+
+The gateway canonicalizes tool arguments in **its own mount
+namespace** before the path ACL evaluates them, and the deny-wins
+law holds there: a symlink inside an allowed tree is resolved to
+its real target and checked (live-verified in the S7 pentest's
+shared-namespace arm). With a **containerized upstream** — e.g.
+`podman run -v ~/sandbox:/workspace ...` — the upstream's paths
+never exist in the gateway's namespace, so canonicalization fails
+and the ACL evaluates the raw wire string. A symlink planted in
+the upstream's workspace (ordinary agent write access; a git clone
+brings symlinks) then **bypasses deny globs**: the gateway matches
+the link's name, the upstream resolves it, and only the upstream's
+own defenses hold.
+
+Two consequences follow:
+
+- **Allow globs must be written in the container's terms**
+  (`/workspace/**`), while deny globs stay pattern-relative
+  (`**/.env`) — the two views are kept in sync by hand.
+- **The gateway-level boundary is the raw string**; containment
+  rests on the upstream's own allowlist until the views are
+  re-aligned.
+
+The server warns loudly at startup when a configured allow root
+does not resolve in the gateway's namespace — the visible signal
+of this exact shape. To restore canonicalization, mount the same
+path on both sides (`-v /srv/data:/srv/data`) so the gateway sees
+the upstream's tree, mount the volume read-only so link-planting
+is impossible, or treat the upstream's own allowlist as the
+enforcing boundary and deny-list the whole container-side root
+for write operations.
+
 
 ### Config-API mutation is elevation-gated with immutable auth fields
 

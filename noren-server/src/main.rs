@@ -884,7 +884,60 @@ fn build_perm_engine(cfg: &config::Config) -> PermissionEngine {
     }
 
     engine.apply_ring_inheritance();
+    warn_unresolvable_allow_roots(&engine);
     engine
+}
+
+/// Allow-glob roots that do not resolve in the gateway's own mount
+/// namespace — the containerized-upstream shape (the S7 pentest's F3
+/// finding, noren #13).
+///
+/// A path ACL whose allow root does not exist in the gateway's
+/// namespace governs a tree the gateway cannot see: with a
+/// containerized upstream (`-v ~/sandbox:/workspace`, the deployment
+/// shape the modules' own startup hints recommend) the upstream's
+/// paths never resolve here, so canonicalization fails and the ACL
+/// evaluates the raw wire string — symlink targets are never
+/// resolved, and a link inside the allowed tree can bypass deny
+/// globs (live-proven in the S7 round; in the shared-namespace arm
+/// the same attack is denied by canonicalization).
+///
+/// Returned as (permission set, allow glob, unresolved root).
+fn unresolved_allow_roots(engine: &PermissionEngine) -> Vec<(String, String, std::path::PathBuf)> {
+    engine
+        .sets()
+        .flat_map(|(name, acl)| {
+            acl.allow.iter().filter_map(move |glob| {
+                PermissionEngine::glob_root(glob)
+                    .filter(|root| !root.exists())
+                    .map(|root| (name.clone(), glob.clone(), root))
+            })
+        })
+        .collect()
+}
+
+/// Warn loudly for every allow root that does not resolve in the
+/// gateway's namespace: the deny-wins law's boundary made visible,
+/// never silently narrowed (the noren #13 fix class — startup
+/// warning + documentation; the mapping-based deny evaluation is a
+/// recorded follow-up).
+fn warn_unresolvable_allow_roots(engine: &PermissionEngine) {
+    for (name, glob, root) in unresolved_allow_roots(engine) {
+        tracing::warn!(
+            permission_set = %name,
+            allow_glob = %glob,
+            unresolved_root = %root.display(),
+            "Path ACL allow root does not resolve in the gateway's mount namespace \
+             (containerized-upstream shape, noren #13). The gateway cannot canonicalize \
+             tool arguments against this root: the path ACL degrades to raw-string \
+             matching — symlinks are NOT resolved, so a link inside the allowed tree \
+             can bypass deny globs (S7 pentest F3, live-proven), and allow/deny globs \
+             must be written in the UPSTREAM's path terms. Restore canonicalization by \
+             mounting the same path on both sides (e.g. -v /srv/data:/srv/data), mount \
+             the volume read-only, or treat the upstream's own allowlist as the \
+             enforcing boundary. See Security → Residual Risks in the docs."
+        );
+    }
 }
 
 /// Start a shared model server container for containerized agent execution.
@@ -1877,6 +1930,91 @@ mod tests {
         assert!(names.contains(&"git_status".to_string()));
         // Also includes gateway IFC tools registered in build()
         assert!(names.contains(&"noren_var_list".to_string()));
+    }
+
+    // --- unresolved allow roots (noren #13: the startup
+    // ACL-degradation warning) ---
+
+    #[test]
+    fn unresolved_allow_roots_reports_only_gateway_invisible_roots() {
+        // The pentest's shape: one allow glob anchored at a root the
+        // gateway cannot see (the containerized upstream's
+        // namespace), one anchored at a real local tree, plus globs
+        // with no namespace anchor at all. Only the invisible root
+        // is reported.
+        let dir = tempfile::tempdir().unwrap();
+        let resolvable = dir.path().join("srv-data");
+        std::fs::create_dir(&resolvable).unwrap();
+
+        let mut cfg = config::Config::default();
+        for (name, allow) in [
+            (
+                "agent",
+                vec![
+                    "/nonexistent-container-ns/**".to_string(),
+                    format!("{}/**", resolvable.display()),
+                ],
+            ),
+            ("relative", vec!["docs/**".to_string()]),
+            ("bare", vec!["**".to_string()]),
+        ] {
+            cfg.permissions.insert(
+                name.to_string(),
+                config::PermissionSet {
+                    allow,
+                    ..Default::default()
+                },
+            );
+        }
+
+        let engine = build_perm_engine(&cfg);
+        let findings = unresolved_allow_roots(&engine);
+        assert_eq!(
+            findings.len(),
+            1,
+            "only the invisible root, got: {findings:?}"
+        );
+        assert_eq!(findings[0].0, "agent");
+        assert_eq!(findings[0].1, "/nonexistent-container-ns/**");
+        assert_eq!(
+            findings[0].2,
+            std::path::PathBuf::from("/nonexistent-container-ns")
+        );
+    }
+
+    #[test]
+    fn unresolved_allow_roots_ring_clamped_glob_not_warned() {
+        // A ring that broadens beyond its parent gets its allow glob
+        // CLAMPED away at inheritance — the effective engine no
+        // longer honors it, so it must not warn (the warning covers
+        // the effective ACL state).
+        let mut cfg = config::Config::default();
+        cfg.permissions.insert(
+            "parent".to_string(),
+            config::PermissionSet {
+                ring: Some(0),
+                allow: vec!["/nonexistent-parent/**".to_string()],
+                ..Default::default()
+            },
+        );
+        cfg.permissions.insert(
+            "child".to_string(),
+            config::PermissionSet {
+                ring: Some(1),
+                // Broadens outside the parent's allow — clamped away.
+                allow: vec!["/nonexistent-child/**".to_string()],
+                ..Default::default()
+            },
+        );
+
+        let engine = build_perm_engine(&cfg);
+        let findings = unresolved_allow_roots(&engine);
+        let names: Vec<&str> = findings.iter().map(|(n, _, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["parent"],
+            "clamped glob must not warn, got: {findings:?}"
+        );
     }
 }
 
