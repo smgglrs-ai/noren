@@ -1,3 +1,73 @@
+# noren — status
+
+## 2026-12-30 — the S2 ruling executed on the gateway + the full-rename completion (konro #1, noren #4)
+
+**Round 1 — the S2 implementation.** The owner's ruling (2026-12-30),
+verbatim: "Personas are like agent definition in OpenCode. Konro
+should always have it with no persona used by default (vanilla
+model)." The gateway surface:
+
+- konro-cognitive stays a REQUIRED dependency (the substrate is
+  always present — NOT feature-gated).
+- The DEFAULT configuration uses NO persona: the vanilla model (no
+  woven prompt; auth + default policy unchanged). Personas are
+  opt-in — and an explicitly requested persona that cannot resolve
+  FAILS CLOSED (a named 404), never a silent demotion to vanilla.
+  The closed silent-demotion sites: /api/chat, the /v1 proxy's two
+  arms, /api/chat/agent, teammate spawn (no more generic prompts
+  naming personas the agent did not have), the run CLI. One seam
+  module (noren-server/src/persona.rs) declares + tests the policy;
+  every persona-bearing surface routes through it. The run CLI no
+  longer defaults --persona=leader.
+- The model edges (the ruling's spirit): the embedded runtime is
+  explicit-only — dropped from auto_runtime's fallback chain (which
+  its own documented preference never included) and the --no-embedded
+  opt-out inverted to --embedded opt-in. No embedded model is active
+  unless configured.
+- Tests: the seam units + router-level pins (ghost persona → 404;
+  known persona weaves into the proxied body, echo-verified; the
+  exec-gate default-policy legs were already pinned by the A2-F4
+  suite).
+
+**Round 2 — the full rename.** The noren #4 kept-forever ledger's
+items, each with its migration shape:
+
+- The five served strings → noren (server name, agent-card org, ACP
+  framework + description, mdns fallback, the distillation fixture
+  sentence) + their same-natured siblings (status/version resources,
+  tray — including the icon NAME, repairing the broken lookup join
+  the first rename round left —, TUI header + snapshots, clap name,
+  hints, otel names, OAuth client name, D-Bus name, k8s managed-by
+  labels, the idjag audience fixtures).
+- The config/data/runtime paths → noren WITH the read-old-migrate-new
+  step (noren-auth/src/paths.rs, the canonical policy home):
+  per-file resolution preferring noren, falling back to the standing
+  navra file; the keyring identity read-old + copy-forward; the
+  weak-token denylist gains "noren"; every gateway data-file default
+  rewired (blackbox — whose five sites the first rename round had
+  flipped WITHOUT read-old, orphaning standing audit history —,
+  audit/sessions/knowledge/causality/flow-events/index/rag/checkpoint
+  DBs, teams.json, manifest keys, tool hashes, agent-bundles, models,
+  libraries scanned both-worlds, the socket default matching
+  RuntimeDirectory=noren, init's baked defaults). Configured values
+  always win.
+- The wire ledger: X-Noren-Sandbox canonical with X-Navra-Sandbox
+  accepted (konro-agent sends both for the transition);
+  vnd.noren.agent-bundle.v1+json for new pushes with both-era fetch;
+  X-Noren-DataLabel canonical (no in-repo reader; per-request
+  metadata, not a standing artifact); NAVRA-<n> IDs STAY (permanent).
+  The helm warmPool ref → ghcr.io/smgglrs-ai/konro-agent (it pointed
+  at the never-existent noren-agent image since the graduation).
+- Owner follow-ups recorded: the noren.smgglrs.ai DNS (neither old
+  nor new resolves; the site deploys at github.io/noren — an
+  owner-infra buy, not a code change); the mcp-git test-image CDN
+  403 (cdn.redhat.com in the ubi10 base — pre-existing, flagged).
+
+Battery: fishtank, serialized server discipline (the numbers in the
+round record on konro #1); CI green on the pushed tip. The pentest
+readiness: the S2 gates are closed — the shrunk + renamed tree is the
+S7 surface.
+
 ## 2026-12-30 — the navra→noren crate + binary rename: the mechanical completion (noren #4)
 
 The repo-level rename (org cac7a40, 2026-12-24) completed at the crate
