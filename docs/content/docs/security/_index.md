@@ -91,6 +91,18 @@ Secret file, all subsequent tool calls in that session carry
 the Secret label. The IFC pipeline blocks exfiltration
 attempts (e.g., writing Secret data to a Public channel).
 
+### Peer-asserted labels (A2A) are metadata, never policy
+
+The outbound A2A client stamps its current data label into the
+`X-Noren-DataLabel` header on every task it sends. The receiving
+gateway OBSERVES the assertion — it lands in the audit log tagged as
+untrusted peer metadata — and never enforces on it: a peer can claim
+any label, so labels that gate behavior are always derived by the
+receiving side's own safety pipeline from the content it actually
+reads, never trusted from the wire. (noren #16 item 7, the S7
+pentest's "no server-side reader" finding — the reader exists now and
+its whole job is to be auditable while mattering not at all.)
+
 ## Privilege Rings
 
 Three-ring model inspired by x86 architecture:

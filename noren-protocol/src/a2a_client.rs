@@ -3,6 +3,13 @@
 //! Sends tasks to remote agent endpoints using the A2A protocol.
 //! Supports IFC label propagation via `X-Noren-DataLabel` header
 //! and authentication via scoped capability tokens.
+//!
+//! The label header is PEER-METADATA-ONLY (noren #16 item 7): the
+//! sender asserts its data label for the receiver's audit log; the
+//! receiving gateway observes it (log-only) and never enforces on
+//! it — a peer can claim any label, so labels that gate behavior
+//! are always derived by the receiving side's own safety pipeline,
+//! never trusted from the wire.
 
 use crate::a2a::{
     AgentCard, Message, MessageSendParams, Task, TaskIdParams, TaskQueryParams, TaskState,
