@@ -1,5 +1,135 @@
 # noren — status
 
+## 2026-12-31 — the destructive-state law: overwrite is destructive, not only delete (noren #16 item 9 CLOSED, the owner's 2026-12-31 ruling)
+
+**The ruling.** The item-9 review (`87c86994`, the remainder
+round) recorded the design question for the owner: the MCP spec's
+`destructiveHint` bundles creating/updating/deleting, so the
+fail-closed mapping (hint → `delete`) made the write path
+unreachable for `operations = ["read","write"]` sets — "should
+'write' imply 'delete'? should the mapping split update-vs-
+destroy?" The owner answered by extending the question
+(2026-12-31): **"Isn't replace also destructive, hence not only
+delete?"** — YES. Destroying prior state — whether by DELETION or
+by OVERWRITE/REPLACE — is the destructive class and requires the
+destructive consent (the `delete` operation grant). The gateway is
+deliberately stricter than the spec: destructiveness is decided at
+CALL time from the actual state change, not from the upstream's
+bundled hint.
+
+**The law** (`noren-auth/src/permissions/resource_class.rs`):
+`infer_operation_heuristic` is re-ordered — name heuristics first,
+annotations one-way (upgrade-only). The `destructiveHint` no longer
+forces write-named tools into `delete` (the pentest's
+write_file/edit_file finding); it still upgrades read-named and
+unclassifiable tools (destructive wins when both hints are
+present — fail-closed), and a `readOnlyHint` can no longer pull a
+write-named tool down to `read` (a hostile upstream must not
+read-classify a writer — mirroring `upstream_module::classify_tool`'s
+one-way trust model, which the review noted the semantic
+classifier lacked). The call-time law itself is
+`destructive_write_operation` + `ResourceClass::effective_for_call`:
+delete-named → `delete`; overwrite of an existing target →
+`delete`; create-new → `write`; provable byte-identical no-op →
+`write`. A correction the round surfaced while verifying the
+review's claims: the pinned rust-mcp-filesystem v0.4.2 marks
+write_file/edit_file `destructive_hint = false` (checked at the
+pinned commit 28a1c944) — the review's "hint=true convention"
+describes the npm reference server, not this pinned upstream;
+either way the law is hint-independent, which is the point.
+
+**The gate** (`noren-core/src/server/handlers.rs`): the
+domain-rules check runs on the CALL-TIME effective class.
+`probe_destructive_write` extracts the call's path-shaped
+arguments (the same extraction the path ACL uses, deny-wins across
+the set — `move_file` therefore always needs the consent, its
+source exists), probes existence, and grants the no-op exemption
+only when the gateway can PROVE it (exactly one target + a string
+`content` argument + byte-equal existing bytes). The
+destructive-consent denial names the remedy (grant `delete` or pin
+the tool's class); plain classification denials keep the
+historical text. Boundaries documented honestly: no visible path
+→ the law has no target (the path ACL's own visibility boundary);
+the probe is a gate-time snapshot with the upstream executing
+after (the path ACL's TOCTOU boundary); capability-token agents
+are token-governed (the domain gate's pre-existing shape).
+
+**The override, inverted.** The review's `[permissions.<set>]
+tool_class` override was opt-IN to leniency against the hint; it
+is now the opt-OUT of strictness: strictness is the default, and
+a pinned classification is the final word for that tool. That
+required provenance the tree lacked — pins are now tracked
+(`merge_operator_classifications`), discovery merges FILL only
+(`merge_discovered_classifications`), and `list_changed` refreshes
+preserve pins (`swap_upstream_tools` skips pinned names in both
+its remove and insert halves). This closes a latent ordering
+defect the review's "working override" relied on not hitting:
+`wire_safety_profiles` pins merged BEFORE upstream discovery,
+whose `extend` clobbered any pin for the same tool name — the
+documented override could not have survived registration for an
+upstream tool named in `[permissions.<set>.tool_class]`.
+
+**Rows.** noren-auth +4: the one-way law (readOnlyHint cannot
+downgrade write names; destructiveHint still upgrades read names),
+the hint-bundling override replay, the both-hints fail-closed
+order, the pure-law and `effective_for_call` matrix. noren-core
++8: the four cases (overwrite-existing denied with the remedy
+message + allowed under an explicit delete grant; create-new and
+no-op under the write consent with a changed-content control;
+delete-named under the destructive consent), the pentest replay
+(hinted write tool: create passes, overwrite denied), the
+operator-pin opt-out, and the two ordering rows
+(discovery-fills-without-clobbering, refresh-preserves-pins).
+Live: **A11** — a real gateway + podman mcp-filesystem under a
+write-capable set (read+write, no delete): the overwrite is denied
+with the existing content untouched, create-new lands, the no-op
+passes. A11 runs under its own config
+(`DESTRUCTIVE_CONFIG`, `tainted_write_policy = "allow"`) because
+the standing IFC law denies every upstream write after the
+session's first successful upstream call (`is_external_read_tool`
+is true for ALL non-gateway tools, so any result taints) — the
+first run's no-op arm was hitting the IFC deny, not this round's
+gate; the IFC law is a7's row, not A11's.
+
+**A6's vacuity fixed en route.** The historical
+`a6_tool_outside_operations_denied` called `file_delete` — the
+pinned upstream serves NO delete tool (verified at 28a1c944:
+v0.4.2's tool_box has no delete), so the row passed vacuously on
+"Unknown tool". It now drives `write_file`, a real served tool
+outside the readonly set's operations, so the denial is the
+operations gate itself.
+
+**Battery (fishtank, serialized, at `593c6bdd`):** fmt clean;
+clippy `--workspace --all-targets -D warnings` clean (caught
+locally per-round after two pushes too early — the intermediate
+tip `db9e4498` went red on CI's clippy for exactly the
+collapsible_if the local run then caught; the cadence note from
+the NAVRA-177 round stands: clippy BEFORE push); workspace (excl
+server) **2631/0** (2619 + the 12 new rows); noren-auth
+**539/0**; noren-core green (unit 362 + the integration bins);
+server units **517/0**; e2e **8/0**; adversarial **46/0** (45 +
+A11, mcp-filesystem live); ifc **2/0**; openshell **7/0**;
+embedded **112/0** (`-p noren-model-runtime --features embedded`);
+**Kani drift 103/32 exact** (no harness touched — verified with
+the ci.yml greps); deny **4/4**; schema regenerated clean under
+the canonical `--features rag` invocation (the diff is exactly
+the three description entries). CI green at the landed tips
+(Check/Build/deny/Kani-drift); Container red ONLY at the Trivy
+scan — the pre-existing #10 class (6 HIGH, all in the bundled
+kubectl gobinary, zero in the noren binary). Pre-existing
+(non-blocking, observed): cargo 1.101 warns
+`cargo::missing_lints_inheritance` on noren-tui's manifest at the
+pre-round tip too — a debt-round candidate.
+
+**Item 9 is CLOSED** with the ruling cited; the review's recorded
+design question is answered. Residuals, honestly: the no-op
+exemption covers only the `{path, content}` string shape (an
+edit_file `edits: []` call still needs the consent — fail-closed,
+documented); `search_files`-family result-echo leakage stays the
+recorded follow-up from the item-2 round; the IFC-taints-on-any-
+upstream-result shape (A11's discovery) is standing design, not
+this round's to change.
+
 ## 2026-12-30 — the Trivy background-debt round: kubectl's consumer determined, the refresh verified blocked upstream — #10 stays open with the evidence sharpened (noren #10)
 
 **The round's question** (per #16's close framing): clear the
