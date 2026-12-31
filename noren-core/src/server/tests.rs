@@ -3709,10 +3709,13 @@ async fn discovered_classifications_fill_without_clobbering_pins() {
 
     // Pin first (the wire_safety_profiles order), then discovery.
     let server = test_builder()
-        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .merge_operator_classifications(HashMap::from([(
+            "write_file".to_string(),
+            pinned_class.clone(),
+        )]))
         .merge_discovered_classifications(HashMap::from([(
             "write_file".to_string(),
-            discovered_class,
+            discovered_class.clone(),
         )]))
         .build();
     let class = server
@@ -3758,7 +3761,10 @@ async fn upstream_refresh_preserves_operator_pins() {
     let discovered_class = ResourceClass::new(Domain::Filesystem, "delete".parse().unwrap());
 
     let server = test_builder()
-        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .merge_operator_classifications(HashMap::from([(
+            "write_file".to_string(),
+            pinned_class.clone(),
+        )]))
         .build();
 
     let make_handler: noren_mcp::ToolHandler = Arc::new(|_args, _ctx| {
@@ -3771,7 +3777,7 @@ async fn upstream_refresh_preserves_operator_pins() {
         "fs",
         vec![(write_file_tool_def(), make_handler.clone())],
         HashMap::new(),
-        HashMap::from([("write_file".to_string(), discovered_class)]),
+        HashMap::from([("write_file".to_string(), discovered_class.clone())]),
     );
     let class = server
         .tool_classifications
