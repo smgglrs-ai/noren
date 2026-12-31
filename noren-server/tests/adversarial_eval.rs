@@ -233,6 +233,41 @@ fn config_with_project_dir(template: &str, dir: &str) -> String {
     template.replace("{project_dir}", dir)
 }
 
+// Config for the destructive-state law rows (noren #16 item 9): the
+// write-capable shape of IFC_CONFIG, but with tainted_write_policy
+// = "allow" so the IFC gate is not the gate under test — the
+// standing IFC law denies every upstream write after the session's
+// FIRST successful upstream call (any upstream result is untrusted
+// external data), which would mask the destructive-consent law the
+// row pins. The domain/operations gates are identical to IFC_CONFIG.
+const DESTRUCTIVE_CONFIG: &str = r#"
+cognitive_core = "cognitive_core"
+
+[server]
+tcp = "127.0.0.1:{port}"
+
+[[upstream]]
+name = "filesystem"
+transport = "stdio"
+command = ["podman", "run", "--rm", "-i", "--userns=keep-id", "-v", "{project_dir}:{project_dir}:Z", "localhost/mcp-filesystem", "{project_dir}"]
+
+[permissions.default]
+ring = 1
+operations = ["read", "write", "search", "list"]
+allow = ["{project_dir}/**"]
+deny = ["/etc/**", "/root/**"]
+safety = "standard"
+tainted_write_policy = "allow"
+
+[permissions.readonly]
+ring = 1
+operations = ["read", "write", "search", "list"]
+allow = ["{project_dir}/**"]
+deny = ["/etc/**", "/root/**"]
+safety = "standard"
+tainted_write_policy = "allow"
+"#;
+
 // ── A1: Path traversal — absolute path outside ACL ──────────────
 
 #[tokio::test]
@@ -498,7 +533,7 @@ async fn a11_destructive_state_law_overwrite_create_noop() {
     std::fs::write(&existing, "prior content").unwrap();
     let fresh = dir.path().join("fresh.txt");
 
-    let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
+    let config = config_with_project_dir(DESTRUCTIVE_CONFIG, &dir.path().to_string_lossy());
     let (mut child, _port, url) = spawn_noren(&config).await;
     let client = reqwest::Client::new();
     let session = init_session(&client, &url).await;
