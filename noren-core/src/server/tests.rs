@@ -3433,6 +3433,373 @@ async fn domain_rules_unknown_set_denied_by_default() {
     assert!(result.is_error != Some(true));
 }
 
+// --- The destructive-state law (noren #16 item 9, the owner's
+// 2026-12-31 ruling: "isn't replace also destructive, hence not only
+// delete?" — YES) ---
+
+/// A write tool shaped like the upstream filesystem server's
+/// `write_file`: a declared `path` and a `content` argument, no
+/// annotations (the name heuristic classifies it Filesystem:Write).
+fn write_file_tool_def() -> ToolDefinition {
+    let mut props = HashMap::new();
+    props.insert(
+        "path".to_string(),
+        serde_json::json!({"type": "string", "description": "A path"}),
+    );
+    props.insert(
+        "content".to_string(),
+        serde_json::json!({"type": "string", "description": "The content"}),
+    );
+    ToolDefinition::new(
+        "write_file",
+        "Writes a file",
+        noren_protocol::compat::tool_input_schema(Some(props), Some(vec!["path".to_string()])),
+    )
+}
+
+fn write_file_args(
+    path: &std::path::Path,
+    content: &str,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut args = args_1("path", serde_json::json!(path.to_str().unwrap()));
+    args.insert("content".to_string(), serde_json::json!(content));
+    args
+}
+
+fn filesystem_rules(ops: &[&str]) -> noren_auth::permissions::DomainRules {
+    use noren_auth::permissions::{Domain, DomainRules};
+    let mut rules_map = HashMap::new();
+    let set: std::collections::HashSet<noren_auth::permissions::Operation> =
+        ops.iter().map(|s| s.parse().unwrap()).collect();
+    rules_map.insert(Domain::Filesystem, set);
+    DomainRules::new(rules_map)
+}
+
+async fn call_write_file(
+    server: &crate::server::McpServer,
+    args: serde_json::Map<String, serde_json::Value>,
+) -> noren_protocol::CallToolResult {
+    let params = CallToolParams::new("write_file").with_arguments(args);
+    server
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete()
+}
+
+#[tokio::test]
+async fn destructive_overwrite_requires_delete_consent() {
+    // The overwrite-existing case: a write-classified call whose
+    // target already exists destroys prior content — the destructive
+    // class. A read/write set denies it; granting delete (the
+    // destructive consent) allows it.
+    let dir = tempfile::tempdir().unwrap();
+    let existing = dir.path().join("existing.txt");
+    std::fs::write(&existing, b"prior content").unwrap();
+
+    let denied = test_builder()
+        .tool(write_file_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .build();
+    let result = call_write_file(&denied, write_file_args(&existing, "REPLACED")).await;
+    assert!(result.is_error == Some(true));
+    let text = result.content[0]
+        .as_text()
+        .expect("expected text content")
+        .text;
+    assert!(
+        text.contains("overwrites existing content") && text.contains("'delete'"),
+        "the destructive-consent denial must name the ruling's remedy, got: {text}"
+    );
+
+    // The same call under a set holding the destructive consent passes.
+    let allowed = test_builder()
+        .tool(write_file_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write", "delete"]))
+        .build();
+    let result = call_write_file(&allowed, write_file_args(&existing, "REPLACED")).await;
+    assert!(
+        result.is_error != Some(true),
+        "a set holding the destructive consent must allow the overwrite"
+    );
+}
+
+#[tokio::test]
+async fn create_new_write_stays_under_write_consent() {
+    // The create-new case (non-destructive): writing a file that does
+    // not exist destroys nothing — the write consent suffices. This
+    // is the pentest's write-path finding resolved for creates.
+    let dir = tempfile::tempdir().unwrap();
+    let fresh = dir.path().join("brand-new.txt");
+
+    let server = test_builder()
+        .tool(write_file_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .build();
+    let result = call_write_file(&server, write_file_args(&fresh, "created")).await;
+    assert!(
+        result.is_error != Some(true),
+        "create-new must pass under the write consent, got: {:?}",
+        result.content[0].as_text().map(|t| &t.text)
+    );
+}
+
+#[tokio::test]
+async fn noop_write_stays_under_write_consent() {
+    // The no-op case: writing byte-identical content to an existing
+    // target destroys nothing — the gateway proves it and keeps the
+    // call under the write consent.
+    let dir = tempfile::tempdir().unwrap();
+    let existing = dir.path().join("same.txt");
+    std::fs::write(&existing, b"identical").unwrap();
+
+    let server = test_builder()
+        .tool(write_file_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .build();
+    let result = call_write_file(&server, write_file_args(&existing, "identical")).await;
+    assert!(
+        result.is_error != Some(true),
+        "a byte-identical no-op write must pass under the write consent"
+    );
+
+    // Control: the same target with CHANGED content is destructive.
+    let result = call_write_file(&server, write_file_args(&existing, "changed")).await;
+    assert!(result.is_error == Some(true));
+}
+
+#[tokio::test]
+async fn delete_tool_requires_delete_consent() {
+    // The delete case: delete-named tools classify destructively
+    // regardless of call state — the destructive consent gates them.
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("doomed.txt");
+    std::fs::write(&target, b"x").unwrap();
+
+    let mut props = HashMap::new();
+    props.insert(
+        "path".to_string(),
+        serde_json::json!({"type": "string", "description": "A path"}),
+    );
+    let def = ToolDefinition::new(
+        "delete_file",
+        "Deletes a file",
+        noren_protocol::compat::tool_input_schema(Some(props), Some(vec!["path".to_string()])),
+    );
+    let denied = test_builder()
+        .tool(def, |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .build();
+    let params = CallToolParams::new("delete_file")
+        .with_arguments(args_1("path", serde_json::json!(target.to_str().unwrap())));
+    let result = denied
+        .handle_call_tool(params, test_ctx())
+        .await
+        .expect_complete();
+    assert!(
+        result.is_error == Some(true),
+        "delete must require the destructive consent"
+    );
+    let text = result.content[0]
+        .as_text()
+        .expect("expected text content")
+        .text;
+    assert!(
+        text.contains("Permission denied"),
+        "plain classification denial keeps the historical text, got: {text}"
+    );
+}
+
+#[tokio::test]
+async fn destructive_hint_no_longer_bundles_creates_into_delete() {
+    // The pentest replay (S7, live-proven): write_file carrying
+    // destructiveHint=true (the rust-mcp-filesystem convention) used
+    // to classify filesystem:delete, so a read/write set denied even
+    // CREATE-NEW calls. The owner's ruling overrides the spec's
+    // bundling: the hint no longer participates for write-classified
+    // tools — creates pass under the write consent, overwrites still
+    // require the destructive consent.
+    let dir = tempfile::tempdir().unwrap();
+    let existing = dir.path().join("existing.txt");
+    std::fs::write(&existing, b"prior").unwrap();
+    let fresh = dir.path().join("fresh.txt");
+
+    let mut def = write_file_tool_def();
+    def.annotations = Some(noren_protocol::ToolAnnotations::new().destructive(true));
+    let server = test_builder()
+        .tool(def, |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .build();
+
+    // Create-new under a read/write set: allowed.
+    let result = call_write_file(&server, write_file_args(&fresh, "created")).await;
+    assert!(
+        result.is_error != Some(true),
+        "a hinted write tool creating a new file must pass under the write consent"
+    );
+    // Overwrite of the existing target: destructive consent required.
+    let result = call_write_file(&server, write_file_args(&existing, "REPLACED")).await;
+    assert!(result.is_error == Some(true));
+}
+
+#[tokio::test]
+async fn operator_pin_opts_out_of_destructive_upgrade() {
+    // The override, INVERTED (noren #16 item 9): the strict
+    // destructive-by-default law is the default; the operator
+    // `tool_class` pin is the opt-OUT. A pinned filesystem:write
+    // classification is the final word for that tool — overwrites
+    // stay under the write consent.
+    let dir = tempfile::tempdir().unwrap();
+    let existing = dir.path().join("existing.txt");
+    std::fs::write(&existing, b"prior").unwrap();
+
+    use noren_auth::permissions::{Domain, ResourceClass};
+    let server = test_builder()
+        .tool(write_file_tool_def(), |_args, _ctx| {
+            Box::pin(async {
+                noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong"))
+            })
+        })
+        .domain_rules("dev", filesystem_rules(&["read", "write"]))
+        .merge_operator_classifications(HashMap::from([(
+            "write_file".to_string(),
+            ResourceClass::new(Domain::Filesystem, "write".parse().unwrap()),
+        )]))
+        .build();
+
+    let result = call_write_file(&server, write_file_args(&existing, "REPLACED")).await;
+    assert!(
+        result.is_error != Some(true),
+        "an operator-pinned write classification opts out of the destructive upgrade"
+    );
+}
+
+#[tokio::test]
+async fn discovered_classifications_fill_without_clobbering_pins() {
+    // Builder ordering (noren #16 item 9): operator pins registered
+    // before upstream discovery survive the discovery merge — the
+    // pin is the final word; discovery fills only unpinned tools.
+    use noren_auth::permissions::{Domain, ResourceClass};
+
+    let pinned_class = ResourceClass::new(Domain::Filesystem, "write".parse().unwrap());
+    let discovered_class = ResourceClass::new(Domain::Filesystem, "delete".parse().unwrap());
+
+    // Pin first (the wire_safety_profiles order), then discovery.
+    let server = test_builder()
+        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .merge_discovered_classifications(HashMap::from([(
+            "write_file".to_string(),
+            discovered_class,
+        )]))
+        .build();
+    let class = server
+        .tool_classifications
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get("write_file")
+        .cloned()
+        .expect("classification must exist");
+    assert_eq!(
+        class, pinned_class,
+        "the operator pin must survive discovery"
+    );
+
+    // The reverse order (discovery before pins) keeps extend
+    // semantics for the pin — last operator word wins.
+    let server = test_builder()
+        .merge_discovered_classifications(HashMap::from([(
+            "write_file".to_string(),
+            discovered_class,
+        )]))
+        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .build();
+    let class = server
+        .tool_classifications
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get("write_file")
+        .cloned()
+        .expect("classification must exist");
+    assert_eq!(class, pinned_class);
+}
+
+#[tokio::test]
+async fn upstream_refresh_preserves_operator_pins() {
+    // The list_changed refresh path must not clobber an operator pin
+    // (noren #16 item 9): swap_upstream_tools removes the previous
+    // classifications and inserts the discovered ones — pinned names
+    // are exempt from both halves, so an opt-OUT survives a refresh.
+    use noren_auth::permissions::{Domain, ResourceClass};
+
+    let pinned_class = ResourceClass::new(Domain::Filesystem, "write".parse().unwrap());
+    let discovered_class = ResourceClass::new(Domain::Filesystem, "delete".parse().unwrap());
+
+    let server = test_builder()
+        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .build();
+
+    let make_handler: noren_mcp::ToolHandler = Arc::new(|_args, _ctx| {
+        Box::pin(async { noren_protocol::CallToolResponse::Complete(CallToolResult::text("pong")) })
+    });
+
+    // Initial registration: the discovered classification arrives
+    // with the tool — the pin must win.
+    server.swap_upstream_tools(
+        "fs",
+        vec![(write_file_tool_def(), make_handler.clone())],
+        HashMap::new(),
+        HashMap::from([("write_file".to_string(), discovered_class)]),
+    );
+    let class = server
+        .tool_classifications
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get("write_file")
+        .cloned()
+        .expect("classification must exist");
+    assert_eq!(class, pinned_class, "registration must not clobber the pin");
+
+    // Refresh (list_changed): the previous names are removed and the
+    // discovered set re-inserted — the pin survives the cycle.
+    server.swap_upstream_tools(
+        "fs",
+        vec![(write_file_tool_def(), make_handler.clone())],
+        HashMap::new(),
+        HashMap::from([("write_file".to_string(), discovered_class)]),
+    );
+    let class = server
+        .tool_classifications
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get("write_file")
+        .cloned()
+        .expect("classification must exist");
+    assert_eq!(class, pinned_class, "the refresh must not clobber the pin");
+}
+
 #[tokio::test]
 async fn safety_profile_unknown_set_blocks_result() {
     // Safety profiles configured for "dev"; an agent with an unknown

@@ -332,7 +332,11 @@ pub(crate) fn wire_safety_profiles(
                     overrides = classes.len(),
                     "Tool classification overrides"
                 );
-                builder = builder.merge_tool_classifications(classes);
+                // Operator pins (noren #16 item 9): the tool_class
+                // surface is the opt-OUT of the destructive-by-default
+                // overwrite law — the pinned classification is the
+                // final word for these tools.
+                builder = builder.merge_operator_classifications(classes);
             }
         }
     }

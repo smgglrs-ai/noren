@@ -1156,6 +1156,17 @@ impl McpServer {
         // Unknown permission set with rules configured elsewhere:
         // default-deny (empty rules deny everything). Capability-token
         // agents are governed by their token instead.
+        //
+        // The checked classification is the CALL-TIME effective class:
+        // for write-classified tools (not operator-pinned), the
+        // destructive-state law (noren #16 item 9, the owner's
+        // 2026-12-31 ruling: "isn't replace also destructive, hence
+        // not only delete?" — YES) upgrades an overwrite of existing
+        // filesystem content to the destructive class, so destroying
+        // prior state — by deletion OR by overwrite — requires the
+        // destructive consent (the `delete` operation grant). Creating
+        // a new file or writing byte-identical content destroys
+        // nothing and stays under the write consent.
         let unknown_domain_fallback = !self.domain_rules.is_empty()
             && ctx.agent.capabilities.is_none()
             && !self.domain_rules.contains_key(&ctx.agent.permissions);
@@ -1165,33 +1176,66 @@ impl McpServer {
             .domain_rules
             .get(&ctx.agent.permissions)
             .unwrap_or(&empty_domain_rules);
-        if (self.domain_rules.contains_key(&ctx.agent.permissions) || unknown_domain_fallback)
-            && let Some(class) = self
-                .tool_classifications
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(params.name.as_ref())
-                .cloned()
-            && domain_rules.check(&class) == crate::permissions::DomainPolicy::Deny
-        {
-            self.process_table.record_denied(
-                &ctx.agent.name,
-                &ctx.agent.permissions,
-                agent_did,
-                agent_ring,
-            );
-            self.metrics
-                .tools
-                .calls_denied
-                .fetch_add(1, Ordering::Relaxed);
-            tracing::warn!(
-                tool = %params.name,
-                classification = %class,
-                permission_set = %ctx.agent.permissions,
-                "Domain classification denied"
-            );
-            return CallToolResult::error_msg(format!("Permission denied: '{}'", params.name))
-                .into();
+        let static_class =
+            if self.domain_rules.contains_key(&ctx.agent.permissions) || unknown_domain_fallback {
+                self.tool_classifications
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(params.name.as_ref())
+                    .cloned()
+            } else {
+                None
+            };
+        if let Some(class) = static_class {
+            // Operator-pinned classifications are the final word (the
+            // opt-OUT); everything else gets the state probe.
+            let destroys = if class.operation == crate::permissions::Operation::Write
+                && !self
+                    .operator_classified
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .contains(params.name.as_ref())
+            {
+                self.probe_destructive_write(&params.name, &arguments)
+            } else {
+                None
+            };
+            let effective_class = class.effective_for_call(destroys);
+            if domain_rules.check(&effective_class) == crate::permissions::DomainPolicy::Deny {
+                self.process_table.record_denied(
+                    &ctx.agent.name,
+                    &ctx.agent.permissions,
+                    agent_did,
+                    agent_ring,
+                );
+                self.metrics
+                    .tools
+                    .calls_denied
+                    .fetch_add(1, Ordering::Relaxed);
+                tracing::warn!(
+                    tool = %params.name,
+                    classification = %class,
+                    effective = %effective_class,
+                    destroys_prior_state = ?destroys,
+                    permission_set = %ctx.agent.permissions,
+                    "Domain classification denied"
+                );
+                let msg = if destroys == Some(true) {
+                    // The destructive-consent denial (noren #16 item 9):
+                    // destroying prior state — by deletion or by
+                    // overwrite — needs the `delete` grant.
+                    format!(
+                        "Permission denied: '{}' — the call overwrites existing content, \
+                         which is destructive: grant 'delete' in this permission set's \
+                         operations (the destructive consent) or pin the tool's \
+                         classification to accept overwrites under 'write'",
+                        params.name
+                    )
+                } else {
+                    format!("Permission denied: '{}'", params.name)
+                };
+                return CallToolResult::error_msg(msg).into();
+            }
         }
 
         // Cedar policy check (second gate — can only further restrict)
@@ -2975,12 +3019,22 @@ impl McpServer {
                 .tool_classifications
                 .write()
                 .unwrap_or_else(|e| e.into_inner());
+            let pinned = self
+                .operator_classified
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
+            // Operator-pinned classifications (the tool_class opt-OUT,
+            // noren #16 item 9) survive the refresh: neither the
+            // removal of the previous set nor the discovered
+            // classifications may clobber an operator pin.
             for name in &previous {
-                classes.remove(name);
+                if !pinned.contains(name) {
+                    classes.remove(name);
+                }
             }
             // Same accepted-set filter as the operation map above.
             for (name, class) in classifications {
-                if new_names.contains(&name) {
+                if new_names.contains(&name) && !pinned.contains(&name) {
                     classes.insert(name, class);
                 }
             }
@@ -3401,6 +3455,55 @@ impl McpServer {
         } else {
             ExtractedPathArgs::Paths(paths)
         }
+    }
+
+    /// Call-time state probe for the destructive-write law (noren #16
+    /// item 9, the owner's 2026-12-31 ruling): does this call destroy
+    /// prior filesystem content?
+    ///
+    /// - `None`: the law does not apply — the call exposes no
+    ///   path-shaped argument values to the gateway (the same
+    ///   visibility boundary the path ACL has; a schema-declared
+    ///   unextractable path is denied by the ACL gate anyway).
+    /// - `Some(false)`: every extracted target path is ABSENT (the
+    ///   call creates new state), or the single target would receive
+    ///   byte-identical content (a provable no-op) — nothing is
+    ///   destroyed.
+    /// - `Some(true)`: at least one extracted target path EXISTS and
+    ///   the call is not provably a no-op — the write would destroy
+    ///   prior content (an overwrite/replace).
+    ///
+    /// Deny-wins across the extracted set (mirrors the path ACL's
+    /// noren #11 law): existing state ANYWHERE in the call's paths
+    /// makes the call destructive. The probe is a snapshot at gate
+    /// time; the upstream executes after — the same TOCTOU boundary
+    /// the path ACL has, documented in the security docs.
+    fn probe_destructive_write(
+        &self,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<bool> {
+        let paths = match self.extract_path_args(tool_name, arguments) {
+            ExtractedPathArgs::Paths(paths) => paths,
+            ExtractedPathArgs::Absent | ExtractedPathArgs::Unextractable { .. } => return None,
+        };
+        let any_target_exists = paths.iter().any(|p| std::path::Path::new(p).exists());
+        if !any_target_exists {
+            return Some(false);
+        }
+        // An existing target: destructive unless the gateway can PROVE
+        // the write changes nothing — exactly one target, a string
+        // `content` argument, and byte-identical existing content.
+        // Anything else (multiple paths, no content argument, an
+        // unreadable target, edit-shaped tools) stays destructive —
+        // fail closed.
+        if paths.len() == 1
+            && let Some(content) = arguments.get("content").and_then(|v| v.as_str())
+            && let Ok(existing) = std::fs::read(&paths[0])
+        {
+            return Some(existing != content.as_bytes());
+        }
+        Some(true)
     }
 
     /// ACL-check one extracted path argument (noren #11).

@@ -15,6 +15,12 @@ pub struct PermissionSet {
     #[serde(default)]
     pub deny: Vec<String>,
     /// Allowed operations (e.g., "read", "write", "git.commit", "shell.exec").
+    /// The "delete" operation is the DESTRUCTIVE CONSENT (noren #16
+    /// item 9, the owner's 2026-12-31 ruling): it governs every call
+    /// that destroys prior state — deletion AND overwrite/replace of
+    /// existing content. A set without "delete" can create new files
+    /// and perform provable no-op writes, but cannot delete or
+    /// overwrite.
     #[serde(default)]
     pub operations: Vec<String>,
     /// Operations requiring human approval before execution.
@@ -83,7 +89,10 @@ pub struct PermissionSet {
     pub tool_disclosure_exclude: Vec<String>,
     /// Semantic domain rules: which operations are allowed per domain.
     /// Evaluated before glob-based tool_rules as an additional gate.
-    /// If absent, domain-based enforcement is skipped (backward compat).
+    /// If absent, domain-based enforcement is synthesized from the
+    /// set's `operations` list (wildcard). The `delete` operation is
+    /// the destructive consent: it covers deletion AND
+    /// overwrite/replace of existing content (noren #16 item 9).
     ///
     /// Example:
     /// ```toml
@@ -97,6 +106,10 @@ pub struct PermissionSet {
     pub domain_rules: Vec<DomainRuleConfig>,
     /// Override auto-classification for specific tools.
     /// Keys are tool names, values specify domain and operation.
+    /// The pin is the OPT-OUT of the destructive-by-default overwrite
+    /// law (noren #16 item 9): a pinned classification is the final
+    /// word for that tool — an overwrite classified `write` here is
+    /// accepted under the write consent, no `delete` grant needed.
     ///
     /// Example:
     /// ```toml

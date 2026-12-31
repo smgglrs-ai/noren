@@ -134,7 +134,13 @@ pub(crate) async fn wire_upstream(
                 }
 
                 builder = builder.merge_tool_operations(module.tool_operations().clone());
-                builder = builder.merge_tool_classifications(module.tool_classifications().clone());
+                // Discovery-derived classifications FILL only (noren
+                // #16 item 9): an operator pin registered by
+                // wire_safety_profiles (which runs before module
+                // registration) must never be clobbered by a later
+                // discovery pass.
+                builder =
+                    builder.merge_discovered_classifications(module.tool_classifications().clone());
 
                 if !upstream_cfg.tool_class.is_empty() {
                     let mut classes = std::collections::HashMap::new();
@@ -161,7 +167,11 @@ pub(crate) async fn wire_upstream(
                             overrides = classes.len(),
                             "Upstream tool classification overrides"
                         );
-                        builder = builder.merge_tool_classifications(classes);
+                        // Operator pins (noren #16 item 9): the
+                        // upstream tool_class surface opts OUT of the
+                        // destructive-by-default overwrite law for
+                        // these tools.
+                        builder = builder.merge_operator_classifications(classes);
                     }
                 }
 
@@ -364,7 +374,9 @@ async fn wire_openapi_upstream(
                     }
                 }
                 if !classes.is_empty() {
-                    builder = builder.merge_tool_classifications(classes);
+                    // Operator pins (noren #16 item 9) — same opt-OUT
+                    // semantics as the MCP upstream surface above.
+                    builder = builder.merge_operator_classifications(classes);
                 }
             }
 

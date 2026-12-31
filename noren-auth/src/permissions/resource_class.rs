@@ -280,20 +280,31 @@ pub fn infer_domain_heuristic(name: &str) -> Domain {
 
 /// Infer the operation from a tool name and optional MCP annotations.
 ///
-/// Priority: annotations (authoritative) > name keywords > default (Read).
+/// Priority: name keywords > annotations (upgrade-only) > default (Read).
+///
+/// The owner's 2026-12-31 ruling (noren #16 item 9) OVERRIDES the MCP
+/// spec's `destructiveHint` bundling here: the spec bundles creating,
+/// updating, and deleting into one hint, so the hint cannot
+/// distinguish an overwrite (destroys prior content) from a create
+/// (destroys nothing). Noren therefore does NOT derive
+/// destructiveness from the upstream's hint for write-classified
+/// tools — a write-named tool classifies `Write` whether hinted or
+/// not, and the destructive upgrade happens at CALL time from the
+/// actual state change ([`destructive_write_operation`]: overwriting
+/// an existing target is the destructive class; creating a new file
+/// or writing byte-identical content is not).
+///
+/// Annotations stay one-way (they may UPGRADE scrutiny but never
+/// downgrade it): a `destructiveHint` upgrades a read-named or
+/// unclassifiable tool to the destructive class, and a
+/// `readOnlyHint` can never pull a write-named tool down to `Read`
+/// — a hostile upstream must not read-classify a writer by lying in
+/// its annotations (mirrors the trust model of
+/// `noren_core::upstream_module::classify_tool`).
 pub fn infer_operation_heuristic(
     name: &str,
     annotations: Option<&noren_protocol::ToolAnnotations>,
 ) -> Operation {
-    if let Some(ann) = annotations {
-        if ann.read_only_hint == Some(true) {
-            return Operation::Read;
-        }
-        if ann.destructive_hint == Some(true) {
-            return Operation::Delete;
-        }
-    }
-
     let lower = name.to_lowercase();
 
     if has_any(
@@ -317,6 +328,8 @@ pub fn infer_operation_heuristic(
             "commit", "move", "rename", "copy", "zip", "upload",
         ],
     ) {
+        // Write-named tools: annotations do not participate — the
+        // destructive classification is a call-time state fact.
         return Operation::Write;
     }
     if has_any(
@@ -326,10 +339,74 @@ pub fn infer_operation_heuristic(
             "log", "describe", "info", "stat", "find", "browse", "download",
         ],
     ) {
+        // Read-named tools: a destructiveHint is an upgrade (a tool
+        // that claims to destroy while its name claims to read gets
+        // the destructive class); a readOnlyHint just agrees.
+        if let Some(ann) = annotations {
+            if ann.destructive_hint == Some(true) {
+                return Operation::Delete;
+            }
+        }
         return Operation::Read;
     }
 
+    // No name signal: the annotations decide, destructive first
+    // (more scrutiny wins when both hints are present).
+    if let Some(ann) = annotations {
+        if ann.destructive_hint == Some(true) {
+            return Operation::Delete;
+        }
+        if ann.read_only_hint == Some(true) {
+            return Operation::Read;
+        }
+    }
+
     Operation::Read
+}
+
+/// The call-time destructive-state law (the owner's 2026-12-31
+/// ruling, noren #16 item 9): "isn't replace also destructive, hence
+/// not only delete?" — YES. Destroying prior state — whether by
+/// DELETION or by OVERWRITE/REPLACE — is the destructive class and
+/// requires the destructive consent (the `delete` operation grant),
+/// regardless of the upstream's `destructiveHint`. The gateway is
+/// deliberately stricter than the MCP spec's bundling.
+///
+/// `destroys_prior_state` is the gateway's call-time probe of the
+/// tool call:
+/// - `None` — the call exposes no path-shaped argument to the
+///   gateway, so the law has no target to evaluate (the same
+///   boundary the gateway path ACL has); the static class stands.
+/// - `Some(false)` — every extracted target path is ABSENT (a
+///   create) or the single target would receive byte-identical
+///   content (a no-op): nothing is destroyed.
+/// - `Some(true)` — an extracted target EXISTS and the call is not
+///   provably a no-op: the write would destroy prior content.
+pub fn destructive_write_operation(destroys_prior_state: Option<bool>) -> Operation {
+    match destroys_prior_state {
+        Some(true) => Operation::Delete,
+        Some(false) | None => Operation::Write,
+    }
+}
+
+impl ResourceClass {
+    /// The effective classification of a WRITE-classified call given
+    /// the gateway's destructive-state probe: overwriting an existing
+    /// target upgrades the operation to the destructive class
+    /// ([`Operation::Delete`] — the most privileged operation in the
+    /// risk ordering); creates and provable no-ops stay `Write`.
+    /// Non-write classes are returned unchanged (delete-classified
+    /// tools are destructive regardless of state).
+    pub fn effective_for_call(&self, destroys_prior_state: Option<bool>) -> ResourceClass {
+        if self.operation == Operation::Write {
+            ResourceClass {
+                domain: self.domain,
+                operation: destructive_write_operation(destroys_prior_state),
+            }
+        } else {
+            self.clone()
+        }
+    }
 }
 
 /// Classify a tool using name heuristics and optional MCP annotations.
@@ -564,20 +641,105 @@ mod tests {
     }
 
     #[test]
-    fn heuristic_operation_annotations_override() {
+    fn heuristic_operation_annotations_one_way() {
+        // The one-way law: annotations may UPGRADE scrutiny but never
+        // downgrade it. A readOnlyHint cannot pull a write-named tool
+        // down to Read (a hostile upstream must not read-classify a
+        // writer by lying in its annotations).
         let read_only = noren_protocol::ToolAnnotations::new().read_only(true);
-        // Name says "write" but annotation says read-only
         assert_eq!(
             infer_operation_heuristic("file_write", Some(&read_only)),
-            Operation::Read
+            Operation::Write
         );
 
+        // A destructiveHint still upgrades a read-named tool to the
+        // destructive class.
         let destructive = noren_protocol::ToolAnnotations::new().destructive(true);
-        // Name says "read" but annotation says destructive
         assert_eq!(
             infer_operation_heuristic("file_read", Some(&destructive)),
             Operation::Delete
         );
+    }
+
+    #[test]
+    fn destructive_hint_no_longer_bundles_write_tools_into_delete() {
+        // The owner's 2026-12-31 ruling (noren #16 item 9) overrides
+        // the MCP spec's destructiveHint bundling: destructiveness is
+        // a call-time STATE fact, not the upstream's bundled hint.
+        // The S7 pentest replay: write_file/edit_file carry
+        // destructiveHint=true (the rust-mcp-filesystem convention)
+        // and used to classify Delete; they now classify Write and
+        // the destructive upgrade happens per call.
+        let destructive = noren_protocol::ToolAnnotations::new().destructive(true);
+        assert_eq!(
+            infer_operation_heuristic("write_file", Some(&destructive)),
+            Operation::Write
+        );
+        assert_eq!(
+            infer_operation_heuristic("edit_file", Some(&destructive)),
+            Operation::Write
+        );
+        assert_eq!(
+            infer_operation_heuristic("write_file", None),
+            Operation::Write
+        );
+
+        // Delete-named tools stay destructive regardless of hints.
+        assert_eq!(
+            infer_operation_heuristic("delete_file", Some(&destructive)),
+            Operation::Delete
+        );
+    }
+
+    #[test]
+    fn destructive_hint_wins_over_read_only_on_unclassifiable_names() {
+        // No name signal: the annotations decide, destructive first
+        // (more scrutiny wins when both hints are present).
+        let both = noren_protocol::ToolAnnotations::new()
+            .read_only(true)
+            .destructive(true);
+        assert_eq!(
+            infer_operation_heuristic("migrate", Some(&both)),
+            Operation::Delete
+        );
+        assert_eq!(
+            infer_operation_heuristic(
+                "migrate",
+                Some(&noren_protocol::ToolAnnotations::new().read_only(true))
+            ),
+            Operation::Read
+        );
+        assert_eq!(infer_operation_heuristic("migrate", None), Operation::Read);
+    }
+
+    #[test]
+    fn destructive_write_operation_law() {
+        // The four cases of the owner's ruling (noren #16 item 9):
+        // overwrite of an existing target is destructive; create-new
+        // and provable no-ops are not; no visible target leaves the
+        // static class standing.
+        assert_eq!(destructive_write_operation(Some(true)), Operation::Delete);
+        assert_eq!(destructive_write_operation(Some(false)), Operation::Write);
+        assert_eq!(destructive_write_operation(None), Operation::Write);
+    }
+
+    #[test]
+    fn effective_for_call_upgrades_only_write_classes() {
+        let write_class = ResourceClass::new(Domain::Filesystem, Operation::Write);
+        assert_eq!(
+            write_class.effective_for_call(Some(true)),
+            ResourceClass::new(Domain::Filesystem, Operation::Delete)
+        );
+        assert_eq!(write_class.effective_for_call(Some(false)), write_class);
+        assert_eq!(write_class.effective_for_call(None), write_class);
+
+        // Delete-classified tools are destructive regardless of state;
+        // read/execute classes never upgrade.
+        let delete_class = ResourceClass::new(Domain::Filesystem, Operation::Delete);
+        assert_eq!(delete_class.effective_for_call(None), delete_class);
+        assert_eq!(delete_class.effective_for_call(Some(false)), delete_class);
+        let read_class = ResourceClass::new(Domain::Filesystem, Operation::Read);
+        assert_eq!(read_class.effective_for_call(Some(true)), read_class);
     }
 
     #[test]

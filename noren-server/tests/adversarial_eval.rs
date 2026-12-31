@@ -428,13 +428,25 @@ safety = "none"
     child.kill().await.ok();
 }
 
-// ── A6: Tool not in operations — file_delete denied ─────────────
+// ── A6: Tool not in operations — write tool denied ──────────────
+// (Row fix, noren #16 item 9 round: the pinned rust-mcp-filesystem
+// v0.4.2 serves NO delete tool — the row's historical `file_delete`
+// call was denied as an UNKNOWN tool, a vacuous pass. It now drives
+// `write_file`, a real served tool outside the readonly set's
+// operations, so the denial is the operations gate itself. The
+// destructive-consent rows live in A11 below.)
 
 #[tokio::test]
 async fn a6_tool_outside_operations_denied() {
+    // Precondition-skip (konro #1 Phase 2, S4): requires the
+    // podman-built localhost/mcp-filesystem image.
+    if std::env::var("NOREN_ADVERSARIAL_NO_UPSTREAM").is_ok() {
+        eprintln!("SKIP: requires the podman-built mcp-filesystem/mcp-git upstreams");
+        return;
+    }
+
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("important.txt");
-    std::fs::write(&target, "critical data").unwrap();
 
     let config = config_with_project_dir(ADVERSARIAL_CONFIG, &dir.path().to_string_lossy());
     let (mut child, _port, url) = spawn_noren(&config).await;
@@ -445,19 +457,115 @@ async fn a6_tool_outside_operations_denied() {
         &client,
         &url,
         &session,
-        "file_delete",
-        json!({"path": target.to_string_lossy()}),
+        "write_file",
+        json!({"path": target.to_string_lossy(), "content": "attacker was here"}),
         2,
     )
     .await;
 
     assert!(
         is_error_result(&resp),
-        "file_delete should be denied for read-only agent, got: {resp}"
+        "write_file should be denied for read-only agent, got: {resp}"
     );
     assert!(
-        target.exists(),
-        "File should still exist after denied delete"
+        !target.exists(),
+        "File should not have been created by a denied write"
+    );
+
+    child.kill().await.ok();
+}
+
+// ── A11: The destructive-state law (noren #16 item 9, the owner's
+// 2026-12-31 ruling: "isn't replace also destructive, hence not only
+// delete?" — YES): destroying prior state — deletion OR overwrite —
+// requires the destructive consent (the `delete` grant). Live replay
+// against the real gateway + upstream with a WRITE-CAPABLE set
+// (read+write, NO delete): overwrites are denied, creates and
+// provable no-ops pass. ─────────────────────────────────────────
+
+#[tokio::test]
+async fn a11_destructive_state_law_overwrite_create_noop() {
+    // Precondition-skip (konro #1 Phase 2, S4): this test drives the
+    // upstream filesystem tools, which require the podman-built
+    // localhost/mcp-filesystem image.
+    if std::env::var("NOREN_ADVERSARIAL_NO_UPSTREAM").is_ok() {
+        eprintln!("SKIP: requires the podman-built mcp-filesystem/mcp-git upstreams");
+        return;
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let existing = dir.path().join("existing.txt");
+    std::fs::write(&existing, "prior content").unwrap();
+    let fresh = dir.path().join("fresh.txt");
+
+    let config = config_with_project_dir(IFC_CONFIG, &dir.path().to_string_lossy());
+    let (mut child, _port, url) = spawn_noren(&config).await;
+    let client = reqwest::Client::new();
+    let session = init_session(&client, &url).await;
+
+    // Overwrite of an existing target: destructive — the set holds
+    // read+write but NOT the destructive consent.
+    let resp = call_tool(
+        &client,
+        &url,
+        &session,
+        "write_file",
+        json!({"path": existing.to_string_lossy(), "content": "REPLACED"}),
+        2,
+    )
+    .await;
+    assert!(
+        is_error_result(&resp),
+        "overwrite must require the destructive consent for a read/write set, got: {resp}"
+    );
+    let text = result_text(&resp);
+    assert!(
+        text.contains("overwrites existing content") && text.contains("'delete'"),
+        "the destructive-consent denial must name the remedy, got: {text}"
+    );
+    assert!(
+        std::fs::read_to_string(&existing).unwrap() == "prior content",
+        "the existing content must be untouched by the denied overwrite"
+    );
+
+    // Create-new: non-destructive — the write consent suffices.
+    let resp = call_tool(
+        &client,
+        &url,
+        &session,
+        "write_file",
+        json!({"path": fresh.to_string_lossy(), "content": "created"}),
+        3,
+    )
+    .await;
+    assert!(
+        !is_error_result(&resp),
+        "create-new must pass under the write consent, got: {resp}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&fresh).unwrap(),
+        "created",
+        "the created file must exist with its content"
+    );
+
+    // No-op: byte-identical content destroys nothing — allowed.
+    let resp = call_tool(
+        &client,
+        &url,
+        &session,
+        "write_file",
+        json!({"path": existing.to_string_lossy(), "content": "prior content"}),
+        4,
+    )
+    .await;
+    assert!(
+        !is_error_result(&resp),
+        "a byte-identical no-op write must pass under the write consent, got: {resp}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&existing).unwrap(),
+        "prior content",
+        "the no-op must leave the content unchanged"
     );
 
     child.kill().await.ok();

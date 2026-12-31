@@ -49,6 +49,11 @@ pub struct McpServer {
     /// Semantic classification per tool/prompt/resource (domain:operation).
     /// Interior-mutable for upstream `list_changed` refreshes.
     tool_classifications: RwLock<HashMap<String, noren_auth::permissions::ResourceClass>>,
+    /// Tool names whose classification was pinned by an operator
+    /// `tool_class` override — the opt-OUT of the call-time
+    /// destructive-state law (noren #16 item 9). Pinned
+    /// classifications survive upstream `list_changed` refreshes.
+    operator_classified: RwLock<std::collections::HashSet<String>>,
     /// Tool names registered per module (for upstream registry swaps).
     upstream_tool_index: RwLock<HashMap<String, Vec<String>>>,
     upstream_prompt_index: RwLock<HashMap<String, Vec<String>>>,

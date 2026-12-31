@@ -53,6 +53,15 @@ pub struct McpServerBuilder {
     agent_operations: HashMap<String, HashSet<String>>,
     tool_operations: HashMap<String, noren_mcp::ToolOperation>,
     tool_classifications: HashMap<String, noren_auth::permissions::ResourceClass>,
+    /// Tool names whose classification was pinned by an OPERATOR
+    /// override (`[permissions.<set>.tool_class]` /
+    /// `[upstream.tool_class]`) rather than derived from heuristics
+    /// or upstream annotations. Pinned classifications are the
+    /// opt-OUT of the call-time destructive-state law (noren #16
+    /// item 9, the owner's 2026-12-31 ruling): the operator has
+    /// explicitly accepted the tool's state changes, so overwrites
+    /// do not upgrade to the destructive class for these tools.
+    operator_classified: std::collections::HashSet<String>,
     domain_rules: HashMap<String, noren_auth::permissions::DomainRules>,
     hooks: Vec<Box<dyn crate::hooks::Hook>>,
     hook_timeout: std::time::Duration,
@@ -110,6 +119,7 @@ impl McpServerBuilder {
             agent_operations: HashMap::new(),
             tool_operations: HashMap::new(),
             tool_classifications: HashMap::new(),
+            operator_classified: std::collections::HashSet::new(),
             domain_rules: HashMap::new(),
             hooks: Vec::new(),
             hook_timeout: std::time::Duration::from_secs(10),
@@ -483,6 +493,46 @@ impl McpServerBuilder {
     ) -> Self {
         self.tool_classifications.extend(classes);
         self
+    }
+
+    /// Merge OPERATOR-pinned tool classifications (the `tool_class`
+    /// config surface): extends like
+    /// [`Self::merge_tool_classifications`] and records the pin, so
+    /// the classification is the final word for those tools — the
+    /// call-time destructive-state law (noren #16 item 9) does not
+    /// upgrade a pinned class. This is the opt-OUT of the
+    /// destructive-by-default overwrite law: an operator pinning
+    /// `write_file = { domain = "filesystem", operation = "write" }`
+    /// explicitly accepts overwrites under the write consent.
+    pub fn merge_operator_classifications(
+        mut self,
+        classes: HashMap<String, noren_auth::permissions::ResourceClass>,
+    ) -> Self {
+        for name in classes.keys() {
+            self.operator_classified.insert(name.clone());
+        }
+        self.tool_classifications.extend(classes);
+        self
+    }
+
+    /// Merge DISCOVERED tool classifications (upstream
+    /// `tools/list`): fills only entries not already classified, so
+    /// an operator pin registered earlier can never be clobbered by
+    /// a later discovery pass. Discovery-derived classifications are
+    /// subject to the call-time destructive-state law.
+    pub fn merge_discovered_classifications(
+        mut self,
+        classes: HashMap<String, noren_auth::permissions::ResourceClass>,
+    ) -> Self {
+        for (name, class) in classes {
+            self.tool_classifications.entry(name).or_insert(class);
+        }
+        self
+    }
+
+    /// Take the operator-pinned tool names (consumed by `build()`).
+    pub fn operator_classified(&self) -> &std::collections::HashSet<String> {
+        &self.operator_classified
     }
 
     /// Set domain-based permission rules for a permission set.
@@ -1202,6 +1252,7 @@ impl McpServerBuilder {
             tools: RwLock::new(tools),
             tool_operations: RwLock::new(self.tool_operations),
             tool_classifications: RwLock::new(self.tool_classifications),
+            operator_classified: RwLock::new(self.operator_classified),
             upstream_tool_index: RwLock::new(self.module_tool_index),
             upstream_prompt_index: RwLock::new(self.module_prompt_index),
             upstream_resource_index: RwLock::new(self.module_resource_index),

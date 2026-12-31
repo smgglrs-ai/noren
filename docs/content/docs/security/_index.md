@@ -123,22 +123,64 @@ Every tool call is classified into one `domain:operation` pair, and
 the permission set's `operations` list gates the operation. The
 classification order matters:
 
-1. **Operator classification wins**: a `tool_operations` entry names
-   the tool's operation explicitly and overrides everything below.
-2. **Upstream annotations next**: `readOnlyHint: true` → `read`;
-   `destructiveHint: true` → `delete`. NOTE the MCP spec's
-   `destructiveHint` bundles *creating, updating, and deleting* — so
-   an upstream that marks `write_file`/`edit_file` destructive (the
-   rust-mcp-filesystem convention) classifies them `delete`, and a
-   permission set holding `operations = ["read", "write"]` denies
-   them: the write path is unreachable without granting `delete`.
-   This is the fail-closed reading of a hint that cannot
-   distinguish "updates" from "destroys".
+1. **Operator classification wins**: a `tool_class` pin names the
+   tool's classification explicitly and overrides everything below.
+   Pinning is the **opt-OUT** of the destructive-by-default law (see
+   step 2): a pinned classification is the final word for that tool,
+   at registration time and across upstream `list_changed` refreshes.
+2. **The call-time destructive-state law next** (the owner's
+   2026-12-31 ruling, noren #16 item 9): *"Isn't replace also
+   destructive, hence not only delete?"* — YES. Destroying prior
+   state — whether by **deletion** or by **overwrite/replace** — is
+   the destructive class and requires the destructive consent (the
+   `delete` operation grant). The gateway probes the call: a
+   write-classified call whose extracted target path already exists
+   and whose content is not byte-identical classifies
+   `filesystem:delete`; a call that creates a new file, or writes
+   byte-identical content (a provable no-op), classifies `write`.
+   This is deliberately **stricter than the MCP spec**: the spec's
+   `destructiveHint` bundles creating, updating, and deleting into
+   one hint, so the hint cannot distinguish an overwrite (destroys
+   prior content) from a create (destroys nothing) — noren ignores
+   the bundled hint for write-classified tools and decides
+   destructiveness from the actual state change.
 3. **Name heuristics last**: `delete_file` → `delete`,
    `write_file` → `write`, `exec*` → `execute`, etc.
 
-If your write-privileged agents are denied on a destructive-hinted
-write tool, classify it explicitly per permission set:
+Annotations stay one-way: they may **upgrade** scrutiny but never
+downgrade it. A `destructiveHint` upgrades a read-named or
+unclassifiable tool to `delete`; a `readOnlyHint` can never pull a
+write-named tool down to `read` (a hostile upstream must not
+read-classify a writer by lying in its annotations).
+
+The four cases of the law:
+
+| Call | Classification | Consent required |
+|------|----------------|------------------|
+| `delete_file` (or any delete-named tool) | `delete` | `delete` |
+| `write_file` to an **existing** path, changed content | `delete` (destructive overwrite) | `delete` |
+| `write_file` to a **new** path | `write` (create) | `write` |
+| `write_file` byte-identical content to an existing path | `write` (provable no-op) | `write` |
+
+A permission set holding `operations = ["read", "write"]` can
+therefore create files but cannot delete or overwrite them; granting
+`delete` is the explicit consent to destroying prior state, by
+either route. Multi-path tools (`move_file`, `copy`) follow the
+same deny-wins shape as the path ACL: existing state at ANY of the
+call's extracted paths makes the call destructive, so `move_file`
+always requires the consent (its source exists). Fail-closed
+boundaries, honestly: the probe sees only path-shaped arguments the
+gateway can extract (a call with no visible path leaves the static
+classification standing — the same visibility boundary the path ACL
+has); the no-op exemption requires exactly one target and a string
+`content` argument the gateway can compare byte-for-byte; and the
+probe is a snapshot at gate time — the upstream executes after (the
+same TOCTOU boundary the path ACL has). Capability-token agents
+are governed by their token's operations instead of permission-set
+rules.
+
+If you accept overwrite risk for a specific tool, opt out per tool —
+the pin disables the call-time upgrade for that tool:
 
 ```toml
 [permissions.writer.tool_class]
@@ -146,11 +188,10 @@ write_file = { domain = "filesystem", operation = "write" }
 edit_file = { domain = "filesystem", operation = "write" }
 ```
 
-The open design question (recorded on noren #16 item 9, for the
-owner): whether `write` should imply `delete` for destructive-hinted
-tools, or the annotation mapping should split update-vs-destroy —
-both change what an operator's `operations` list means, so neither
-happens in a hardening round.
+The divergence from the spec's default is deliberate: the upstream's
+`destructiveHint` is untrusted bundled metadata, and the gateway's
+consent flow keys on what a call actually destroys, not on what the
+upstream claims about the whole tool.
 
 ## Credential Brokering
 
