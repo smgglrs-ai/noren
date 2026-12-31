@@ -342,10 +342,10 @@ pub fn infer_operation_heuristic(
         // Read-named tools: a destructiveHint is an upgrade (a tool
         // that claims to destroy while its name claims to read gets
         // the destructive class); a readOnlyHint just agrees.
-        if let Some(ann) = annotations {
-            if ann.destructive_hint == Some(true) {
-                return Operation::Delete;
-            }
+        if let Some(ann) = annotations
+            && ann.destructive_hint == Some(true)
+        {
+            return Operation::Delete;
         }
         return Operation::Read;
     }
