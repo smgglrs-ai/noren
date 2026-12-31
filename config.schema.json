@@ -1709,7 +1709,7 @@
           "default": null
         },
         "domain_rules": {
-          "description": "Semantic domain rules: which operations are allowed per domain.\nEvaluated before glob-based tool_rules as an additional gate.\nIf absent, domain-based enforcement is skipped (backward compat).\n\nExample:\n```toml\ndomain_rules = [\n  { domain = \"filesystem\", operations = [\"read\", \"write\"] },\n  { domain = \"shell\", operations = [] },\n  { domain = \"*\", operations = [\"read\"] },\n]\n```",
+          "description": "Semantic domain rules: which operations are allowed per domain.\nEvaluated before glob-based tool_rules as an additional gate.\nIf absent, domain-based enforcement is synthesized from the\nset's `operations` list (wildcard). The `delete` operation is\nthe destructive consent: it covers deletion AND\noverwrite/replace of existing content (noren #16 item 9).\n\nExample:\n```toml\ndomain_rules = [\n  { domain = \"filesystem\", operations = [\"read\", \"write\"] },\n  { domain = \"shell\", operations = [] },\n  { domain = \"*\", operations = [\"read\"] },\n]\n```",
           "type": "array",
           "default": [],
           "items": {
@@ -1766,7 +1766,7 @@
           "default": null
         },
         "operations": {
-          "description": "Allowed operations (e.g., \"read\", \"write\", \"git.commit\", \"shell.exec\").",
+          "description": "Allowed operations (e.g., \"read\", \"write\", \"git.commit\", \"shell.exec\").\nThe \"delete\" operation is the DESTRUCTIVE CONSENT (noren #16\nitem 9, the owner's 2026-12-31 ruling): it governs every call\nthat destroys prior state — deletion AND overwrite/replace of\nexisting content. A set without \"delete\" can create new files\nand perform provable no-op writes, but cannot delete or\noverwrite.",
           "type": "array",
           "default": [],
           "items": {
@@ -1829,7 +1829,7 @@
           "default": "allow"
         },
         "tool_class": {
-          "description": "Override auto-classification for specific tools.\nKeys are tool names, values specify domain and operation.\n\nExample:\n```toml\n[permissions.readonly.tool_class]\nzip_files = { domain = \"filesystem\", operation = \"write\" }\n```",
+          "description": "Override auto-classification for specific tools.\nKeys are tool names, values specify domain and operation.\nThe pin is the OPT-OUT of the destructive-by-default overwrite\nlaw (noren #16 item 9): a pinned classification is the final\nword for that tool — an overwrite classified `write` here is\naccepted under the write consent, no `delete` grant needed.\n\nExample:\n```toml\n[permissions.readonly.tool_class]\nzip_files = { domain = \"filesystem\", operation = \"write\" }\n```",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/ToolClassConfig"
