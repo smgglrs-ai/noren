@@ -3506,7 +3506,7 @@ async fn destructive_overwrite_requires_delete_consent() {
         .build();
     let result = call_write_file(&denied, write_file_args(&existing, "REPLACED")).await;
     assert!(result.is_error == Some(true));
-    let text = result.content[0]
+    let text = &result.content[0]
         .as_text()
         .expect("expected text content")
         .text;
@@ -3619,7 +3619,7 @@ async fn delete_tool_requires_delete_consent() {
         result.is_error == Some(true),
         "delete must require the destructive consent"
     );
-    let text = result.content[0]
+    let text = &result.content[0]
         .as_text()
         .expect("expected text content")
         .text;
@@ -3737,7 +3737,10 @@ async fn discovered_classifications_fill_without_clobbering_pins() {
             "write_file".to_string(),
             discovered_class,
         )]))
-        .merge_operator_classifications(HashMap::from([("write_file".to_string(), pinned_class)]))
+        .merge_operator_classifications(HashMap::from([(
+            "write_file".to_string(),
+            pinned_class.clone(),
+        )]))
         .build();
     let class = server
         .tool_classifications
