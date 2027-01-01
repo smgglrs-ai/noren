@@ -1,5 +1,49 @@
 # noren — status
 
+## 2027-01-01 (wave-in) — the push landed; the gate's first live clippy run was a VACUOUS green, caught and closed (org #10 tool-gating round)
+
+**The wave-in ran** (fishtank-cpu freed ~14:03 CET): gate checkout
+provisioned at `~/gate-checkouts/noren` (clone of the bare repo,
+pre-warmed `cargo fetch --locked`, resources verified: 116G
+available, load ~3, no stray noren processes), provisioning claim
+released before the push so the script's own claim + EXIT trap owned
+the run — exactly one live claim, released on completion. The origin
+push of `e373cc5d` + `f5f2dc11` landed (`61b603bd..f5f2dc11`). CI at
+the tip: Check/Build/Kani-drift green; cargo-deny red on advisories
+only — exactly `RUSTSEC-2026-0752` on zbus 5.19.2 via noren-auth →
+keyring → secret-service. That red is advisory-DB drift, not a round
+regression (`61b603bd..f5f2dc11` never touches `Cargo.lock`; the last
+green deny run was `53048916852` on 2026-12-31) — routed to the arc
+owner's dep round, not bumped here.
+
+**But the gate's "green" that admitted the push was VACUOUS — caught
+by forensics after the fact.** The remote clippy ran only ~30 seconds
+(14:05:54 → 14:06:24, exact-second mtimes), leaving 2.1 GB of
+mid-flight artifacts: 768 started-but-unfinished incremental sessions,
+dependency build-script outputs, and ZERO completed units — `deps/`
+and `.fingerprint/` never created (structurally impossible for a
+finished `--workspace --all-targets` build). The ssh session died
+abruptly (no pam close in the sshd journal) yet surfaced rc=0 to the
+hook, which printed green and let the push through. The kill was NOT
+lease interference (the synthos arc's claim landed at 14:06:46, 20s
+AFTER the gate's trap released) and not a wrapper (plain cargo, no
+systemd-run, no memory caps, no recursive build script); the kernel
+journal is unreadable as this user, so the exact killer (leading
+candidate: a termination signal mid-build that cargo surfaced as
+exit 0) awaits a reproduction run. **The pushed tip is nonetheless
+clippy-clean, verified independently**: CI's real clippy is green at
+`f5f2dc11`, and the tip's Rust content is byte-identical to the
+battery-clippy'd `593c6bdd`. No harm landed; the gate was the defect.
+
+**The fix** (local commit, pushed when the lease frees): green now
+requires rc=0 AND cargo's own `Finished ... target(s) in` line in the
+captured gate output — printed only when the build runs to completion,
+unfakeable by stale artifacts — and the gate prints its tail on
+success so the evidence survives. A completion-unproven run fails
+closed. The fixed gate's first real clippy run doubles as the root-
+cause reproduction; the wave-in push of this fix is blocked by the
+fishtank-cpu lease (held by synthos #12 until ~16:15 CET) — by design.
+
 ## 2027-01-01 — the commit gates: pre-commit fmt/actionlint locally, pre-push clippy delegated to fishtank (org #10 tool-gating round)
 
 **The ruling.** The owner's 2027-01-01 tool-gating ruling (org
