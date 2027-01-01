@@ -92,6 +92,14 @@ done
 # Run clippy on the build machine, detached at the gate ref (FETCH_HEAD
 # = the relayed tip). A missing gate checkout dir is the wave-in-pending
 # state — its own fail-closed message.
+#
+# Completion is proven by cargo's own "Finished ... target(s) in" line,
+# NOT by exit status alone: the 2027-01-01 wave-in run showed a
+# mid-build kill of the remote session can surface as rc=0 with ZERO
+# completed units (no deps/, no .fingerprint/ — a vacuous green, the
+# forbidden outcome). The Finished line is printed only when the build
+# runs to completion and cannot come from stale artifacts; its absence
+# fails closed.
 gate_out="$(ssh fishtank.home.local '
   cd ~/gate-checkouts/noren || { echo __NOREN_GATE_CHECKOUT_MISSING__; exit 3; }
   git fetch /home/fdupont/repos/navra.git noren-gate-pre-push &&
@@ -102,9 +110,13 @@ gate_out="$(ssh fishtank.home.local '
 if [ "$rc" -eq 3 ] || grep -q __NOREN_GATE_CHECKOUT_MISSING__ <<<"$gate_out"; then
   fail "noren fishtank gate checkout not provisioned yet — wave-in pending (org#10 tool-gating round)"
 fi
-if [ "$rc" -ne 0 ]; then
+if [ "$rc" -ne 0 ] || ! grep -q 'target(s) in' <<<"$gate_out"; then
   printf '%s\n' "$gate_out" >&2
-  fail "clippy on the build machine (ci.yml 'Clippy' mirror) — the push is blocked"
+  fail "clippy on the build machine (ci.yml 'Clippy' mirror) — the push is blocked (rc=$rc, cargo completion line missing)"
 fi
 
-echo "noren pre-push gates green (cargo fmt --check locally; clippy on fishtank under the fishtank-cpu lease)"
+# The gate's tail on success — forensic visibility (the wave-in run
+# discarded it and the evidence was lost).
+printf '%s\n' "$gate_out" | tail -5 >&2
+
+echo "noren pre-push gates green (cargo fmt --check locally; clippy on fishtank under the fishtank-cpu lease, completion-verified)"
