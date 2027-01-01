@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# noren — pre-push gate (the owner's 2027-01-01 tool-gating ruling; org
+# AGENTS.md practice 22, org@e8b7581). Rule 0 (noren AGENTS.md) forbids
+# `cargo clippy` on the dev machine, so the clippy half of the commit
+# gates is DELEGATED to the designated build machine (fishtank) at the
+# repo's recorded cadence — clippy BEFORE push (the db9e4498 incident,
+# docs/status/current.md). The gate mirrors ci.yml's "Clippy" step
+# (`cargo clippy -- -D warnings`), scoped --workspace --all-targets as
+# the fishtank battery runs it.
+#   - transport pushes (any remote other than origin, i.e. the
+#     `fishtank` remote): only the fast local `cargo fmt -- --check`
+#     arm runs — clippy runs on the build machine itself, on whatever
+#     it checks out there.
+#   - origin pushes: the fmt arm, then the fishtank-cpu lease is taken
+#     (org resource protocol) and clippy runs remotely on the exact
+#     shas being pushed. Fail closed at every step.
+# Fail closed. `--no-verify` is forbidden for agent commits (org law).
+# Setup (once per clone): git config core.hooksPath .githooks
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+fail() { echo "pre-push gate FAILED: $*" >&2; exit 1; }
+
+remote="${1:-}"
+LAB="$HOME/Code/github.com/smgglrs-ai/lab/lab"
+
+# fmt arm — ci.yml's "Check formatting" mirror; the only cargo command
+# rule 0 permits locally. Runs for every push.
+command -v cargo >/dev/null 2>&1 \
+  || fail "cargo not installed (rustup?) — the fmt gate cannot run; fix the environment, do not bypass"
+cargo fmt -- --check \
+  || fail "cargo fmt — run 'cargo fmt', commit, and push again (--no-verify is forbidden)"
+
+if [ "$remote" != "origin" ]; then
+  cat >/dev/null  # consume the ref list
+  echo "noren pre-push ($remote: transport remote): fmt arm green — clippy is the build machine's own gate on its side"
+  exit 0
+fi
+
+# --- origin arm: the fishtank clippy delegation ---
+
+# The local shas being pushed (stdin: local_ref local_sha remote_ref
+# remote_sha). Deletions (all-zero local sha) and empty pushes gate
+# nothing.
+zero=0000000000000000000000000000000000000000
+shas=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "$local_sha" ] && [ "$local_sha" != "$zero" ] && shas+=("$local_sha")
+done
+
+if [ "${#shas[@]}" -eq 0 ]; then
+  echo "noren pre-push (origin): no new shas to gate — fmt arm green"
+  exit 0
+fi
+
+# Lease check — fail closed while fishtank-cpu is held (org resource
+# protocol; the lab script is the interface).
+[ -x "$LAB" ] || fail "lab script not found/executable at $LAB (org resource protocol) — fix the environment, do not bypass"
+status_out="$("$LAB" status 2>&1)" \
+  || fail "lab status unreadable — coordinate before pushing: $status_out"
+if grep -Eq '^fishtank-cpu[[:space:]]+HELD' <<<"$status_out"; then
+  grep -EA3 '^fishtank-cpu[[:space:]]+HELD' <<<"$status_out" >&2
+  fail "fishtank-cpu is HELD — coordinate with the holder or wait for the lease; --no-verify is forbidden (org law)"
+fi
+
+# Claim. TTL is 1h because the lab script's --ttl unit is hours (its
+# parser is ${2%h}); the EXIT trap below releases the claim as soon as
+# the gate finishes, so the effective hold is the clippy run's
+# duration.
+"$LAB" claim fishtank-cpu --ttl 1h --note "noren pre-push clippy gate (org#10 tool-gating round)" \
+  || fail "could not claim fishtank-cpu — see lab output above; coordinate with the holder or reclaim per the org protocol (check the process tree first); --no-verify is forbidden"
+
+claimed=1
+cleanup() {
+  local rc=$?
+  if [ "${claimed:-0}" = 1 ]; then
+    "$LAB" release fishtank-cpu >/dev/null 2>&1 \
+      || echo "WARNING: could not release fishtank-cpu — release it manually: $LAB release fishtank-cpu" >&2
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+
+# Relay the exact shas being pushed to the build machine's bare repo
+# under the gate ref (git is the only transport, per rule 0). The gate
+# ref ends at the pushed tip; clippy gates it, as CI does.
+for sha in "${shas[@]}"; do
+  git push fishtank "$sha":refs/heads/noren-gate-pre-push \
+    || fail "gate-ref relay to fishtank failed for $sha — the push is blocked (transport error above)"
+done
+
+# Run clippy on the build machine, detached at the gate ref (FETCH_HEAD
+# = the relayed tip). A missing gate checkout dir is the wave-in-pending
+# state — its own fail-closed message.
+gate_out="$(ssh fishtank.home.local '
+  cd ~/gate-checkouts/noren || { echo __NOREN_GATE_CHECKOUT_MISSING__; exit 3; }
+  git fetch /home/fdupont/repos/navra.git noren-gate-pre-push &&
+  git checkout -q FETCH_HEAD &&
+  cargo clippy --workspace --all-targets -- -D warnings
+' 2>&1)"; rc=$?
+
+if [ "$rc" -eq 3 ] || grep -q __NOREN_GATE_CHECKOUT_MISSING__ <<<"$gate_out"; then
+  fail "noren fishtank gate checkout not provisioned yet — wave-in pending (org#10 tool-gating round)"
+fi
+if [ "$rc" -ne 0 ]; then
+  printf '%s\n' "$gate_out" >&2
+  fail "clippy on the build machine (ci.yml 'Clippy' mirror) — the push is blocked"
+fi
+
+echo "noren pre-push gates green (cargo fmt --check locally; clippy on fishtank under the fishtank-cpu lease)"

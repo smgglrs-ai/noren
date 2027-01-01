@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# noren — pre-commit gate (the owner's 2027-01-01 tool-gating ruling;
+# org AGENTS.md practice 22, org@e8b7581). Mirrors ci.yml's local-legal
+# fast set:
+#   - `cargo fmt -- --check` (ci.yml "Check formatting") — ALWAYS runs;
+#     the only cargo command rule 0 (noren AGENTS.md) permits on the
+#     dev machine
+#   - actionlint on staged .github/workflows/*.yml
+# The clippy gate is NOT local — rule 0 forbids `cargo clippy` here —
+# it gates PUSHES via .githooks/pre-push, delegated to the build
+# machine (fishtank) at the repo's recorded cadence.
+# Fail closed. `--no-verify` is forbidden for agent commits (org law).
+# Setup (once per clone): git config core.hooksPath .githooks
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+fail() { echo "pre-commit gate FAILED: $*" >&2; exit 1; }
+
+command -v cargo >/dev/null 2>&1 \
+  || fail "cargo not installed (rustup?) — the fmt gate cannot run; fix the environment, do not bypass"
+
+# cargo fmt --check — mirror of ci.yml's "Check formatting" step.
+# Always runs (sub-second, no compilation).
+cargo fmt -- --check \
+  || fail "cargo fmt — run 'cargo fmt', re-stage, and commit again (--no-verify is forbidden)"
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# actionlint on staged workflow YAML
+if grep -qE '^\.github/workflows/[^/]+\.ya?ml$' <<<"$staged"; then
+  command -v actionlint >/dev/null 2>&1 || fail \
+    "actionlint not installed — setup: curl -sL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar xz -C ~/.local/bin actionlint"
+  mapfile -t yml < <(grep -E '^\.github/workflows/[^/]+\.ya?ml$' <<<"$staged")
+  actionlint "${yml[@]}" || fail "actionlint (workflow yml)"
+fi
+
+echo "noren pre-commit gates green (cargo fmt --check + actionlint as staged)"

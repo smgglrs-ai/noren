@@ -101,6 +101,24 @@ If tests fail, fix them. Do not report partial success as complete.
 - Never force push, rewrite history, or run destructive git commands
 - Write commit messages in imperative mood: "add X", not "added X"
 
+### The commit gates
+
+The owner's 2027-01-01 tool-gating ruling (org AGENTS.md practice
+22, org@e8b7581): the gate set mirrors this repo's CI set, and
+`--no-verify` is forbidden — a red gate is fixed, never bypassed.
+Setup once per clone: `git config core.hooksPath .githooks`.
+
+- **pre-commit** (`.githooks/pre-commit`): `cargo fmt -- --check`
+  (ci.yml's "Check formatting" mirror; the only cargo command rule 0
+  permits on the dev machine) always runs, plus actionlint on staged
+  `.github/workflows/*.yml`
+- **pre-push** (`.githooks/pre-push`): clippy is delegated to the
+  build machine per rule 0 — origin pushes take the fishtank-cpu
+  lease (org resource protocol) and run
+  `cargo clippy --workspace --all-targets -- -D warnings` on
+  fishtank at the exact shas being pushed, fail closed; transport
+  pushes (the `fishtank` remote) get only the local fmt arm
+
 ## 5. Worktree Protocol
 
 ### When to use worktrees
