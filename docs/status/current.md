@@ -1,5 +1,73 @@
 # noren — status
 
+## 2027-01-01 — the commit gates: pre-commit fmt/actionlint locally, pre-push clippy delegated to fishtank (org #10 tool-gating round)
+
+**The ruling.** The owner's 2027-01-01 tool-gating ruling (org
+AGENTS.md practice 22, org@e8b7581): every repo's fmt/clippy/
+actionlint-class set gates COMMITS via a tracked `.githooks/`
+directory, `--no-verify` is forbidden, and the gate set mirrors the
+repo's CI set — never invented, never weakened. noren is the
+design-shaping case: rule 0 forbids `cargo clippy` on the dev
+machine outright, so the ruling's accommodation applies — a repo
+whose own law forbids local builds delegates the build-bound gate
+to its build machine at the repo's recorded cadence.
+
+**The motivation** (this file, the `593c6bdd` battery note): clippy
+was caught "locally per-round after two pushes too early — the
+intermediate tip `db9e4498` went red on CI's clippy for exactly the
+collapsible_if the local run then caught; the cadence note from the
+NAVRA-177 round stands: clippy BEFORE push." The gate mechanizes
+exactly that cadence — clippy now BLOCKS the push instead of CI
+burning the tip after it lands.
+
+**The gate pair** (landed at `e373cc5d`, AGENTS.md §4 carries the
+law): `.githooks/pre-commit` runs `cargo fmt -- --check` (ci.yml's
+"Check formatting" mirror — the only cargo command rule 0 permits
+locally; always, sub-second) + actionlint on staged
+`.github/workflows/*.yml`. `.githooks/pre-push` splits on the
+remote: transport pushes (the `fishtank` remote) get the fmt arm
+only — clippy runs on the build machine itself on whatever it
+checks out there; origin pushes take the fishtank-cpu lease (org
+resource protocol; TTL 1h because the lab script's `--ttl` unit is
+hours — the EXIT trap releases the claim when the gate finishes, so
+the effective hold is the clippy run's duration), relay the pushed
+shas to the build machine's bare repo under
+`refs/heads/noren-gate-pre-push`, and run `cargo clippy --workspace
+--all-targets -- -D warnings` (ci.yml's "Clippy" mirror, the
+battery's scoping) in `~/gate-checkouts/noren` on fishtank — fail
+closed at every step. Setup once per clone:
+`git config core.hooksPath .githooks`.
+
+**Debt evidence.** CI green at the pre-round tip `61b603bd` (Check/
+Build/deny/Kani-drift, run 53048916852) is the clippy evidence —
+clippy does not run locally, per rule 0. Local `cargo fmt --check`
+clean; actionlint 1.7.7 clean on all five workflows (bundles, ci,
+container, deploy-site, release). Zero debt fixes needed.
+
+**Negative controls** (throwaways, torn down uncommitted): an
+unformatted `noren-core/tests/gate_control_throwaway.rs` failed the
+commit with fmt's exact diff; a broken
+`.github/workflows/broken-control.yml` (undefined `matrix` property)
+failed it with actionlint's exact diagnostic; the round's own
+commits passed cleanly through the live hook. The transport arm was
+live-tested end-to-end against a local dummy remote (fmt-only arm
+fired and the push proceeded); the origin arm's held-lease path was
+live-tested for real — see below.
+
+**Deferred, honestly — the origin push is BLOCKED, by design, in
+two stacked ways.** (1) fishtank-cpu is HELD by the synthos triage
+arc until ~13:02 CET: `git push origin main` fails closed at the
+lease check, printing the holder's line and the no-bypass guidance
+(observed: exit 1, `61b603bd..e373cc5d` NOT pushed). (2) The
+fishtank gate checkout (`~/gate-checkouts/noren`, a clone of
+/home/fdupont/repos/navra.git) is not provisioned yet — wave-in
+pending; if the lease were free today, the gate would fail closed
+with its own "not provisioned yet" message at the ssh step. The
+origin arm's remote-clippy path is therefore implemented and
+syntax-checked (bash -n) but NOT live-exercised; the wave-in
+provisions the checkout and pushes this round's local commits
+through the full gate when the resource frees.
+
 ## 2026-12-31 — the destructive-state law: overwrite is destructive, not only delete (noren #16 item 9 CLOSED, the owner's 2026-12-31 ruling)
 
 **The ruling.** The item-9 review (`87c86994`, the remainder
