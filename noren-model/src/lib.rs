@@ -7,6 +7,8 @@
 //!
 //! - [`OpenAiBackend`] — Chat Completions API (Ollama, vLLM)
 //! - [`AnthropicBackend`] — Messages API (Claude)
+//! - [`TempuraBackend`] — the org's tempura serve API (strict
+//!   openai-wire typing; S9 rung 1)
 //! - `OnnxBackend` — In-process ONNX Runtime (embeddings, safety; requires `onnx` feature)
 //!
 //! `ModelBackend` methods:
@@ -25,6 +27,7 @@ pub mod onnx;
 mod openai;
 pub mod refusal;
 pub mod safe_backend;
+mod tempura;
 
 pub use anthropic::AnthropicBackend;
 pub use cli::CliBackend;
@@ -33,6 +36,7 @@ pub use ogx::{DEFAULT_OGX_URL, OgxBackend};
 pub use onnx::{Device, MAX_SEQ_TOKENS, ModelTask, OnnxBackend, OpenVinoDevice};
 pub use openai::OpenAiBackend;
 pub use safe_backend::{ModelSafetyFilter, SafeModelBackend};
+pub use tempura::TempuraBackend;
 
 // Re-export Open Responses types as the public model I/O interface.
 pub use noren_responses::{
@@ -247,6 +251,7 @@ pub enum Locality {
 /// Backends translate to their native wire format internally:
 /// - `OpenAiBackend` → Chat Completions API (Ollama, vLLM)
 /// - `AnthropicBackend` → Messages API (Claude)
+/// - `TempuraBackend` → tempura serve API (strict openai-wire typing)
 /// - Future `ResponsesBackend` → Open Responses API (native)
 pub trait ModelBackend: Send + Sync + 'static {
     /// Create a response (Open Responses format).

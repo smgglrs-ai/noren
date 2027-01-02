@@ -44,8 +44,11 @@ pub struct ModelConfig {
     /// chat model in-process.
     #[serde(default)]
     pub execution_mode: Option<noren_model_runtime::ExecutionMode>,
-    /// Runtime backend: "auto", "podman", "direct", or "none" (default).
-    /// Used for chat/generate tasks served via noren-model-runtime.
+    /// Runtime backend: "auto", "podman", "direct", "tempura", or
+    /// "none" (default). Used for chat/generate tasks served via
+    /// noren-model-runtime. "tempura" fronts a `tempura serve`
+    /// instance (base_url required) through the strict typed
+    /// openai-wire adapter.
     #[serde(default)]
     pub runtime: Option<String>,
     /// Port for the model's HTTP endpoint (default: auto-select).
