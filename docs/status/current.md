@@ -1,5 +1,78 @@
 # noren — status
 
+## 2027-01-02 (C1 — the seams round) — tempura is a noren ModelBackend; the provider proxy carries enmaas/glm-5.3 (noren #3)
+
+**S9 rung 1 landed (branch `c1-tempura-backend`): the roadmap's "one
+adapter away" seam is closed.**
+`noren-model/src/tempura.rs` — `TempuraBackend` implements
+`ModelBackend` over a live `tempura serve` instance through the
+org's shared `openai-wire` types (tempura the semantic authority,
+org #4 rung A). Unlike `OpenAiBackend` (hand-built minimal bodies
+for ARBITRARY OpenAI-compatible servers), the adapter speaks the
+STRICT typed wire both ways: requests serialize
+`ChatCompletionRequest` (unset `max_tokens`/`temperature` serialize
+tempura's own defaults 256/1.0 — the authority's semantics made
+explicit), responses parse `ChatCompletionResponse` failing closed
+on shape divergence; `reasoning_content` maps to a Responses
+`ReasoningItem`; tempura's response `id` is preserved; image inputs
+fail closed (text-only); no retry (in-perimeter serving — failures
+surface). Registry wiring: `runtime = "tempura"` (+ `base_url`,
+`context_size`, `api_key`, `locality`) selects the adapter. Docs:
+the model-server guide's tempura section + entry fields.
+
+**The Q4 provider measurement (measured, not paper): the proxy
+CARRIES the org's model matrix.** 9/10 graded legs PASS against
+enmaas/glm-5.3 (`https://api.enmaas.devshift.net/v1`, wire model
+`rits/zai-org/glm-5-3`): the OpenAI ChatCompletion form round-trips
+(content + usage + reasoning), tools + tool history round-trip
+(finish_reason `tool_calls`, args parsed), the Responses dialect
+stays intact for native agents. Two fixes landed out of it: (1) the
+proxy's `/v1` is now DIALECT-SYMMETRIC — ChatCompletion-form
+requests get the `chat.completion` shape back (it always returned
+Responses-shaped bodies, unparsable for OpenAI-dialect clients);
+(2) `reasoning_content` is preserved across the generic remote
+backend (the loose parse dropped it — thinking models lost their
+trace; GLM-5.3 IS one). THE ONE NAMED GAP: `stream: true` answers
+with a single JSON, not SSE — streaming through the proxy (SSE +
+`respond_stream` plumbing) is the queued follow-up rung, not
+papered over.
+
+**The S9 exit criterion, proven live (fishtank, all loopback):** an
+agent chatted through tempura with audit-blackbox entries.
+Topology: `tempura serve` (qwen2.5-0.5b-instruct IQ4_XS, CPU,
+`:18080`) ← `TempuraBackend` ← `noren model serve` (`:9317`) ← the
+agent's client-side OpenAiBackend (`OLLAMA_HOST` pointed at the
+model server) — the full model stack in the loop; the agent's tools
+through `noren serve` (gateway, MCP `:8400`, isolated XDG). The
+exchange: `noren run -m tempura-chat` — 25 tools discovered, the
+model called `sys_status` (no-arg), consumed the result, and
+summarized it; `Iterations: 1, 7843 in + 87 out` tokens THROUGH
+tempura. The blackbox: `seq=1 anonymous sys_status allowed`,
+`seq=2 audit_query allowed`, **hash chain VERIFIED (2 entries)**
+(recomputed sha256 preimage links in the captured evidence). A
+front-door smoke (`chatcmpl-bdede20e`, `prompt_tokens: 35`) pins
+the typed round-trip separately.
+
+**tempura-side follow-up queued for the tempura holder (repo-tempura
+is held; not edited):** the non-streaming ChatCompletionResponse
+hardcodes `created: 0` (tempura `server/src/api.rs:789`/`979`) —
+cosmetic, faithfully carried by the strict adapter.
+
+**Gates (fishtank, rule 0):** noren-model 131 + noren-model-server
+61 unit tests green (the adapter's 14, the registry's 2, the
+dialect's 3 among them); clippy `-D warnings` clean on the three
+touched crates; the `noren` binary built at the tip. Evidence
+captured under `/tmp/opencode/c1/evidence/` (agent run, blackbox
+rows, smoke JSON, tool list, logs).
+
+**Next rungs (noren #3's C1 thread):** proxy streaming (SSE +
+`respond_stream` end-to-end — the enmaas gap and the
+OpenCode-compat bar for full provider replacement); `embed()` over
+tempura's `/v1/embeddings`; the usage-details enrichment
+(reasoning_tokens/cached_tokens ride the wire but not yet the
+Responses accounting); rung 2 = the IFC-gated trace access
+(tempura's `/tempura/v1/traces` surfaced as a gateway tool).
+
 ## 2027-01-01 (wave-in) — the push landed; the gate's first live clippy run was a VACUOUS green, caught and closed (org #10 tool-gating round)
 
 **The wave-in ran** (fishtank-cpu freed ~14:03 CET): gate checkout
