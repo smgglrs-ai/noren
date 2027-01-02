@@ -633,6 +633,13 @@ impl OpenAiBackend {
         let message = &choice["message"];
 
         let content = message["content"].as_str().map(String::from);
+        // Thinking models (GLM/Qwen/deepseek-class) carry the trace in
+        // `reasoning_content` — preserve it so the seam maps it to a
+        // Responses ReasoningItem instead of dropping it.
+        let reasoning_content = message["reasoning_content"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(String::from);
 
         let tool_calls = message["tool_calls"]
             .as_array()
@@ -673,6 +680,7 @@ impl OpenAiBackend {
             finish_reason,
             prompt_tokens,
             completion_tokens,
+            reasoning_content,
         })
     }
 }
@@ -922,6 +930,26 @@ mod tests {
         let body = backend.build_chat_body(&request, true);
         assert_eq!(body["stream"], true);
         assert_eq!(body["stream_options"]["include_usage"], true);
+    }
+
+    #[test]
+    fn parse_chat_response_preserves_reasoning_content() {
+        // Thinking models (GLM/Qwen/deepseek-class) carry the trace in
+        // reasoning_content — the parse must keep it, never drop it.
+        let json = serde_json::json!({
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "The answer.",
+                    "reasoning_content": "Let me think..."
+                },
+                "finish_reason": "stop"
+            }],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 9}
+        });
+        let resp = OpenAiBackend::parse_chat_response(&json).unwrap();
+        assert_eq!(resp.reasoning_content.as_deref(), Some("Let me think..."));
+        assert_eq!(resp.message.content.as_deref(), Some("The answer."));
     }
 
     #[test]

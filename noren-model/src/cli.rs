@@ -245,6 +245,7 @@ impl ModelBackend for CliBackend {
                 finish_reason: FinishReason::Stop,
                 prompt_tokens: None,
                 completion_tokens: None,
+                reasoning_content: None,
             };
 
             Ok(crate::chat_to_responses("cli", &chat_resp))
