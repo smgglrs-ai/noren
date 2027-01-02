@@ -73,7 +73,7 @@ impl TempuraBackend {
         locality: Locality,
     ) -> Self {
         Self {
-            client: crate::tls_aware_client(),
+            client: crate::openai::tls_aware_client(),
             base_url: base_url.into().trim_end_matches('/').to_string(),
             model: model.into(),
             api_key,
@@ -170,10 +170,10 @@ impl TempuraBackend {
             // the authority's semantics, made explicit on the wire.
             max_tokens: chat
                 .max_tokens
-                .unwrap_or_else(openai_wire::default_max_tokens),
+                .unwrap_or_else(openai_wire::types::default_max_tokens),
             temperature: chat
                 .temperature
-                .unwrap_or_else(openai_wire::default_temperature),
+                .unwrap_or_else(openai_wire::types::default_temperature),
             top_p: None,
             stream: false,
             presence_penalty: None,
@@ -181,7 +181,7 @@ impl TempuraBackend {
             logprobs: None,
             top_logprobs: None,
             stop: None,
-            n: openai_wire::default_n(),
+            n: openai_wire::types::default_n(),
             response_format,
             timeout_secs: None,
             tools,
@@ -406,10 +406,10 @@ impl ModelBackend for TempuraBackend {
             messages,
             max_tokens: request
                 .max_tokens
-                .unwrap_or_else(openai_wire::default_max_tokens),
+                .unwrap_or_else(openai_wire::types::default_max_tokens),
             temperature: request
                 .temperature
-                .unwrap_or_else(openai_wire::default_temperature),
+                .unwrap_or_else(openai_wire::types::default_temperature),
             top_p: None,
             stream: false,
             presence_penalty: None,
@@ -417,7 +417,7 @@ impl ModelBackend for TempuraBackend {
             logprobs: None,
             top_logprobs: None,
             stop: None,
-            n: openai_wire::default_n(),
+            n: openai_wire::types::default_n(),
             response_format: None,
             timeout_secs: None,
             tools: None,
