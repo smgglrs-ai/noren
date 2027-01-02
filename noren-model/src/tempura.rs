@@ -489,12 +489,12 @@ impl ModelBackend for TempuraBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chat::{ChatMessage as InternalChatMessage, ChatToolDefinition, ToolCall};
+    use crate::chat::ChatMessage as InternalChatMessage;
     use crate::{
         CreateResponseRequest, FunctionCallItem, FunctionCallOutputContent, FunctionCallOutputItem,
-        FunctionTool, InputItem,
-        request::{ResponseFormat, TextConfig},
+        InputItem, MessageRole, ResponseTool,
     };
+    use noren_responses::request::{ResponseFormat, TextConfig};
 
     fn wire_request(req: &CreateResponseRequest) -> openai_wire::ChatCompletionRequest {
         let chat = crate::responses_to_chat(req);
@@ -594,7 +594,7 @@ mod tests {
     fn to_wire_tools_and_choice() {
         let mut req = CreateResponseRequest::new("m".to_string(), vec![InputItem::user("hi")]);
         req.tools = vec![
-            FunctionTool::new("search", "Search")
+            ResponseTool::new("search", "Search")
                 .with_parameters(serde_json::json!({"type": "object"})),
         ];
         req.tool_choice = Some(noren_responses::ToolChoice::auto());
