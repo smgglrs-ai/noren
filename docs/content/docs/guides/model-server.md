@@ -249,7 +249,28 @@ model_name = "claude-sonnet-4-20250514"
 api_key = "${ANTHROPIC_API_KEY}"
 task = "chat"
 locality = "remote"
+
+# The org's own serving: a tempura serve instance (S9 rung 1)
+[models.tempura-chat]
+base_url = "http://fishtank.home.local:8080/v1"
+model_name = "qwen3-0.6b"
+task = "chat"
+runtime = "tempura"
+context_size = 4096
 ```
+
+### Tempura backend
+
+`runtime = "tempura"` fronts a live [`tempura serve`](https://github.com/smgglrs-ai/tempura)
+instance through the strict typed adapter: requests serialize
+through the org's shared `openai-wire` types (tempura is that
+crate's semantic authority) and responses parse strictly, failing
+closed on shape divergence. Unlike the generic OpenAI-compatible
+path above — which hand-builds minimal request bodies for arbitrary
+servers — the tempura path speaks the authority's own full wire
+shape, preserves `reasoning_content` from thinking models as
+reasoning output items, and requires `base_url` (the serve root
+including `/v1`). See the model entry example above.
 
 ### Model entry fields
 
@@ -265,7 +286,7 @@ locality = "remote"
 | `threshold` | float | 0.5 | Classification confidence threshold |
 | `format` | string | auto | Model format: `gguf`, `safetensors`, `awq`, `gptq` |
 | `execution_mode` | string | auto | `in_process` or `served` (derived from `task` if unset) |
-| `runtime` | string | -- | `auto`, `direct`, `podman`, `ollama`, `ogx`, `vllm`, `vllm-podman`, `none` |
+| `runtime` | string | -- | `auto`, `direct`, `podman`, `ollama`, `ogx`, `vllm`, `vllm-podman`, `tempura`, `none` |
 | `context_size` | int | 4096 | Context window size for served models |
 | `parallel` | int | 1 | Parallel request slots |
 | `model_name` | string | config key | Model name for OpenAI-compatible API |

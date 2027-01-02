@@ -48,6 +48,7 @@ mod tests {
             finish_reason,
             prompt_tokens: None,
             completion_tokens: None,
+            reasoning_content: None,
         }
     }
 

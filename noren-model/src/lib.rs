@@ -7,6 +7,8 @@
 //!
 //! - [`OpenAiBackend`] — Chat Completions API (Ollama, vLLM)
 //! - [`AnthropicBackend`] — Messages API (Claude)
+//! - [`TempuraBackend`] — the org's tempura serve API (strict
+//!   openai-wire typing; S9 rung 1)
 //! - `OnnxBackend` — In-process ONNX Runtime (embeddings, safety; requires `onnx` feature)
 //!
 //! `ModelBackend` methods:
@@ -25,6 +27,7 @@ pub mod onnx;
 mod openai;
 pub mod refusal;
 pub mod safe_backend;
+mod tempura;
 
 pub use anthropic::AnthropicBackend;
 pub use cli::CliBackend;
@@ -33,6 +36,7 @@ pub use ogx::{DEFAULT_OGX_URL, OgxBackend};
 pub use onnx::{Device, MAX_SEQ_TOKENS, ModelTask, OnnxBackend, OpenVinoDevice};
 pub use openai::OpenAiBackend;
 pub use safe_backend::{ModelSafetyFilter, SafeModelBackend};
+pub use tempura::TempuraBackend;
 
 // Re-export Open Responses types as the public model I/O interface.
 pub use noren_responses::{
@@ -247,6 +251,7 @@ pub enum Locality {
 /// Backends translate to their native wire format internally:
 /// - `OpenAiBackend` → Chat Completions API (Ollama, vLLM)
 /// - `AnthropicBackend` → Messages API (Claude)
+/// - `TempuraBackend` → tempura serve API (strict openai-wire typing)
 /// - Future `ResponsesBackend` → Open Responses API (native)
 pub trait ModelBackend: Send + Sync + 'static {
     /// Create a response (Open Responses format).
@@ -444,6 +449,18 @@ pub(crate) fn chat_to_responses(model: &str, resp: &chat::ChatResponse) -> Model
     use std::collections::HashMap;
 
     let mut output = Vec::new();
+
+    // Thinking models' trace first (mirrors the Responses API's
+    // ordering: reasoning items precede the message).
+    if let Some(ref reasoning) = resp.reasoning_content {
+        output.push(OutputItem::Reasoning(ReasoningItem {
+            id: None,
+            summary: vec![InputContent::text(reasoning.clone())],
+            content: None,
+            encrypted_content: None,
+            status: Some(ItemStatus::Completed),
+        }));
+    }
 
     if resp.finish_reason == FinishReason::ToolCalls {
         for tc in &resp.message.tool_calls {
@@ -720,6 +737,7 @@ mod tests {
             finish_reason: chat::FinishReason::Stop,
             prompt_tokens: Some(10),
             completion_tokens: Some(3),
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("test-model", &resp);
         assert_eq!(model_resp.output.len(), 1);
@@ -746,6 +764,7 @@ mod tests {
             finish_reason: chat::FinishReason::ToolCalls,
             prompt_tokens: Some(5),
             completion_tokens: Some(10),
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("test-model", &resp);
         assert_eq!(model_resp.output.len(), 1);
@@ -761,12 +780,34 @@ mod tests {
     }
 
     #[test]
+    fn chat_to_responses_reasoning_precedes_message() {
+        let resp = chat::ChatResponse {
+            message: chat::ChatMessage::assistant("the answer"),
+            finish_reason: chat::FinishReason::Stop,
+            prompt_tokens: None,
+            completion_tokens: None,
+            reasoning_content: Some("thinking it through".into()),
+        };
+        let model_resp = chat_to_responses("m", &resp);
+        assert_eq!(model_resp.output.len(), 2);
+        match &model_resp.output[0] {
+            OutputItem::Reasoning(r) => assert_eq!(r.summary.len(), 1),
+            other => panic!("expected Reasoning first, got {other:?}"),
+        }
+        match &model_resp.output[1] {
+            OutputItem::Message(m) => assert_eq!(m.text(), "the answer"),
+            other => panic!("expected Message second, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn chat_to_responses_stop_status() {
         let resp = chat::ChatResponse {
             message: chat::ChatMessage::assistant("done"),
             finish_reason: chat::FinishReason::Stop,
             prompt_tokens: None,
             completion_tokens: None,
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("m", &resp);
         assert_eq!(model_resp.status, ResponseStatus::Completed);
@@ -779,6 +820,7 @@ mod tests {
             finish_reason: chat::FinishReason::Length,
             prompt_tokens: None,
             completion_tokens: None,
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("m", &resp);
         assert_eq!(model_resp.status, ResponseStatus::Incomplete);
@@ -791,6 +833,7 @@ mod tests {
             finish_reason: chat::FinishReason::Stop,
             prompt_tokens: Some(42),
             completion_tokens: Some(7),
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("m", &resp);
         let usage = model_resp.usage.unwrap();
@@ -812,6 +855,7 @@ mod tests {
             finish_reason: chat::FinishReason::Stop,
             prompt_tokens: None,
             completion_tokens: None,
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("m", &resp);
         assert!(model_resp.output.is_empty());
@@ -824,6 +868,7 @@ mod tests {
             finish_reason: chat::FinishReason::Stop,
             prompt_tokens: None,
             completion_tokens: None,
+            reasoning_content: None,
         };
         let model_resp = chat_to_responses("granite3.3:8b", &resp);
         assert_eq!(model_resp.model.as_deref(), Some("granite3.3:8b"));

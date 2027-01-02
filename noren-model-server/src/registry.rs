@@ -144,6 +144,37 @@ impl ModelRegistry {
     ) -> anyhow::Result<Arc<dyn ModelBackend>> {
         let runtime_kind = entry.runtime.as_deref().unwrap_or("auto");
 
+        // runtime="tempura": the org's own serving consumed through
+        // the strict typed adapter (S9 rung 1, noren #3) — requests
+        // and responses ride the shared openai-wire types with
+        // tempura as the semantic authority. Requires base_url: a
+        // tempura serve instance is a separate process by
+        // construction.
+        if runtime_kind == "tempura" {
+            let base_url = entry.base_url.as_deref().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "runtime=tempura requires base_url (a tempura serve instance, e.g. http://host:port/v1)"
+                )
+            })?;
+            let model_id = entry.model_name.clone().unwrap_or_else(|| name.to_string());
+            let locality = if entry.locality.as_deref() == Some("remote") {
+                noren_model::Locality::Remote
+            } else {
+                noren_model::Locality::Local
+            };
+            let mut backend = noren_model::TempuraBackend::new(
+                base_url,
+                &model_id,
+                entry.api_key.clone(),
+                locality,
+            );
+            if let Some(context) = entry.context_size {
+                backend = backend.with_context_window(context);
+            }
+            tracing::info!(model = %name, model_id = %model_id, base_url = %base_url, "Model served via tempura");
+            return Ok(Arc::new(backend));
+        }
+
         // Any entry with a base_url is a remote OpenAI-compatible
         // endpoint (the "ogx" runtime name is legacy).
         if entry.base_url.is_some() || runtime_kind == "ogx" {
@@ -427,5 +458,106 @@ mod tests {
             assert_eq!(registry.len(), 0);
             assert!(registry.list().is_empty());
         });
+    }
+
+    /// runtime="tempura" builds the strict typed adapter end to end
+    /// (S9 rung 1): the registry entry routes to a TempuraBackend,
+    /// a respond() round-trip crosses a real HTTP hop, and the wire
+    /// body the mock captures carries tempura's own defaults made
+    /// explicit (the strict-typed behavior pin).
+    #[tokio::test]
+    async fn tempura_runtime_speaks_the_strict_wire() {
+        use std::sync::{Arc, Mutex};
+
+        let captured: Arc<Mutex<Option<serde_json::Value>>> = Arc::new(Mutex::new(None));
+        let captured_route = Arc::clone(&captured);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+                let captured = Arc::clone(&captured_route);
+                async move {
+                    *captured.lock().unwrap() = Some(body);
+                    axum::Json(serde_json::json!({
+                        "id": "chatcmpl_test",
+                        "object": "chat.completion",
+                        "created": 1735843200u64,
+                        "model": "qwen3-0.6b",
+                        "system_fingerprint": "tempura",
+                        "choices": [{
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "served by tempura"},
+                            "finish_reason": "stop"
+                        }],
+                        "usage": {"prompt_tokens": 4, "completion_tokens": 3, "total_tokens": 7}
+                    }))
+                }
+            }),
+        );
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let entry: crate::config::ModelEntry = serde_json::from_value(serde_json::json!({
+            "task": "chat",
+            "runtime": "tempura",
+            "base_url": format!("http://127.0.0.1:{port}/v1"),
+            "model_name": "qwen3-0.6b",
+            "context_size": 4096
+        }))
+        .unwrap();
+
+        let mut models = HashMap::new();
+        models.insert("tempura-chat".to_string(), entry);
+
+        let registry = ModelRegistry::from_config(&models).await.unwrap();
+        assert_eq!(registry.list(), vec!["tempura-chat".to_string()]);
+
+        let backend = registry.get("tempura-chat").unwrap();
+        assert_eq!(backend.context_window(), Some(4096));
+
+        let request = noren_model::CreateResponseRequest::new(
+            "tempura-chat".to_string(),
+            vec![noren_model::InputItem::user("hello")],
+        );
+        let response = backend.respond(&request).await.unwrap();
+        assert_eq!(response.status, noren_model::ResponseStatus::Completed);
+        assert_eq!(response.id, "chatcmpl_test");
+
+        let text = response
+            .output
+            .iter()
+            .find_map(|item| match item {
+                noren_model::OutputItem::Message(m) => Some(m.text()),
+                _ => None,
+            })
+            .expect("assistant message in output");
+        assert_eq!(text, "served by tempura");
+
+        // The typed request hit the wire: tempura's own defaults
+        // (256 / 1.0) serialized explicitly, the model id routed.
+        let sent = captured.lock().unwrap().take().unwrap();
+        assert_eq!(sent["model"], "qwen3-0.6b");
+        assert_eq!(sent["max_tokens"], 256);
+        assert_eq!(sent["temperature"], 1.0);
+    }
+
+    /// runtime="tempura" without base_url fails closed at load, not
+    /// at first request.
+    #[tokio::test]
+    async fn tempura_runtime_requires_base_url() {
+        let entry: crate::config::ModelEntry =
+            serde_json::from_value(serde_json::json!({"task": "chat", "runtime": "tempura"}))
+                .unwrap();
+        let mut models = HashMap::new();
+        models.insert("broken".to_string(), entry);
+
+        // from_config logs-and-skips failed entries, so the model is
+        // absent rather than registered broken.
+        let registry = ModelRegistry::from_config(&models).await.unwrap();
+        assert!(registry.is_empty());
     }
 }

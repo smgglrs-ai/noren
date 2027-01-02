@@ -218,6 +218,7 @@ impl AnthropicBackend {
             finish_reason: stop_reason,
             prompt_tokens,
             completion_tokens,
+            reasoning_content: None,
         })
     }
 }

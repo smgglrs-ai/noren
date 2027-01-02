@@ -277,13 +277,16 @@ fn chat_form_to_responses_value(req: &openai_wire::ChatCompletionRequest) -> ser
 async fn chat_completions(
     State(state): State<ServerState>,
     Json(body): Json<ChatRequestBody>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ApiError>)> {
+) -> Result<axum::response::Response, (StatusCode, Json<ApiError>)> {
     let registry = state.registry.read().await;
 
     // Normalize both forms: the requested model name, the message
-    // array the cost router inspects, whether tools are present, and
-    // the Responses-shaped value the backends consume.
-    let (requested_model, messages, tools_present, mut request_value) = match body {
+    // array the cost router inspects, whether tools are present, the
+    // Responses-shaped value the backends consume, and the response
+    // DIALECT the client asked in (the proxy is dialect-symmetric:
+    // a ChatCompletion-form request gets a ChatCompletion-form
+    // response, a Responses-form request the Responses form).
+    let (requested_model, messages, tools_present, mut request_value, chat_dialect) = match body {
         ChatRequestBody::Chat(req) => {
             let messages: Vec<serde_json::Value> = serde_json::to_value(&req)
                 .ok()
@@ -292,7 +295,7 @@ async fn chat_completions(
                 .unwrap_or_default();
             let tools_present = req.tools.as_ref().is_some_and(|t| !t.is_empty());
             let value = chat_form_to_responses_value(&req);
-            (req.model, messages, tools_present, value)
+            (req.model, messages, tools_present, value, true)
         }
         ChatRequestBody::Responses { model, rest } => {
             let messages: Vec<serde_json::Value> = rest
@@ -305,7 +308,7 @@ async fn chat_completions(
                 .get("tools")
                 .and_then(|t| t.as_array())
                 .is_some_and(|a| !a.is_empty());
-            (model, messages, tools_present, rest)
+            (model, messages, tools_present, rest, false)
         }
     };
 
@@ -349,7 +352,112 @@ async fn chat_completions(
         axum::http::HeaderName::from_static("x-noren-routed-model"),
         decision.model,
     )];
-    Ok((headers, Json(response)))
+
+    // Dialect symmetry: ChatCompletion-form requests get the
+    // ChatCompletion response shape (what OpenAI-dialect clients —
+    // OpenCode's provider abstraction, konro's OpenAiBackend, any
+    // chat-completions client — parse); Responses-form requests keep
+    // the Responses shape (noren-native agents).
+    if chat_dialect {
+        let chat = responses_to_chat_completion(&response);
+        return Ok((headers, Json(chat)).into_response());
+    }
+    Ok((headers, Json(response)).into_response())
+}
+
+/// Convert the registry's Responses-shaped output to the OpenAI
+/// ChatCompletion response shape (the shared wire types; tempura is
+/// the semantic authority, org #4). The inverse of the request-side
+/// `chat_form_to_responses_value` — reasoning items survive as
+/// `reasoning_content`, function calls as `tool_calls`.
+fn responses_to_chat_completion(
+    resp: &noren_model::ModelResponse,
+) -> openai_wire::ChatCompletionResponse {
+    let mut content: Option<String> = None;
+    let mut reasoning_content: Option<String> = None;
+    let mut tool_calls: Vec<openai_wire::ToolCall> = Vec::new();
+
+    for item in &resp.output {
+        match item {
+            noren_model::OutputItem::Message(m) => content = Some(m.text()),
+            noren_model::OutputItem::Reasoning(r) => {
+                reasoning_content = Some(
+                    r.summary
+                        .iter()
+                        .filter_map(|p| match p {
+                            noren_model::InputContent::Text(t) => Some(t.text.clone()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join(""),
+                );
+            }
+            noren_model::OutputItem::FunctionCall(fc) => {
+                tool_calls.push(openai_wire::ToolCall {
+                    id: fc.call_id.clone(),
+                    call_type: "function".to_string(),
+                    function: openai_wire::FunctionCall {
+                        name: fc.name.clone(),
+                        arguments: fc.arguments.clone(),
+                    },
+                });
+            }
+        }
+    }
+
+    let finish_reason = if !tool_calls.is_empty() {
+        "tool_calls"
+    } else if resp.status == noren_model::ResponseStatus::Incomplete {
+        "length"
+    } else {
+        "stop"
+    };
+
+    let usage = resp
+        .usage
+        .as_ref()
+        .map(|u| openai_wire::Usage {
+            prompt_tokens: u.input_tokens,
+            completion_tokens: u.output_tokens,
+            total_tokens: u.total_tokens,
+        })
+        .unwrap_or(openai_wire::Usage {
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            total_tokens: 0,
+        });
+
+    let created = resp.created_at.unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    });
+
+    openai_wire::ChatCompletionResponse {
+        id: resp.id.clone(),
+        object: "chat.completion".to_string(),
+        created,
+        model: resp.model.clone().unwrap_or_default(),
+        system_fingerprint: "noren-model-server".to_string(),
+        choices: vec![openai_wire::ChatChoice {
+            index: 0,
+            message: openai_wire::ChatMessage {
+                role: "assistant".to_string(),
+                content,
+                reasoning_content,
+                tool_calls: if tool_calls.is_empty() {
+                    None
+                } else {
+                    Some(tool_calls)
+                },
+                tool_call_id: None,
+            },
+            finish_reason: finish_reason.to_string(),
+            logprobs: None,
+        }],
+        usage,
+    }
 }
 
 // --- /v1/embeddings ---
@@ -761,6 +869,172 @@ mod tests {
                 resp.status()
             );
         }
+    }
+
+    // --- Dialect symmetry (S9 rung 1 / Q4 provider seam, noren #3) ---
+
+    /// A backend returning a fixed Responses-shaped output — the
+    /// dialect-symmetry tests need real output items, not the echo.
+    struct FixedBackend(noren_model::ModelResponse);
+
+    impl ModelBackend for FixedBackend {
+        fn respond(
+            &self,
+            _request: &CreateResponseRequest,
+        ) -> Pin<Box<dyn Future<Output = Result<ModelResponse, ModelError>> + Send + '_>> {
+            Box::pin(async { Ok(self.0.clone()) })
+        }
+    }
+
+    fn fixed_response(output: Vec<noren_model::OutputItem>) -> noren_model::ModelResponse {
+        noren_model::ModelResponse {
+            id: "resp_fixed".into(),
+            object: "response".into(),
+            created_at: Some(1735843200),
+            completed_at: None,
+            status: noren_model::ResponseStatus::Completed,
+            model: Some("fixed".into()),
+            output,
+            usage: Some(noren_model::responses::Usage {
+                input_tokens: 11,
+                output_tokens: 7,
+                total_tokens: 18,
+                input_tokens_details: None,
+                output_tokens_details: None,
+            }),
+            error: None,
+            previous_response_id: None,
+            instructions: None,
+            tools: vec![],
+            tool_choice: None,
+            text: None,
+            reasoning: None,
+            truncation: None,
+            temperature: None,
+            max_output_tokens: None,
+            metadata: std::collections::HashMap::new(),
+            incomplete_details: None,
+            extra: std::collections::HashMap::new(),
+        }
+    }
+
+    async fn fixed_state(response: noren_model::ModelResponse) -> ServerState {
+        let mut registry = ModelRegistry::from_config(&std::collections::HashMap::new())
+            .await
+            .unwrap();
+        registry.insert("fixed", Arc::new(FixedBackend(response)));
+        ServerState {
+            registry: Arc::new(RwLock::new(registry)),
+            router: Arc::new(SessionRouter::new(crate::router::RoutingConfig::default())),
+        }
+    }
+
+    async fn body_of(resp: axum::response::Response) -> serde_json::Value {
+        let bytes = http_body_util::BodyExt::collect(resp.into_body())
+            .await
+            .unwrap()
+            .to_bytes();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    #[tokio::test]
+    async fn chat_form_gets_chat_completion_shape_back() {
+        // The proxy is dialect-symmetric: an OpenAI ChatCompletion
+        // request gets the chat.completion response shape OpenAI
+        // clients parse (Q4's provider seam — OpenCode's provider
+        // abstraction, konro's OpenAiBackend).
+        let output = vec![
+            noren_model::OutputItem::Reasoning(noren_model::ReasoningItem {
+                id: None,
+                summary: vec![noren_model::InputContent::text("thinking...")],
+                content: None,
+                encrypted_content: None,
+                status: Some(noren_model::ItemStatus::Completed),
+            }),
+            noren_model::OutputItem::Message(noren_model::MessageItem::assistant(
+                "served by noren",
+            )),
+        ];
+        let app = router(fixed_state(fixed_response(output)).await);
+        let resp = post_chat(
+            app,
+            serde_json::json!({
+                "model": "fixed",
+                "messages": [{"role": "user", "content": "hello"}]
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = body_of(resp).await;
+        assert_eq!(body["object"], "chat.completion");
+        assert_eq!(body["id"], "resp_fixed");
+        assert_eq!(body["system_fingerprint"], "noren-model-server");
+        assert_eq!(body["choices"][0]["message"]["role"], "assistant");
+        assert_eq!(body["choices"][0]["message"]["content"], "served by noren");
+        // Reasoning survives as reasoning_content (thinking models).
+        assert_eq!(
+            body["choices"][0]["message"]["reasoning_content"],
+            "thinking..."
+        );
+        assert_eq!(body["choices"][0]["finish_reason"], "stop");
+        assert_eq!(body["usage"]["prompt_tokens"], 11);
+        assert_eq!(body["usage"]["completion_tokens"], 7);
+        assert_eq!(body["usage"]["total_tokens"], 18);
+    }
+
+    #[tokio::test]
+    async fn chat_form_function_calls_map_to_tool_calls() {
+        let output = vec![noren_model::OutputItem::FunctionCall(
+            noren_model::FunctionCallItem {
+                id: None,
+                call_id: "call_1".into(),
+                name: "get_weather".into(),
+                arguments: r#"{"city":"Paris"}"#.into(),
+                status: Some(noren_model::ItemStatus::Completed),
+            },
+        )];
+        let app = router(fixed_state(fixed_response(output)).await);
+        let resp = post_chat(
+            app,
+            serde_json::json!({
+                "model": "fixed",
+                "messages": [{"role": "user", "content": "weather?"}]
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = body_of(resp).await;
+        let tc = &body["choices"][0]["message"]["tool_calls"][0];
+        assert_eq!(tc["id"], "call_1");
+        assert_eq!(tc["type"], "function");
+        assert_eq!(tc["function"]["name"], "get_weather");
+        assert_eq!(tc["function"]["arguments"], r#"{"city":"Paris"}"#);
+        assert_eq!(body["choices"][0]["finish_reason"], "tool_calls");
+        assert!(body["choices"][0]["message"]["content"].is_null());
+    }
+
+    #[tokio::test]
+    async fn responses_form_keeps_responses_shape() {
+        // The noren-native dialect is unchanged: agents posting the
+        // Responses form still get the Responses shape back.
+        let output = vec![noren_model::OutputItem::Message(
+            noren_model::MessageItem::assistant("served by noren"),
+        )];
+        let app = router(fixed_state(fixed_response(output)).await);
+        let resp = post_chat(
+            app,
+            serde_json::json!({
+                "model": "fixed",
+                "input": [{"type": "message", "role": "user", "content": "hello"}]
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = body_of(resp).await;
+        assert_eq!(body["object"], "response");
+        assert_eq!(body["id"], "resp_fixed");
+        assert!(body["output"].is_array());
+        assert!(body.get("choices").is_none());
     }
 
     #[tokio::test]

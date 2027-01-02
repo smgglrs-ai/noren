@@ -198,6 +198,11 @@ pub struct ChatResponse {
     pub finish_reason: FinishReason,
     pub prompt_tokens: Option<u32>,
     pub completion_tokens: Option<u32>,
+    /// Reasoning trace from thinking models (GLM/Qwen/deepseek-style
+    /// `reasoning_content`). Parsed by the OpenAI-compat backend and
+    /// mapped to a Responses `ReasoningItem` so the trace survives
+    /// the seam instead of being silently dropped.
+    pub reasoning_content: Option<String>,
 }
 
 // --- Streaming ---
