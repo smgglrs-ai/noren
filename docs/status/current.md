@@ -61,9 +61,23 @@ cosmetic, faithfully carried by the strict adapter.
 **Gates (fishtank, rule 0):** noren-model 131 + noren-model-server
 61 unit tests green (the adapter's 14, the registry's 2, the
 dialect's 3 among them); clippy `-D warnings` clean on the three
-touched crates; the `noren` binary built at the tip. Evidence
-captured under `/tmp/opencode/c1/evidence/` (agent run, blackbox
-rows, smoke JSON, tool list, logs).
+touched crates; the `noren` binary built at the tip; the blackbox
+e2e re-pointed at a real tool (`fac01f4d` — `file_tree` does not
+exist in the current tree; the old assert passed vacuously on the
+unknown-tool isError body) and green serialized. Evidence captured
+under `/tmp/opencode/c1/evidence/` (agent run, blackbox rows, smoke
+JSON, tool list, logs).
+
+**Landed on origin main (`1b08cab6..fac01f4d`, branch
+`c1-tempura-backend` merged `65d7b29f`):** the pre-push gate
+claimed fishtank-cpu itself (the holder's lease had lapsed) and ran
+workspace clippy at the exact pushed sha — completion-verified,
+green. CI at the tip: Check / Build(release) / Kani-drift / Deploy
+Docs GREEN; cargo-deny red on the standing zbus advisory
+(RUSTSEC-2026-0752, noren #9's scope — the pre-round tip
+`1b08cab6` carried the same red; this round's diff touches no
+manifest); Container/Trivy red as on the 2026-12-31 tips
+(pre-existing).
 
 **Next rungs (noren #3's C1 thread):** proxy streaming (SSE +
 `respond_stream` end-to-end — the enmaas gap and the
