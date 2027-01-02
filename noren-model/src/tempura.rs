@@ -134,7 +134,7 @@ impl TempuraBackend {
             )
         };
 
-        let tool_choice = chat.tool_choice.map(|tc| match tc {
+        let tool_choice = chat.tool_choice.as_ref().map(|tc| match tc {
             ToolChoice::Auto => openai_wire::ToolChoice::Mode("auto".to_string()),
             ToolChoice::None => openai_wire::ToolChoice::Mode("none".to_string()),
             ToolChoice::Required => openai_wire::ToolChoice::Mode("required".to_string()),
