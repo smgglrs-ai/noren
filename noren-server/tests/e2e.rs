@@ -538,7 +538,11 @@ async fn tool_call_recorded_in_blackbox() {
         .map(|v| v.to_str().unwrap().to_string())
         .unwrap_or_else(|| "stateless".to_string());
 
-    // Call a tool
+    // Call a tool — sys_status is a registered no-arg tool (the S9
+    // rung-1 chat proof exercised it live, noren #3). The test
+    // previously called "file_tree", a tool that does not exist in
+    // the current tree: the unknown-tool path returns a result-shaped
+    // isError object, so the loose assert below passed vacuously.
     let resp = client
         .post(format!("{url}/mcp"))
         .header("mcp-session-id", &session_id)
@@ -548,7 +552,7 @@ async fn tool_call_recorded_in_blackbox() {
             "method": "tools/call",
             "id": 3,
             "params": {
-                "name": "file_tree",
+                "name": "sys_status",
                 "arguments": {}
             }
         }))
@@ -558,12 +562,17 @@ async fn tool_call_recorded_in_blackbox() {
 
     let body = resp.text().await.unwrap();
     let json = parse_sse_json(&body);
-    // Should succeed (docs module enabled, default root set)
+    // The call must SUCCEED (a real registered tool, not an
+    // unknown-tool isError body).
+    assert!(
+        json["result"]["isError"].is_null() || json["result"]["isError"] == false,
+        "sys_status call must succeed: {json}"
+    );
     assert!(json["result"].is_object(), "expected result, got: {json}");
 
     // Verify blackbox recorded it
-    // The blackbox is at ~/.local/share/noren/blackbox.db (legacy navra resolves)
-    // We can verify via the audit_query tool
+    // We can verify via the audit_query tool (the blackbox db itself
+    // lives under the spawned server's XDG_DATA_HOME temp dir)
     let resp = client
         .post(format!("{url}/mcp"))
         .header("mcp-session-id", &session_id)
