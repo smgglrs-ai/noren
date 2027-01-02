@@ -241,10 +241,10 @@ impl TempuraBackend {
             }));
         }
 
-        if let Some(text) = choice.message.content.as_ref() {
-            if !text.is_empty() || output.is_empty() {
-                output.push(OutputItem::Message(MessageItem::assistant(text.clone())));
-            }
+        if let Some(text) = choice.message.content.as_ref()
+            && (!text.is_empty() || output.is_empty())
+        {
+            output.push(OutputItem::Message(MessageItem::assistant(text.clone())));
         }
 
         let status = match choice.finish_reason.as_str() {
